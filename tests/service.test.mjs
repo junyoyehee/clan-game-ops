@@ -197,10 +197,10 @@ test('세어 본 조건만, 받아 본 선물만, 한 번 더 물은 뒤에 나�
   const [f, s] = await open(t),
     r = rule({ all: [{ f: 'people', min: 240 }] }),
     go = (c, more, tried = () => true) => s.ready({ gift: gift({ crowd: c }), ...more }, GROUPS, tried);
-  assert.deepEqual(await s.open(), { rich: false, total: null });
+  assert.deepEqual(await s.open(), { rich: false, total: null, named: true });
   await assert.rejects(s.crowd({ rule: r }, KIT), /아직 열지/);
   f.rich = true;
-  assert.deepEqual(await s.open(), { rich: true, total: 250 });
+  assert.deepEqual(await s.open(), { rich: true, total: 250, named: true });
   const c = await s.crowd({ rule: r }, KIT);
   assert.equal(c.count, 10);
   assert.ok(!JSON.stringify(c).includes('about'));
@@ -251,7 +251,20 @@ test('게임만 먼저 나가 선물 주소가 없으면 그렇게 말한다', a
     { url: 'https://a.example', key: KEY },
     { fetch: async () => new Response('', { status: 404 }) },
   );
-  assert.deepEqual(await s.open(), { rich: false, total: null });
+  assert.deepEqual(await s.open(), { rich: false, total: null, named: false });
   await assert.rejects(s.history(), /아직 열지 않았다/);
   await assert.rejects(s.find({ by: 'any', name: '가' }), /아직 열지 않았다/);
+});
+
+test('이름 등록이 끝났다고 확인되기 전에는 보내지 않고, 등록을 대신 시작하지도 않는다', async (t) => {
+  const [f, s] = await open(t);
+  f.named = false;
+  assert.equal((await s.open()).named, false);
+  await s.find({ by: 'tribe', name: '솔방울' });
+  const r = s.ready({ gift: gift({ id: id(1) }) }, GROUPS);
+  await assert.rejects(s.send({ id: r.id }), /이름 등록이 끝난 뒤/);
+  assert.equal(f.gifts.length, 0);
+  assert.ok(f.calls.filter((c) => c.path === 'names').every((c) => c.method === 'GET'));
+  f.named = true;
+  assert.equal((await s.send({ id: r.id })).sent, true);
 });

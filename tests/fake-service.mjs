@@ -13,7 +13,7 @@ export async function openFake({ count = 250 } = {}) {
     })),
     gifts = [],
     calls = [],
-    st = { homes, gifts, calls, down: '', off: false, rich: false };
+    st = { homes, gifts, calls, down: '', off: false, rich: false, named: true };
   // 조건에 맞는 마을. rich일 때만 연다. 서버와의 약속은 아직 제안이다
   const fits = (h, c) => {
     const a = h.about;
@@ -118,6 +118,7 @@ export async function openFake({ count = 250 } = {}) {
       g.revoked = Date.now();
       return give(200, { id: m.id });
     }
+    if (path === 'names' && q.method === 'GET') return st.named ? give(200, { ready: true }) : give(404, null);
     if (st.rich && path === 'audience') {
       const l = crowd(m);
       return give(200, { count: l.length, sample: l.slice(0, 5).map(({ about, ...h }) => h) });

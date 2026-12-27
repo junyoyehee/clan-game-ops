@@ -135,6 +135,8 @@ check(
 );
 await p.click('#undo');
 await up();
+// 앞의 게임이 아직 보일 수 있다. 다시 뜰 때까지 기다린다
+for (let i = 0; i < 40 && Math.abs((await width().catch(() => 0)) - w0) >= 2; i++) await p.waitForTimeout(250);
 check('되돌리면 처음으로 온다', Math.abs((await width()) - w0) < 2 && (await val('CAMERA.start.0')) === 0.5, [
   w0,
   await width(),

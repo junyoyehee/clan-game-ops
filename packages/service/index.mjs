@@ -55,7 +55,8 @@ export function openService(
     crowds = new Map(), // 몇 곳인지 세어 본 조건
     held = new Map(); // 사람의 허락을 기다리는 선물
   let rich = false, // 진짜 게임이 조건 고르기와 멈추기를 열었는가
-    total = null;
+    total = null,
+    named = false; // 이름 등록이 끝나 이용자가 선물을 받을 수 있는가
   const call = async (path, data) => {
     if (why) no(why);
     let r;
@@ -171,6 +172,8 @@ export function openService(
     const t = held.get(id);
     if (!t || (!t.asked && now() - t.at > HOLD)) no('보낼 것을 다시 본다');
     if (t.busy) no('보내는 중이다');
+    if (!named && !(await names())) no('아직 보낼 수 없다. 이름 등록이 끝난 뒤에 보낼 수 있다');
+    if (t.busy) no('보내는 중이다');
     if ((t.many || t.big) && sure !== true) no('여러 마을에 보내거나 큰 선물이면 한 번 더 묻는다');
     // 나가는 때는 처음 누른 때부터 센다. 다시 눌러도 같은 한 장이다
     if (rich) t.doc.starts ??= now() + t.wait;
@@ -208,13 +211,19 @@ export function openService(
     }
     return false;
   };
+  // 읽기만 한다. 같은 주소의 POST는 등록을 시작하므로 부르지 않는다. 확인되지 않으면 아직 끝나지 않은 것으로 본다
+  const names = async () => {
+    const { code, x } = await call('names');
+    if (code === 0 || code === 401 || code === 403) sorry(code);
+    return (named = code === 200 && x?.ready === true);
+  };
   /** 진짜 게임이 조건 고르기를 열었는지, 마을이 모두 몇 곳인지 본다 */
   async function open() {
     const { code, x } = await call('audience', { all: [], any: [], not: [] });
     rich = code === 200 && Number.isSafeInteger(x?.count);
     total = rich ? x.count : null;
     if (code === 0 || code === 401 || code === 403) sorry(code);
-    return { rich, total };
+    return { rich, total, named: await names() };
   }
   /** 조건에 맞는 곳을 세고 본보기를 본다. 세어 본 조건만 보낼 수 있다 */
   async function crowd({ rule } = {}, kit) {

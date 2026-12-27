@@ -425,6 +425,28 @@ check('휴대폰에서도 찾는 칸이 보인다', (await q.locator('#hside').b
 await q.click('[data-part=folk]');
 await shot(q, 'h6-small');
 check('휴대폰에서 옆으로 넘치지 않는다', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+// 이름 등록이 끝나기 전에는 까닭을 보이고 보내지 못하게 한다
+{
+  const had = f.gifts.length;
+  f.named = false;
+  await p.click('[data-tab=game]');
+  await p.click('[data-panel=gift]');
+  await p.click('[data-real=yes]');
+  await p.waitForSelector('#rnamed');
+  await p.click('[data-to=name]');
+  await p.fill('#gname', '솔방울');
+  await p.press('#gname', 'Enter');
+  await says('2곳을 찾았다');
+  await p.check(`#rfound input[value="${id(250)}"]`);
+  await p.click('[data-item=food]');
+  check(
+    '이름 등록 전에는 찾을 수만 있고 보낼 수 없다',
+    (await p.isDisabled('#rlook')) && f.gifts.length === had && (await p.textContent('#rhint')).includes('이름 등록'),
+  );
+  await shot(p, 'n1-named');
+  f.named = true;
+  await p.click('[data-real=no]');
+}
 // ── 보자기: 게임이 목록을 내놓을 때만 고른다 ──
 {
   const bare = !(await p.$('#gwrap')),

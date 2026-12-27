@@ -15,6 +15,7 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
     turn = 0,
     rich = false, // 진짜 게임이 조건 고르기와 멈추기를 열었는가
     total = null,
+    named = null, // 이름 등록이 끝났는가. 모르면 null
     tried = '', // 시험 마을에서 받아 본 선물
     hurry = false,
     fixing = null; // 바로잡는 중인 선물
@@ -47,6 +48,7 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
       const x = await post('open');
       rich = x.rich;
       total = x.total;
+      named = x.named;
     } catch (e) {
       return say(e.message);
     }
@@ -147,17 +149,29 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
   const ends = () => {
     if (!$('rlook')) return;
     const need = many() && tried !== trial();
-    $('rlook').disabled = !g.items.length || !chosen() || need;
+    $('rlook').disabled = !g.items.length || !chosen() || need || named === false;
     $('rtry').hidden = !many();
     $('rtry').disabled = !g.items.length;
-    $('rhint').textContent = !many()
-      ? ''
-      : need
-        ? '여러 마을에 보낼 때는 시험 마을에서 먼저 받아 본다.'
-        : '시험 마을에서 받아 보았다.';
+    $('rhint').textContent =
+      named === false
+        ? '아직 보낼 수 없다. 이름 등록이 끝난 뒤에 보낼 수 있다.'
+        : !many()
+          ? ''
+          : need
+            ? '여러 마을에 보낼 때는 시험 마을에서 먼저 받아 본다.'
+            : '시험 마을에서 받아 보았다.';
   };
   const waiting = () => (past?.list ?? []).filter((x) => x.paused && !x.revoked);
   const toPart = () => [
+    ...(named === false
+      ? [
+          h(
+            'p',
+            { id: 'rnamed', class: 'warn' },
+            '아직 보낼 수 없다. 이름 등록이 끝난 뒤에 보낼 수 있다. 찾기와 이력 보기는 된다',
+          ),
+        ]
+      : []),
     ...(waiting().length
       ? [
           h(
