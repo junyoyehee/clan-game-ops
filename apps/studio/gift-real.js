@@ -147,7 +147,8 @@ export function openReal({ h, btn, $, say, g, groups, label, opts, changed }) {
     } catch (e) {
       return say(e.message);
     }
-    const all = !!t.doc.to.all;
+    const all = !!t.doc.to.all,
+      twice = all || t.big.length > 0;
     let sure = false;
     const note = h('p', { id: 'rnote', role: 'alert' }),
       close = btn('닫기', () => box.close(), { id: 'rno' }),
@@ -168,6 +169,12 @@ export function openReal({ h, btn, $, say, g, groups, label, opts, changed }) {
             t.doc.items.map((x) => h('li', {}, sayItem(x, groups()))),
           ),
         ),
+        ...line(
+          '모두 합쳐',
+          all
+            ? '위의 양을 마을마다 하나씩. 마을이 몇 곳인지는 진짜 게임이 아직 알려 주지 않는다'
+            : `마을 1곳에 물건 ${t.doc.items.reduce((n, x) => n + x.n, 0)}개`,
+        ),
         ...line('마지막 날', t.doc.until ? `${t.doc.until} 자정까지 받는다` : '없다. 거둘 때까지 받는다'),
         ...line('보내는 이', t.doc.from),
         ...line('한마디', t.doc.note || '없다'),
@@ -176,10 +183,12 @@ export function openReal({ h, btn, $, say, g, groups, label, opts, changed }) {
       h('div', { class: 'row' }, close, go),
     );
     async function send() {
-      if (all && !sure) {
+      if (twice && !sure) {
         sure = true;
-        note.textContent = '정말 모두에게 보내는가? 모든 이용자가 받고, 이미 받은 것은 거둘 수 없다.';
-        go.textContent = '모두에게 보낸다';
+        note.textContent = all
+          ? '정말 모두에게 보내는가? 모든 이용자가 받고, 이미 받은 것은 거둘 수 없다.'
+          : `큰 선물이다: ${t.big.join(', ')}. 정말 보내는가? 이미 받은 것은 거둘 수 없다.`;
+        go.textContent = all ? '모두에게 보낸다' : '큰 선물을 보낸다';
         // 두 번 잇달아 누른 것이 허락이 되지 않게 잠깐 잠근다
         go.disabled = true;
         setTimeout(() => (go.disabled = false), 1500);
@@ -188,7 +197,7 @@ export function openReal({ h, btn, $, say, g, groups, label, opts, changed }) {
       go.disabled = close.disabled = true;
       note.textContent = '보내는 중이다…';
       try {
-        const r = await post('send', { id: t.id, ...(all ? { all: true } : {}) });
+        const r = await post('send', { id: t.id, ...(sure ? { sure: true } : {}) });
         if (r.sent) {
           box.close();
           g.items.length = 0;

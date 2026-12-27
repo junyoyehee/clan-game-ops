@@ -1,7 +1,7 @@
 // 진짜 게임의 운영 창구. 이 컴퓨터의 서버만 부른다. 열쇠는 이 묶음 밖으로 나가지 않는다: 화면, 기록, 오류 글에 넣지 않는다.
 // 보내기는 두 걸음이다. ready가 보낼 한 장을 굳혀 보여 주고, 사람이 그것을 눌러야 send가 보낸다. 담당(에이전트)의 도구에는 없다.
 import { randomBytes } from 'node:crypto';
-import { dayOf, giftDoc, refuseDay, refuseGift, refuseItems } from '../gifts/index.mjs';
+import { bigGift, dayOf, giftDoc, refuseDay, refuseGift, refuseItems } from '../gifts/index.mjs';
 export class ServiceError extends Error {}
 const no = (t) => {
     throw new ServiceError(t);
@@ -130,15 +130,16 @@ export function openService(
         to: all ? { all: true } : { id: home.id },
         ...(until ? { until } : {}),
       };
-    held.set(id, { doc, at: now(), asked: false, busy: false });
-    return { id, doc, home: home || null, host };
+    const big = bigGift(gift.items, groups);
+    held.set(id, { doc, big: big.length > 0, at: now(), asked: false, busy: false });
+    return { id, doc, big, home: home || null, host };
   }
   /** 사람이 보고 누른 한 장을 보낸다. 답을 못 받으면 같은 번호로 다시 물으므로 두 번 가지 않는다 */
-  async function send({ id, all } = {}) {
+  async function send({ id, sure } = {}) {
     const t = held.get(id);
     if (!t || (!t.asked && now() - t.at > HOLD)) no('보낼 것을 다시 본다');
     if (t.busy) no('보내는 중이다');
-    if (t.doc.to.all && all !== true) no('모두에게 보내는지 한 번 더 묻는다');
+    if ((t.doc.to.all || t.big) && sure !== true) no('모두에게 보내거나 큰 선물이면 한 번 더 묻는다');
     t.busy = t.asked = true;
     try {
       const { code } = await call('gifts', t.doc);

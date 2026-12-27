@@ -84,6 +84,16 @@ export function refuseItems(items, groups) {
   }
   return null;
 }
+/** 큰 선물인 까닭. 크지 않으면 빈 목록. 한 번에 보낼 수 있는 끝의 절반이 넘거나 열 가지가 넘으면 크다 */
+export function bigGift(items, groups) {
+  const l = items
+    .filter((x) => {
+      const most = groups?.find((k) => k.kind === x.kind)?.most ?? 1;
+      return most > 1 && x.n > most / 2;
+    })
+    .map((x) => sayItem(x, groups));
+  return items.length > 10 ? [...l, `${items.length}가지`] : l;
+}
 const KST = 9 * 3600000;
 /** 한국 시간으로 며칠인가 (2026-12-27) */
 export const dayOf = (t) => new Date(t + KST).toISOString().slice(0, 10);

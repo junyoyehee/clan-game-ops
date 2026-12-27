@@ -82,9 +82,18 @@ test('모두에게는 한 번 더 묻고, 두 번 눌러도 한 번만 나간다
     r = s.ready({ gift: gift({ all: true }) }, GROUPS);
   await assert.rejects(s.send({ id: r.id }), /한 번 더/);
   assert.equal(f.gifts.length, 0);
-  const l = await Promise.allSettled([s.send({ id: r.id, all: true }), s.send({ id: r.id, all: true })]);
+  const l = await Promise.allSettled([s.send({ id: r.id, sure: true }), s.send({ id: r.id, sure: true })]);
   assert.equal(l.filter((x) => x.status === 'fulfilled').length, 1);
   assert.equal(f.gifts.length, 1);
+});
+test('큰 선물은 한 마을에 보내도 한 번 더 묻는다', async (t) => {
+  const [f, s] = await open(t);
+  await s.find({ by: 'tribe', name: '솔방울' });
+  const r = s.ready({ gift: gift({ id: id(1) }, [{ kind: 'goods', id: 'food', n: 251 }]) }, GROUPS);
+  assert.deepEqual(r.big, ['먹을거리 × 251']);
+  await assert.rejects(s.send({ id: r.id }), /한 번 더/);
+  assert.equal(f.gifts.length, 0);
+  assert.equal((await s.send({ id: r.id, sure: true })).sent, true);
 });
 test('답을 못 받으면 같은 번호로 다시 보내 두 번 가지 않는다', async (t) => {
   const [f, s] = await open(t);
@@ -94,16 +103,16 @@ test('답을 못 받으면 같은 번호로 다시 보내 두 번 가지 않는�
   ]) {
     const r = s.ready({ gift: gift({ all: true }) }, GROUPS);
     f.down = down;
-    assert.equal((await s.send({ id: r.id, all: true })).sent, false);
+    assert.equal((await s.send({ id: r.id, sure: true })).sent, false);
     f.down = '';
-    assert.equal((await s.send({ id: r.id, all: true })).sent, true);
+    assert.equal((await s.send({ id: r.id, sure: true })).sent, true);
     assert.equal(f.gifts.length, n);
   }
 });
 test('거절한 까닭을 말하고 열쇠는 글에 넣지 않는다', async (t) => {
   const [f, s] = await open(t);
   f.off = true;
-  await assert.rejects(s.send({ id: s.ready({ gift: gift({ all: true }) }, GROUPS).id, all: true }), /꺼져 있다/);
+  await assert.rejects(s.send({ id: s.ready({ gift: gift({ all: true }) }, GROUPS).id, sure: true }), /꺼져 있다/);
   const bad = openService({ url: f.url, key: 'x'.repeat(40) });
   await assert.rejects(bad.history(), (e) => /열쇠를 받아 주지/.test(e.message) && !e.message.includes('xxx'));
   const gone = openService(

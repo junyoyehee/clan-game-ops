@@ -114,6 +114,19 @@ check('고른 번호로 한 번 나간다', f.gifts.length === 1 && f.gifts[0].d
 check('마지막 날이 함께 간다', f.gifts[0].deadline > 0);
 await p.waitForSelector('.sent');
 check('보낸 이력이 나온다', (await p.textContent('.sent')).includes('솔방울 부족'));
+// 큰 선물은 한 마을에 보내도 한 번 더 묻는다
+await p.fill('#gp-n', '400');
+await p.click('[data-item=food]');
+await p.check(`#rfound input[value="${id(250)}"]`);
+await p.click('#rlook');
+check('양의 합을 보인다', (await p.textContent('#rask')).includes('마을 1곳에 물건 400개'));
+await p.click('#ryes');
+check('큰 선물은 한 번 더 묻는다', f.gifts.length === 1 && (await p.textContent('#rnote')).includes('큰 선물이다'));
+await shot(p, 'g6-big');
+await p.click('#rno');
+await p.waitForFunction(() => !document.getElementById('rask'));
+await p.click('#gbasket button');
+await p.fill('#gp-n', '50');
 // 모두에게. 답이 끊겨도 두 번 가지 않는다
 await p.click('[data-item=food]');
 await p.click('[data-to=all]');
