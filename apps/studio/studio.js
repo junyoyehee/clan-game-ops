@@ -5,6 +5,7 @@ import { GUEST, spanOf } from '/events.mjs';
 const $ = (id) => document.getElementById(id), SIZE = { wide: [1280, 800], tall: [390, 844] };
 // 글은 모두 글자로만 넣는다(textContent). 에이전트와 게임이 준 말이 화면의 코드가 되지 않게 한다
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null)); return e; };
+const kept = (f) => { try { return f(localStorage); } catch { return null; } }; // 이 브라우저에만 적어 두는 것
 let st = null, gm = null, team = { chat: [], events: [], engine: null, working: false }, size = innerWidth < 760 ? 'tall' : 'wide', tab = 'game', panel = 'gm', ready = false, seen = null, to = 'lead', shownEvent = 'yule', shownNews = 0, kit = null;
 const events = () => gm?.events ?? [], notices = () => gm?.live?.news ?? [];
 const say = (t) => { $('say').textContent = t; }, eul = (w) => { const c = w.charCodeAt(w.length - 1) - 44032; return w + (c >= 0 && c < 11172 && c % 28 === 0 ? '를' : '을'); };
@@ -202,12 +203,35 @@ async function draft(cmd, isLive) {
 async function preview() { try { seen = await api('/api/issue'); $('title').textContent = seen.title; $('body').textContent = seen.body; $('yes').disabled = false; if (st.page) { $('yes').textContent = '글 복사하기'; $('ask').querySelector('p').textContent = '아직 보내지 않았다. 이 글을 복사해 개발팀에 준다.'; } $('ask').showModal(); } catch (e) { say(e.message); } }
 $('no').onclick = () => $('ask').close();
 $('yes').onclick = async () => { if (st.page) { try { await navigator.clipboard.writeText(`${seen.title}\n\n${seen.body}`); say('글을 복사했다'); $('ask').close(); } catch { getSelection().selectAllChildren($('body')); $('ask').querySelector('p').textContent = '글을 모두 골라 두었다. Ctrl+C로 복사한다.'; } return; } $('yes').disabled = true; try { st = await api('/api/issue', { seen: seen.body }); draw(); say(`이슈 #${st.sent.number}로 보냈다`); } catch (e) { say(e.message); } $('ask').close(); };
+// ── 도구 막대 ──
+const ICON = {
+  gm: 'M13 2 5 13.500h6L10 22l8-12h-6z', event: 'M4 6h16v14H4zM4 10.500h16M8 3v5M16 3v5M9 15.500l2 2 4-4', news: 'M4 10v5h3l9 4.500v-14L7 10zM7.500 15l1.500 5h2.500L10 16M19 10q1.500 2.500 0 5', tune: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h8M16 18h4M15 4v4M9 10v4M14 16v4', sky: 'M7 14a4 4 0 0 1 .5-7.900A5 5 0 0 1 17 7.500a3.300 3.300 0 0 1 0 6.500zM8 17.500 7 20M12.500 17.500l-1 2.500M17 17.500 16 20',
+  camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', wide: 'M3 5h18v11H3zM9 20h6M12 16v4', tall: 'M7.500 2.500h9v19h-9zM11 18.500h2', hide: 'M2.500 12Q12 1.500 21.500 12 12 22.500 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M4 20 20 4', show: 'M2.500 12Q12 1.500 21.500 12 12 22.500 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+};
+// 단추에 적힌 글은 이름이 되고 그림이 앞에 선다. 좁은 화면에서는 이름도 작게 보인다
+function face(b, k, name) { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(svg.namespaceURI, 'path'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[k]); svg.append(p); b.replaceChildren(svg, h('span', {}, name.replace(/ \(.*/, ''))); b.setAttribute('aria-label', name); b.dataset.tip = name; b.removeAttribute('title'); }
+for (const b of $('tools').querySelectorAll('button:not(#grip)')) { const k = b.dataset.panel ?? b.dataset.size ?? b.id; face(b, k, b.textContent + (k === 'hide' ? ' (F)' : '')); }
+// 손잡이를 끌어 옮긴다. spot이 없으면 제자리이고, 그때만 게임이 옆으로 비켜난다
+const HOME = 12, small = () => innerWidth <= 760, spotKey = () => (small() ? 'tools-small' : 'tools'); let spot = null, spotOf = null;
+function placeTools() {
+  const t = $('tools'), box = $('bench'); if (spotOf !== spotKey()) { spotOf = spotKey(); try { const x = JSON.parse(kept((l) => l.getItem(spotOf))); spot = Array.isArray(x) && x.length === 2 && x.every(Number.isFinite) ? x : null; } catch { spot = null; } }
+  const home = small() ? 8 : HOME, [x, y] = (spot ?? [home, home]).map((v, i) => Math.max(4, Math.min(v, (i ? box.clientHeight - t.offsetHeight : box.clientWidth - t.offsetWidth) - 4)));
+  t.style.left = x + 'px'; t.style.top = y + 'px'; t.classList.toggle('left', x > box.clientWidth / 2); $('gametab').classList.toggle('full', !!spot || document.body.classList.contains('bare')); fit();
+}
+function moveTools(x, y, done) { const home = small() ? 8 : HOME; spot = done && Math.hypot(x - home, y - home) < 24 ? null : [x, y]; placeTools(); if (done) { if (spot) spot = [$('tools').offsetLeft, $('tools').offsetTop]; kept((l) => (spot ? l.setItem(spotKey(), JSON.stringify(spot)) : l.removeItem(spotKey()))); } }
+{ const g = $('grip'), t = $('tools'); let from = null;
+  g.onpointerdown = (e) => { if (e.button) return; g.setPointerCapture(e.pointerId); from = [e.clientX - t.offsetLeft, e.clientY - t.offsetTop]; t.classList.add('held'); }; // 붙잡아 두어 게임 위를 지나도 놓치지 않는다
+  g.onpointermove = (e) => { if (from) moveTools(e.clientX - from[0], e.clientY - from[1]); };
+  g.onpointerup = g.onpointercancel = () => { if (!from) return; from = null; t.classList.remove('held'); if (spot) moveTools(t.offsetLeft, t.offsetTop, true); };
+  g.ondblclick = () => moveTools(0, 0, true);
+  g.onkeydown = (e) => { const d = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key]; if (e.key === 'Home') moveTools(0, 0, true); else if (d) moveTools(t.offsetLeft + d[0], t.offsetTop + d[1], true); else return; e.preventDefault(); };
+}
 // ── 틀 ──
-function setTab(k) { tab = k; $('teamtab').hidden = k !== 'team'; $('gametab').style.visibility = k === 'game' ? '' : 'hidden'; $('tools').hidden = k !== 'game'; document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k)); setPanel(panel); drawTeam(); fit(); }
+function setTab(k) { tab = k; $('teamtab').hidden = k !== 'team'; $('gametab').style.visibility = k === 'game' ? '' : 'hidden'; $('tools').hidden = k !== 'game'; document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k)); setPanel(panel); drawTeam(); placeTools(); }
 document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); }); document.querySelectorAll('[data-panel]').forEach((b) => { b.onclick = () => setPanel(b.dataset.panel); }); document.querySelectorAll('[data-size]').forEach((b) => { b.onclick = () => setSize(b.dataset.size); });
 $('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다'); $('gredo').onclick = () => run({ type: 'redo' }, '다시 했다');
-const hide = () => { document.body.classList.toggle('bare'); $('hide').textContent = document.body.classList.contains('bare') ? '보이기' : '숨기기'; fit(); }; $('hide').onclick = hide;
+const hide = () => { const bare = document.body.classList.toggle('bare'); face($('hide'), bare ? 'show' : 'hide', bare ? '보이기 (F)' : '숨기기 (F)'); placeTools(); }; $('hide').onclick = hide;
 addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && tab === 'game' && !e.target.closest('input,textarea,select,dialog')) hide(); });
-const paper = (light) => { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }; const kept = (f) => { try { return f(localStorage); } catch { return null; } }; paper(kept((l) => l.getItem('light')) === '1'); $('theme').onclick = () => { const l = !document.documentElement.classList.contains('light'); kept((s) => s.setItem('light', l ? '1' : '0')); paper(l); };
-new ResizeObserver(fit).observe($('bench'));
-api('/api/state').then((x) => { st = x; learnWeather(st.weather); document.querySelector('[data-panel=sky]').hidden = !skies().length; setTab('game'); reload(); }, (e) => say(e.message));
+const paper = (light) => { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }; paper(kept((l) => l.getItem('light')) === '1'); $('theme').onclick = () => { const l = !document.documentElement.classList.contains('light'); kept((s) => s.setItem('light', l ? '1' : '0')); paper(l); };
+new ResizeObserver(placeTools).observe($('bench'));
+api('/api/state').then((x) => { st = x; learnWeather(st.weather); document.querySelector('[data-panel=sky]').hidden = !skies().length; placeTools(); setTab('game'); reload(); }, (e) => say(e.message));
