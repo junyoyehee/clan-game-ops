@@ -25,7 +25,7 @@ globalThis.EventSource = class extends EventTarget {
 };
 // 이 화면은 게임을 다시 지을 수 없으므로, 켜져 있는 게임에 바로 넣을 수 있는 값만 보여 준다
 const cat = makeCatalog(SEED, undefined, (v) => v.live),
-  text = { 'data/tuning.js': SEED.tuning, 'data/sky.js': SEED.sky },
+  text = { ...SEED.more, 'data/tuning.js': SEED.tuning, 'data/sky.js': SEED.sky },
   draft = await openDraft({ ref: SEED.ref, commit: SEED.commit, source: async (f) => text[f] }, 'ops-draft', cat);
 learnWeather(cat.weather);
 const gm = await openGm(

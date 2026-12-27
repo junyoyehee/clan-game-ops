@@ -1,5 +1,5 @@
 // 큰 설정 판. 값을 그래프로 끌어 고쳐 담아 두고, 한 번에 시험 마을에 넣는다. 담아 둔 것은 이 브라우저에만 있다.
-import { kindOf, openHelp, readOut, sheet, snap, topOf, within } from '/sheet.mjs';
+import { fit, kindOf, level, openHelp, readOut, said, sheet, topOf, within } from '/sheet.mjs';
 const FIRST = '많이 쓰는 값',
   CHANGED = '바꾼 값',
   NS = 'http://www.w3.org/2000/svg';
@@ -31,7 +31,7 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
     try {
       for (const [id, x] of Object.entries(JSON.parse(kept((l) => l.getItem(mine))) ?? {})) {
         const v = at(id);
-        if (v && Number.isFinite(x) && snap(v, x) === x && x !== v.value) bag[id] = x;
+        if (v && fit(v, x) === x && x !== v.value) bag[id] = x;
       }
     } catch {
       /* 깨진 것은 버린다 */
@@ -45,16 +45,49 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
   };
   // 고친 값은 담아 두기만 한다. 게임에는 「시험 마을에 넣기」를 눌러야 들어간다
   function put(v, x) {
-    if (!Number.isFinite(x)) return;
-    x = snap(v, x);
-    if (x === v.value) delete bag[v.id];
-    else bag[v.id] = x;
+    x = fit(v, x);
+    if (x === undefined) return;
+    putAll(
+      v.sum
+        ? level(
+            all().filter((o) => o.sum === v.sum),
+            get,
+            v.id,
+            x,
+          )
+        : { [v.id]: x },
+    );
+  }
+  function putAll(set) {
+    for (const [id, x] of Object.entries(set))
+      if (x === at(id).value) delete bag[id];
+      else bag[id] = x;
     why = '';
     keep();
-    for (const f of redraws.get(v.id) ?? []) f();
+    for (const id of Object.keys(set)) for (const f of redraws.get(id) ?? []) f();
     foot();
-    if (open === v.id) info();
+    if (open in set) info();
   }
+  // 합이 정해진 묶음은 함께 돌아간다
+  const back = (v) =>
+    putAll(
+      Object.fromEntries(
+        all()
+          .filter((o) => (v.sum ? o.sum === v.sum : o.id === v.id))
+          .map((o) => [o.id, o.base]),
+      ),
+    );
+  // 한 장의 값을 모두 같은 만큼 올리고 내린다. 작은 정수도 한 걸음은 움직인다
+  const scale = (items, k) =>
+    putAll(
+      Object.fromEntries(
+        items.map(({ v }) => {
+          const was = get(v),
+            x = fit(v, was * k);
+          return [v.id, x === was && was ? fit(v, was + Math.sign((k - 1) * was) * v.step) : x];
+        }),
+      ),
+    );
   const pick = (v, card) => {
     if (open !== v.id || !$('tinfo').dataset.id) {
       open = v.id;
@@ -63,6 +96,58 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
     document.querySelectorAll('#tcards .card').forEach((c) => c.classList.toggle('on', c === card));
     if (innerWidth <= 1000 && card && card.nextSibling !== $('tinfo')) card.after($('tinfo'));
   };
+  // 숫자가 아닌 값의 손잡이: 단추 줄, 고르는 칸, 켜고 끄기, 글, 색
+  function control(v, label) {
+    if (!v.type) return input(v, label);
+    const props = { 'aria-label': label, 'data-tune': v.id },
+      touch = (e) => pick(v, e.closest('.card'));
+    let e, paint;
+    if (v.type === 'pick' && v.picks.length < 7) {
+      const l = v.picks.map((p) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'data-pick': p.value,
+            onclick: () => {
+              put(v, p.value);
+              touch(e);
+            },
+          },
+          p.name,
+        ),
+      );
+      e = h('div', { class: 'picks', role: 'group', ...props }, l);
+      paint = () => l.forEach((b, i) => b.setAttribute('aria-pressed', String(v.picks[i].value === get(v))));
+    } else if (v.type === 'pick') {
+      e = h(
+        'select',
+        { ...props, onchange: () => put(v, v.picks[e.selectedIndex].value) },
+        v.picks.map((p) => h('option', {}, p.name)),
+      );
+      paint = () => (e.selectedIndex = v.picks.findIndex((p) => p.value === get(v)));
+    } else if (v.type === 'bool') {
+      e = h('input', { type: 'checkbox', role: 'switch', ...props, onchange: () => put(v, e.checked) });
+      paint = () => (e.checked = get(v));
+    } else {
+      e = h(v.type === 'text' && v.max > 40 ? 'textarea' : 'input', {
+        ...(v.type === 'color' ? { type: 'color' } : { maxlength: v.max }),
+        ...(v.max > 40 ? { rows: 2 } : {}),
+        ...props,
+        onchange: () => {
+          put(v, e.value);
+          e.value = get(v);
+        },
+      });
+      paint = () => (e.value = get(v));
+    }
+    if (!e.matches('.picks')) e.addEventListener('focus', () => touch(e));
+    watch(v.id, () => {
+      paint();
+      e.classList.toggle('moved', moved(v));
+    });
+    return e;
+  }
   const input = (v, label) => {
     const i = h('input', {
       type: 'number',
@@ -211,7 +296,36 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
       );
       return el;
     }
-    el.append(h('h3', {}, c.title), same ? h('p', {}, same) : '');
+    if (c.kind === 'rows') {
+      const long = c.items.some((x) => x.v.type === 'text' && x.v.max > 40);
+      el.append(
+        h('h3', {}, c.title),
+        same ? h('p', {}, same) : '',
+        h(
+          'div',
+          { class: 'rows' + (long ? ' long' : '') },
+          c.items.map(({ v, label }) => h('div', { class: 'row' }, h('span', {}, label), control(v, v.full))),
+        ),
+      );
+      return el;
+    }
+    const sum = c.items[0].v.sum;
+    el.append(
+      h(
+        'div',
+        { class: 'head' },
+        h('h3', {}, c.title),
+        ...(sum
+          ? [h('span', { class: 'read' }, '합은 늘 100%. 하나를 바꾸면 나머지가 맞춰진다')]
+          : [
+              [0.9, '모두 10% 낮추기', '−10%'],
+              [1.1, '모두 10% 높이기', '+10%'],
+            ].map(([k, t, s]) =>
+              btn(s, () => scale(c.items, k), { class: 'all', title: t, 'aria-label': `${c.title}: ${t}` }),
+            )),
+      ),
+      same ? h('p', {}, same) : '',
+    );
     for (let i = 0, size = c.kind === 'bars' && c.items.length > 9 ? 7 : c.items.length; i < c.items.length; i += size)
       el.append(plot({ ...c, items: c.items.slice(i, i + size) }, el));
     return el;
@@ -315,14 +429,14 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
         x ? h('p', { class: 'say' }, x.say) : null,
         h(
           'p',
-          { class: 'num' },
-          h('b', {}, v.base),
-          ...(moved(v) ? [' → ', h('b', { class: 'moved' }, get(v))] : []),
-          h('span', {}, readOut(v, get(v))),
+          { class: 'num' + (v.type === 'text' && v.max > 40 ? ' words' : '') },
+          h('b', {}, said(v, v.base)),
+          ...(moved(v) ? [' → ', h('b', { class: 'moved' }, said(v, get(v)))] : []),
+          v.type ? null : h('span', {}, readOut(v, get(v))),
         ),
-        k === 'chance' || k === 'share' ? dots(v) : k === 'times' || moved(v) ? pair(v) : null,
+        v.type ? null : k === 'chance' || k === 'share' ? dots(v) : k === 'times' || moved(v) ? pair(v) : null,
         x?.every ? curve(v, x.every) : null,
-        x
+        x?.up && !v.type
           ? h(
               'div',
               { class: 'ways' },
@@ -330,14 +444,22 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
               h('div', {}, h('b', {}, '▼ 내리면'), h('p', {}, x.down)),
             )
           : null,
-        moved(v) ? btn('이 값만 원래대로', () => put(v, v.base), { id: 'tback' }) : null,
+        moved(v) ? btn('이 값만 원래대로', () => back(v), { id: 'tback' }) : null,
         h(
           'details',
           { open: !!folded },
           h('summary', {}, '더 보기'),
           x?.more ? h('p', {}, x.more) : null,
           v.hint ? h('p', {}, v.hint + '.') : null,
-          h('p', {}, `${v.min}부터 ${v.max}까지, ${v.step}씩 바꾼다.`),
+          h(
+            'p',
+            {},
+            v.type === 'text'
+              ? `${v.max}자까지. 따옴표와 꺾쇠는 쓸 수 없다.`
+              : v.type
+                ? '적힌 것 가운데 고른다.'
+                : `${v.min}부터 ${v.max}까지, ${v.step}씩 바꾼다.`,
+          ),
           h('p', { class: 'dim' }, `파일 속 이름 ${v.id}`),
         ),
       ].filter(Boolean),
@@ -371,15 +493,15 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
                   },
                 },
                 h('td', {}, v.full, h('small', {}, v.id in bag ? '아직 넣지 않음' : '시험 마을에 들어 있음')),
-                h('td', {}, v.base),
-                h('td', {}, input(v, v.full)),
+                h('td', {}, said(v, v.base)),
+                h('td', {}, control(v, v.full)),
                 h(
                   'td',
                   {},
                   btn(
                     '원래대로',
                     () => {
-                      put(v, v.base);
+                      back(v);
                       draw();
                     },
                     { 'aria-label': `${v.full} 원래대로` },
@@ -450,7 +572,7 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
     const q = hunt.trim().split(/\s+/).filter(Boolean).map(flat),
       hits = q.length
         ? l.filter((v) => {
-            const t = flat(`${v.group} ${v.full} ${v.id} ${help.of(v.id)?.say ?? ''}`);
+            const t = flat(`${v.group} ${v.full} ${v.id} ${help.of(v.id)?.say ?? ''} ${v.type ? said(v, get(v)) : ''}`);
             return q.every((x) => t.includes(x));
           })
         : null;
@@ -471,7 +593,11 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
             ? [
                 {
                   name: '',
-                  cards: hits.slice(0, 30).map((v) => ({ title: v.full, kind: 'one', items: [{ v, label: v.name }] })),
+                  cards: hits.slice(0, 30).map((v) => ({
+                    title: v.type ? v.part || v.name : v.full,
+                    kind: v.type ? 'rows' : 'one',
+                    items: [{ v, label: v.name }],
+                  })),
                 },
               ]
             : sheet(some);

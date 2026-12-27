@@ -28,7 +28,7 @@ export function inject(
     .replace('__STUDIO__', () => safe(studio))
     .replace('__PROTOCOL__', () => words)
     .replace('__ROOTS__', () => {
-      if (roots.some((r) => !/^[A-Z][A-Z_]*$/.test(r))) throw new Error('이상한 묶음 이름');
+      if (roots.some((r) => !/^[A-Z][A-Z0-9_]*$/.test(r))) throw new Error('이상한 묶음 이름');
       return `{ ${roots.join(', ')} }`;
     });
   return cut.slice(0, -END.length).replace('<head>', () => `<head>${seed}`) + `\n${code}${END}`;

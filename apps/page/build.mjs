@@ -60,6 +60,7 @@ await put(
     ['node:fs/promises', './disk.js'],
     ['node:path', './disk.js'],
     ['../../packages/schema/index.mjs', './schema.js'],
+    ['../../packages/schema/sheet.mjs', './sheet.js'],
     ['../../packages/game-data/index.mjs', './data.js'],
   ),
 );

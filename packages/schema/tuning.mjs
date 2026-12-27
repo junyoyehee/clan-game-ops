@@ -1,11 +1,16 @@
 // 게임의 설정 파일에서 고칠 수 있는 값의 목록을 저절로 만든다. 게임에 값이 늘면 목록도 는다.
 // 한국어 이름은 게임의 내용이라 이 저장소에 두지 않는다. 게임 폴더의 data/names.json에서 읽고, 없으면 파일에 적힌 이름을 그대로 보여 준다.
-import { listNumbers } from '../game-data/index.mjs';
+import { listValues } from '../game-data/index.mjs';
 export const FILE = 'data/tuning.js',
   NAMES = 'data/names.json',
   HELP = 'data/help.json';
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}),
   text = (x) => (typeof x === 'string' ? x : null);
+// 이름표의 files에 적힌 다른 파일의 묶음: { 'src/…/x.js': ['이름'] }
+export const moreFiles = (names) =>
+  Object.entries(obj(obj(names).files)).filter(
+    ([f, l]) => /^(src|data)(\/\w+)+\.js$/.test(f) && f !== FILE && Array.isArray(l),
+  );
 const trim = (x) => +x.toFixed(6),
   own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 // 범위는 지금 값에서 어림한다. 가망과 몫은 0~1, 그 밖은 지금의 네 배까지. 0이 되면 나눗셈이 깨질 수 있는 값은 0을 막는다
@@ -25,7 +30,8 @@ export function range(value, name, id, part = false) {
         : Math.ceil(Math.max(2, size * 4));
   return { step, min: value < 0 ? -max : free ? 0 : step, max: value < 0 ? 0 : max };
 }
-export function tuningValues(source, names) {
+// 숫자는 모두 나온다. 글, 켜고 끄기, 색은 이름표의 open에 적힌 것만, 정해진 것 가운데 고르는 값은 picks에 적힌 것만 나온다
+export function tuningValues(source, names, file = FILE, only = null) {
   const N = obj(names),
     words = obj(N.words),
     lists = obj(N.lists),
@@ -46,17 +52,37 @@ export function tuningValues(source, names) {
   const tops = Object.entries(obj(N.max))
       .filter(([, m]) => Number.isFinite(m))
       .map(([k, m]) => [glob(k), m]),
-    all = listNumbers(source),
+    all = listValues(source, !!only).filter((x) => !only || only.includes(x.id.split('.')[0])),
     up = (id) => id.slice(0, id.lastIndexOf('.')),
     near = {};
-  for (const x of all) (near[up(x.id)] ??= []).push(!Number.isInteger(x.value));
+  const opens = (Array.isArray(N.open) ? N.open : []).filter(text).map(glob),
+    sums = (Array.isArray(N.sums) ? N.sums : []).filter(text),
+    picks = Object.entries(obj(N.picks)).map(([k, o]) => [glob(k), Object.entries(obj(o))]);
+  // 숫자가 아닌 값의 갈래. 보이지 않을 것은 null, 여느 숫자는 빈 묶음
+  const typed = ({ id, value }) => {
+    const o = picks.find(([g]) => g.test(id))?.[1];
+    if (o && typeof value !== 'boolean') {
+      const l = o
+        .map(([k, n]) => ({ value: typeof value === 'number' ? +k : k, name: String(n) }))
+        .filter((p) => p.value === p.value);
+      return l.some((p) => p.value === value) ? { type: 'pick', picks: l } : null;
+    }
+    if (typeof value === 'number') return lock.some((r) => r.test(id)) ? null : {};
+    if (!opens.some((r) => r.test(id))) return null;
+    if (typeof value === 'boolean') return { type: 'bool' };
+    if (/^#[0-9a-f]{6}$/i.test(value)) return { type: 'color' };
+    const n = [...value].length;
+    return { type: 'text', max: Math.min(200, n > 14 ? n * 2 : 14) };
+  };
+  for (const x of all) if (typeof x.value === 'number') (near[up(x.id)] ??= []).push(!Number.isInteger(x.value));
   const mixed = (id) => {
     const l = near[up(id)];
     return id.split('.').length > 2 && l.filter(Boolean).length > (l.length * 2) / 3;
   };
   const list = all
-    .filter((x) => !lock.some((r) => r.test(x.id)))
-    .map((x) => {
+    .map((x) => [x, typed(x)])
+    .filter(([, t]) => t)
+    .map(([x, type]) => {
       const path = x.id.split('.'),
         root = path[0],
         sure = /^TUNING$/.test(root),
@@ -68,7 +94,13 @@ export function tuningValues(source, names) {
       const label = (i) => {
         const w = text(own(words, at(i)));
         if (w !== null) return w;
-        if (/^\d+$/.test(path[i])) return x.names[i] ?? text(own(lists, at(i - 1))?.[path[i]]) ?? `${+path[i] + 1}번째`;
+        if (/^\d+$/.test(path[i]))
+          return (
+            (only && x.names[i] !== null ? text(own(words, x.names[i])) : null) ??
+            x.names[i] ??
+            text(own(lists, at(i - 1))?.[path[i]]) ??
+            `${+path[i] + 1}번째`
+          );
         return text(own(words, path[i])) ?? path[i];
       };
       const head = sure ? own(title, path[1]) : own(roots, root),
@@ -100,16 +132,18 @@ export function tuningValues(source, names) {
         name = rest(cut > 0 ? cut + 1 : 1).join(' · ') || base;
       }
       const said = x.value > 0 && x.notes.some((t) => (t.match(/\d+(\.\d+)?/g) ?? []).includes(String(x.value)));
-      const r = range(x.value, name, x.id, mixed(x.id)),
-        top = tops.find(([g]) => g.test(x.id));
+      const r = type.type ? type : range(x.value, name, x.id, mixed(x.id)),
+        top = !type.type && tops.find(([g]) => g.test(x.id)),
+        sum = sums.find((k) => x.id.startsWith(k + '.'));
+      if (sum && !type.type) r.sum = sum;
       if (top) r.max = Math.max(x.value, top[1]);
       return {
         id: x.id,
-        file: FILE,
+        file,
         group,
         part,
         name,
-        full: part && part !== name ? `${part} · ${name}` : name,
+        full: !part || part === name ? name : part.startsWith(name + ' · ') ? part : `${part} · ${name}`,
         hint: said ? '게임 속 설명 글에도 이 숫자가 적혀 있다. 글은 함께 바뀌지 않는다' : '',
         from: '제안',
         view: null,
@@ -118,22 +152,35 @@ export function tuningValues(source, names) {
         ...r,
       };
     });
+  return list;
+}
+// 이름표에 적힌 묶음의 차례로 보여 준다
+export function inOrder(list, names) {
+  const N = obj(names),
+    roots = obj(N.roots);
   const order = [
     ...new Set([
       ...Object.keys(obj(N.groups)),
       ...Object.values(roots).map((r) => r?.[0]),
       ...list.map((v) => v.group),
     ]),
-  ]; // 이름표에 적힌 묶음의 차례로 보여 준다
+  ];
   return list.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
 }
 // 앞의 것이 뒤의 것보다 작아야 하는 값들
-export const tuningRules = (values, names) =>
-  (Array.isArray(obj(names).order) ? names.order : [])
+export const tuningRules = (values, names) => [
+  ...(Array.isArray(obj(names).order) ? names.order : [])
     .map((l) => l.map((id) => values.find((v) => v.id === id)))
     .filter((l) => l.every(Boolean))
     .map((l) => (get) => {
       for (let i = 1; i < l.length; i++)
         if (get(l[i - 1].id) >= get(l[i].id)) return `「${l[i - 1].full}」은(는) 「${l[i].full}」보다 작아야 한다`;
       return null;
-    });
+    }),
+  // 가망의 합이 1이어야 하는 묶음
+  ...[...new Set(values.map((v) => v.sum).filter(Boolean))].map((k) => {
+    const l = values.filter((v) => v.sum === k);
+    return (get) =>
+      Math.abs(l.reduce((t, v) => t + get(v.id), 0) - 1) > 0.0005 ? `「${l[0].part}」의 합은 100%여야 한다` : null;
+  }),
+];

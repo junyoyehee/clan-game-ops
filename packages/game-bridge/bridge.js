@@ -5,6 +5,7 @@
   const { TAG, forGame } = __PROTOCOL__;
   const say = (type, more = {}) => parent.postMessage({ tag: TAG, type, ...more }, STUDIO);
   const mid = () => [innerWidth / 2, innerHeight / 2];
+  let later = 0;
   function set(id, value) {
     const [root, ...path] = id.split('.'),
       last = path.pop(),
@@ -15,7 +16,8 @@
       if (!Object.hasOwn(box, k)) throw new Error('없는 값');
       box = box[k];
     }
-    if (!Object.hasOwn(box, last) || typeof box[last] !== 'number') throw new Error('숫자 값이 아니다');
+    if (!Object.hasOwn(box, last) || typeof box[last] !== typeof value || typeof value === 'object')
+      throw new Error('값의 갈래가 다르다');
     box[last] = value;
     if (root === 'SKY') {
       if (typeof skyTune === 'function') skyTune();
@@ -31,7 +33,11 @@
       return;
     } // 나머지는 게임이 그릴 때마다 읽는다
     if (root !== 'CAMERA') {
-      if (S && !busy && !visit) render();
+      // 여러 값이 한꺼번에 와도 한 번만 그린다
+      later ||= setTimeout(() => {
+        later = 0;
+        if (S && !busy && !visit) render();
+      });
       return;
     } // 놀이나 마실 중이면 끝난 뒤의 화면부터 보인다
     const kind = id.split('.')[1],

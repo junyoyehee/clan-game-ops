@@ -109,6 +109,22 @@ check('다시 열어도 놀던 마을이다', (await now()) === people && !(awai
   await p.click('#tput');
   await says('이제 7');
   await shot('p4-tune');
+  // 고르는 값은 이름표에 picks가 있는 게임에서만 나온다
+  const el = 'MONSTERS.0.el';
+  await p.fill('#tfind', el);
+  const other = p.locator(`#tcards [data-tune="${el}"] [aria-pressed=false]`).first();
+  if (await other.count()) {
+    await other.click();
+    await p.click('#tput');
+    await says('이제');
+    check(
+      '고르는 값을 바꾼다',
+      (await p.textContent('#tinfo .num b.moved')) ===
+        (await p.textContent(`#tcards [data-tune="${el}"] [aria-pressed=true]`)),
+    );
+    await p.click('#tundo');
+    await p.waitForFunction(() => document.getElementById('tredo').disabled === false);
+  }
   await p.click('#tsend');
   await p.waitForSelector('#ask[open]');
   check(

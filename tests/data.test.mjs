@@ -2,7 +2,7 @@ import { giftDoc, matches, refuseGift, sayItem } from '../packages/gifts/index.m
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openHelp, readOut, sheet, snap, within } from '../packages/schema/sheet.mjs';
+import { fit, level, said, openHelp, readOut, sheet, snap, within } from '../packages/schema/sheet.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { listNumbers, readValue, writeValues } from '../packages/game-data/index.mjs';
@@ -10,7 +10,8 @@ import { refuse, RULES, VALUES } from '../packages/schema/index.mjs';
 import { makeCatalog } from '../packages/schema/make.mjs';
 import { learnWeather, refuseGm, WEATHER } from '../packages/gm/index.mjs';
 import { catalog } from '../packages/schema/index.mjs';
-import { tuningRules, tuningValues } from '../packages/schema/tuning.mjs';
+import { under } from '../apps/server/catalog.mjs';
+import { moreFiles, tuningRules, tuningValues } from '../packages/schema/tuning.mjs';
 import { openDraft } from '../apps/server/draft.mjs';
 import { draftIssue, sendIssue } from '../packages/github/issue.mjs';
 import { forGame, TAG } from '../packages/protocol/index.mjs';
@@ -51,7 +52,8 @@ test('정해 둔 말만 게임에 닿는다', () => {
     { tag: TAG, type: 'toString' },
     { tag: TAG, type: 'set', id: 'S.food', value: 1 },
     { tag: TAG, type: 'set', id: 'TUNING', value: 1 },
-    { tag: TAG, type: 'set', id: 'CAMERA.far', value: '1' },
+    { tag: TAG, type: 'set', id: 'CAMERA.far', value: { x: 1 } },
+    { tag: TAG, type: 'set', id: 'CAMERA.far', value: NaN },
   ])
     assert.ok(!forGame(m));
 });
@@ -282,4 +284,93 @@ test('마을 이름: 열두 자까지, 화면의 코드가 될 글자는 막는�
   assert.equal(refuseGm({ type: 'village', name: '솔바람골' }), null);
   for (const name of ['', '  ', '가'.repeat(13), '<b>', 3])
     assert.match(refuseGm({ type: 'village', name }) ?? '', /맞지 않는다/);
+});
+
+const pack = `export const M = [{ id: 'a', name: '곰', el: 1, ok: true, c: '#aabbcc' }];
+export const D = [[['clear', 0.4], ['rain', 0.35], ['fog', 0.25]]];
+`;
+const packNames = {
+  files: { 'src/sim/x.js': ['M', 'D'], '../secret.js': ['M'], 'src/../y.js': ['M'] },
+  picks: { 'M.*.el': { 0: '나무', 1: '불' } },
+  open: ['M.*.name', 'M.*.ok', 'M.*.c'],
+  sums: ['D.0'],
+  lock: ['M.*'],
+  roots: { M: ['짐승', '괴물'], D: ['날씨', '올 가망'] },
+  words: { el: '속성', clear: '맑음', 'D.#.#.#': '' },
+};
+test('숫자가 아닌 값: 고르기, 켜고 끄기, 글, 색을 저마다의 규칙으로만 바꾼다', () => {
+  assert.deepEqual(
+    moreFiles(packNames).map(([f]) => f),
+    ['src/sim/x.js'],
+  );
+  const c = makeCatalog({
+    names: packNames,
+    tuning: 'export const T = { a: 1 };',
+    sky: null,
+    more: { 'src/sim/x.js': pack },
+  });
+  assert.deepEqual(
+    c.VALUES.filter((v) => v.type).map((v) => [v.id, v.type]),
+    [
+      ['M.0.name', 'text'],
+      ['M.0.el', 'pick'],
+      ['M.0.ok', 'bool'],
+      ['M.0.c', 'color'],
+    ],
+  );
+  assert.equal(c.find('M.0.id'), undefined);
+  assert.equal(c.find('D.0.0.1').full, '올 가망 · 1번째 · 맑음');
+  for (const [id, good, bad] of [
+    ['M.0.el', 0, 2],
+    ['M.0.ok', false, 0],
+    ['M.0.c', '#010203', 'red'],
+    ['M.0.name', '큰 곰', '<img>'],
+  ]) {
+    assert.equal(c.refuse(id, good), null);
+    assert.ok(c.refuse(id, bad));
+  }
+  for (const bad of ['', ' ', ' 곰', "곰'", '곰\n', '가'.repeat(15), 3]) assert.ok(c.refuse('M.0.name', bad));
+  const v = c.find('M.0.name');
+  assert.equal(fit(v, ' <b>큰 곰</b> '), 'b큰 곰/b');
+  assert.equal(fit(v, '<>'), undefined);
+  assert.equal(said(c.find('M.0.el'), 1), '불');
+  const out = writeValues(pack, { 'M.0.name': "it's \\", 'M.0.el': 0, 'M.0.ok': false, 'D.0.1.1': 0.5 });
+  assert.ok(out.includes("name: 'it\\'s \\\\', el: 0, ok: false"));
+  assert.ok(out.includes("['rain', 0.5]"));
+  assert.throws(() => writeValues(pack, { 'M.0.name': 3 }), /갈래/);
+  assert.throws(() => writeValues(pack, { 'M.0.name': 'a\nb' }), /쓸 수 없는/);
+});
+test('합이 정해진 묶음: 하나를 바꾸면 나머지가 맞춰지고, 어긋난 합은 막는다', () => {
+  const c = makeCatalog({
+      names: packNames,
+      tuning: 'export const T = { a: 1 };',
+      sky: null,
+      more: { 'src/sim/x.js': pack },
+    }),
+    l = c.VALUES.filter((v) => v.sum),
+    was = { 'D.0.0.1': 0.4, 'D.0.1.1': 0.35, 'D.0.2.1': 0.25 },
+    total = (o) =>
+      +Object.values(o)
+        .reduce((a, b) => a + b, 0)
+        .toFixed(6);
+  assert.equal(l.length, 3);
+  for (let x = 0; x <= 100; x++) {
+    const o = level(l, (v) => was[v.id], 'D.0.1.1', x / 100);
+    assert.equal(total(o), 1);
+    assert.equal(o['D.0.1.1'], x / 100);
+    assert.ok(l.every((v) => c.refuse(v.id, o[v.id]) === null));
+  }
+  assert.equal(total(level(l, (v) => (v.id === 'D.0.0.1' ? 1 : 0), 'D.0.0.1', 0.5)), 1);
+  const rule = (o) => c.RULES.map((r) => r((id) => o[id])).find(Boolean);
+  assert.equal(rule(was), undefined);
+  assert.match(rule({ ...was, 'D.0.0.1': 0.9 }), /100%/);
+});
+test('이름표 보태기: 같은 칸은 게임의 것이 이긴다', () => {
+  assert.deepEqual(under({ a: { x: 1 }, l: [1] }, { a: { x: 2, y: 3 }, l: [1, 2], b: 4 }), {
+    a: { x: 1, y: 3 },
+    l: [1, 2],
+    b: 4,
+  });
+  assert.equal(under(null, undefined), null);
+  assert.deepEqual(under(null, { a: 1 }), { a: 1 });
 });

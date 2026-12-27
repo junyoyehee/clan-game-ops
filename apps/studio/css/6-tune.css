@@ -170,6 +170,64 @@
   accent-color: var(--chg);
 }
 
+.card .all {
+  min-height: var(--h-tab);
+  padding: 0 8px;
+}
+/* 고르기, 켜고 끄기, 글, 색 */
+#ttab .rows {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+#ttab .row {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+#ttab .row :is(input:not([type]), textarea, select) {
+  width: 100%;
+}
+#ttab .row textarea {
+  resize: vertical;
+}
+#ttab .row [type='color'] {
+  width: 60px;
+  height: var(--h-tab);
+  padding: 2px;
+}
+#ttab .row [role='switch'] {
+  justify-self: start;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--now);
+}
+#ttab .picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#ttab .picks button {
+  min-height: var(--h-tab);
+}
+#ttab .picks [aria-pressed='true'] {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--pan);
+}
+#ttab .picks.moved [aria-pressed='true'] {
+  background: var(--chg);
+  border-color: var(--chg);
+}
+#ttab :is(.row, #tlist) :is(input, textarea, select).moved {
+  color: var(--chg);
+  border-color: var(--chg);
+}
+#tinfo .num.words b {
+  font-size: var(--fs);
+}
+
 /* 그래프 */
 .graph {
   display: grid;
@@ -481,6 +539,9 @@
 #tlist input {
   width: 80px;
 }
+#tlist :is([maxlength], textarea, select) {
+  width: 100%;
+}
 
 @media (max-width: 1000px) {
   #ttab {
@@ -523,6 +584,13 @@
   }
   #tsecs button {
     flex: none;
+  }
+  #ttab .rows.long .row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  #ttab .row {
+    grid-template-columns: minmax(0, 96px) minmax(0, 1fr);
   }
   .graph {
     grid-template-columns: 32px minmax(0, 1fr);

@@ -2,13 +2,14 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { CAMERA } from '../../packages/schema/index.mjs';
-import { listNumbers, writeValues } from '../../packages/game-data/index.mjs';
+import { said } from '../../packages/schema/sheet.mjs';
+import { listValues, writeValues } from '../../packages/game-data/index.mjs';
 export class Refused extends Error {}
 export async function openDraft(game, path, { VALUES, RULES, find, refuse } = CAMERA) {
   const base = {},
     known = {};
   for (const v of VALUES) {
-    known[v.file] ??= new Map(listNumbers(await game.source(v.file)).map((x) => [x.id, x.value]));
+    known[v.file] ??= new Map(listValues(await game.source(v.file)).map((x) => [x.id, x.value]));
     if (!known[v.file].has(v.id)) throw new Error(`${v.id}의 자리를 찾지 못했다`);
     base[v.id] = known[v.file].get(v.id);
   }
@@ -66,7 +67,7 @@ export async function openDraft(game, path, { VALUES, RULES, find, refuse } = CA
           log.push({
             at: new Date().toISOString(),
             who,
-            what: `${find(cmd.id).full ?? find(cmd.id).name}: ${now(changes)(cmd.id)} → ${cmd.value}`,
+            what: `${find(cmd.id).full ?? find(cmd.id).name}: ${said(find(cmd.id), now(changes)(cmd.id))} → ${said(find(cmd.id), cmd.value)}`,
           });
         } else if (cmd?.type === 'many') {
           // 여러 값을 한 번에. 하나라도 안 되면 모두 넣지 않는다
@@ -92,7 +93,10 @@ export async function openDraft(game, path, { VALUES, RULES, find, refuse } = CA
             who,
             what: `값 ${l.length}개를 한 번에: ${l
               .slice(0, 3)
-              .map(([id, x]) => `${find(id).full ?? find(id).name} ${now(changes)(id)} → ${x}`)
+              .map(
+                ([id, x]) =>
+                  `${find(id).full ?? find(id).name} ${said(find(id), now(changes)(id))} → ${said(find(id), x)}`,
+              )
               .join(', ')}${l.length > 3 ? ' 등' : ''}`,
           });
         } else if (cmd?.type === 'undo') {
@@ -131,8 +135,9 @@ export async function openDraft(game, path, { VALUES, RULES, find, refuse } = CA
       file: find(id).file,
       from: base[id],
       to: changes[id],
+      show: [said(find(id), base[id]), said(find(id), changes[id])],
     }));
-  // 숫자만 바꾸므로 줄 수가 늘 같다. 바뀐 줄만 짝지어 적는다
+  // 값의 글자만 바꾸므로 줄 수가 늘 같다. 바뀐 줄만 짝지어 적는다
   const diff = async () => {
     const out = [];
     for (const [f, b] of Object.entries(await files())) {
