@@ -2,7 +2,8 @@
 // 게임은 지어낸 작은 것이고, 바깥의 저장소와 진짜 게임에는 닿지 않는다
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cp } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +27,7 @@ execFileSync(
     ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost'],
     ...['-addext', 'subjectAltName=DNS:localhost', '-keyout', 'k.pem', '-out', 'c.pem'],
   ],
-  { cwd: safe, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
+  { cwd: safe, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
 );
 if (win)
   execFileSync(
@@ -79,8 +80,9 @@ git(from, '-c', 'core.autocrlf=false', 'add', '-A');
 git(from, 'commit', '-qm', 'x');
 execFileSync('git', ['clone', '-q', '--no-checkout', from, game]);
 git(game, 'config', 'core.autocrlf', 'true');
+mkdirSync(tool);
 for (const f of ['apps', 'packages', 'package.json', 'package-lock.json', 'start.cmd'])
-  cpSync(join(root, f), join(tool, f), { recursive: true });
+  await cp(join(root, f), join(tool, f), { recursive: true }); // cpSync는 윈도우의 한글 폴더로 베끼지 못한다
 // 3. 켠다
 const env = { ...process.env, OPS_GAME_DIR: game, CI: '1', OPS_KEY: '', OPS_SERVICE_URL: '' },
   run = () =>
