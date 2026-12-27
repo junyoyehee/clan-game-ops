@@ -1,0 +1,19 @@
+// 화면이 함께 보는 지금의 상태. 여러 파일이 같은 것을 읽고 고친다
+export const S = {
+  st: null, // 값과 초안 (서버의 /api/state)
+  gm: null, // 시험 마을과 GM 기록
+  team: { chat: [], events: [], engine: null, working: false },
+  size: innerWidth < 760 ? 'tall' : 'wide',
+  tab: 'game',
+  panel: 'gm',
+  ready: false, // 게임이 떴는가
+  asked: null, // 방금 사람이 고친 값. 게임이 받았다고 하면 그것만 알린다
+  seen: null, // 미리 본 이슈
+  to: 'lead', // 말을 거는 담당
+  shownEvent: 'yule',
+  shownNews: 0,
+  kit: null, // 공지에 쓸 수 있는 그림과 가는 곳. 게임이 준다
+  giftKit: [], // 보낼 수 있는 선물. 게임이 준다
+};
+export const events = () => S.gm?.events ?? [],
+  notices = () => S.gm?.live?.news ?? [];

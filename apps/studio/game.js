@@ -1,0 +1,129 @@
+// 게임 칸과 말을 주고받고, GM 명령을 서버로 보낸다
+import { TAG, forStudio } from '/protocol.mjs';
+import { $, api, say } from './dom.js';
+import { drawGm } from './look.js';
+import { setPanel } from './panels.js';
+import { S } from './store.js';
+import { drawTeam } from './team.js';
+import { draw } from './values.js';
+
+const SIZE = { wide: [1280, 800], tall: [390, 844] };
+export function fit() {
+  const [w, hh] = SIZE[S.size],
+    b = $('gametab'),
+    k = Math.min(1, b.clientWidth / w, b.clientHeight / hh);
+  if (k <= 0) return;
+  Object.assign($('game').style, { width: w + 'px', height: hh + 'px', transform: `scale(${k})` });
+  Object.assign($('frame').style, { width: w * k + 'px', height: hh * k + 'px' });
+}
+export function reload() {
+  S.ready = false;
+  fit();
+  $('game').src = S.st.page ?? `${S.st.game}/?t=${Date.now()}`;
+}
+const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, S.st.page ? '*' : S.st.game),
+  of = (id) => S.st.values.find((v) => v.id === id);
+export const put = (v, value) => {
+    for (const id of [v.id, ...(v.also ?? [])]) toGame({ type: 'set', id, value });
+  },
+  tell = (id, value) => {
+    if (S.ready) {
+      S.asked = id;
+      put(of(id), value);
+    }
+  };
+export function setSize(k) {
+  if (k === S.size) return;
+  S.size = k;
+  draw();
+  reload();
+}
+// GM 명령. 사람의 단추도 에이전트와 같은 길로 서버를 거쳐 게임에 간다
+export async function run(cmd, done) {
+  try {
+    S.gm = await api('/api/gm', cmd);
+    say(done ?? '했다');
+    drawGm();
+    return true;
+  } catch (e) {
+    say(e.message);
+    return false;
+  }
+}
+const inGame = async (m) => {
+  try {
+    await api('/api/game', m);
+  } catch (e) {
+    say(e.message);
+  }
+};
+addEventListener('message', (e) => {
+  if (e.origin !== S.st?.game || e.source !== $('game').contentWindow || !forStudio(e.data)) return;
+  const m = e.data;
+  if (m.type === 'ready') {
+    S.ready = true;
+    if (JSON.stringify(m.gifts) !== JSON.stringify(S.giftKit)) {
+      S.giftKit = m.gifts ?? [];
+      if (S.panel === 'gift') setPanel(S.panel);
+    }
+    if (JSON.stringify(m.kit) !== JSON.stringify(S.kit)) {
+      S.kit = m.kit;
+      drawGm();
+    }
+    say('게임이 떴다');
+    if (S.st.page) {
+      S.asked = null;
+      for (const v of S.st.values) if (v.value !== v.base) put(v, v.value);
+    }
+    inGame({ ...m, kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } });
+  } else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
+  else if (m.type === 'applied') {
+    if (!m.id.startsWith('CAMERA.')) {
+      if (m.id === S.asked) say(`${of(m.id).full}: 이제 ${m.value}`);
+      return;
+    }
+    // 창이 넓으면 게임이 적은 값보다 큰 값을 쓴다. 고쳤는데 그대로인 까닭을 알려 준다
+    const big = /\.(start|far|near)/.test(m.id),
+      off = big && Math.abs(m.zoom - m.value) > 0.006;
+    say(
+      off
+        ? `이 화면에서는 게임이 ${m.value} 대신 ${m.zoom.toFixed(2)}을(를) 쓴다`
+        : `지금 화면의 크기 ${m.zoom.toFixed(2)}`,
+    );
+  } else say(m.why);
+});
+const live = new EventSource('/api/live'),
+  hear = (type, f) => live.addEventListener(type, (e) => f(JSON.parse(e.data)));
+// 대화로 다른 행사를 열면 행사 판도 그것을 보여 준다
+const takeGm = (x) => {
+  if (x?.event && x.event.id !== S.gm?.event?.id) S.shownEvent = x.event.id;
+  S.gm = x;
+};
+hear('whole', (x) => {
+  takeGm(x.gm);
+  S.team = { ...S.team, ...x };
+  drawGm();
+  drawTeam();
+});
+hear('gm', (x) => {
+  takeGm(x);
+  drawGm();
+});
+hear('game', (m) => {
+  if (S.ready) toGame(m);
+  else inGame({ tag: TAG, type: 'no', n: m.n, why: '게임이 아직 뜨는 중이다. 잠시 뒤에 다시 한다' });
+});
+hear('chat', (m) => {
+  if (!S.team.chat.some((x) => x.id === m.id)) S.team.chat.push(m);
+  drawTeam();
+});
+hear('event', (e) => {
+  S.team.events.push(e);
+  S.team.working = !['finished', 'failed'].includes(e.type) && (S.team.working || e.type === 'started');
+  drawTeam();
+});
+hear('idle', () => {
+  S.team.working = false;
+  drawTeam();
+});
+live.onerror = () => say('서버와 끊겼다. 다시 잇는 중이다');

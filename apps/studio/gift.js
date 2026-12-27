@@ -1,42 +1,298 @@
 // 선물 보내기 판. 받을 곳을 고르고, 보낼 것을 담고, 시험 마을에 보내 본다. 보낼 수 있는 것의 목록은 게임이 내놓는다
 import { BY, MOST, giftDoc, matches, sayItem } from '/gifts.mjs';
 export function openGift({ h, btn, $, run, say, names, groups, page }) {
-  const g = { to: { all: true, by: 'any', name: '' }, from: '큰 하늘 신', note: '', items: [] }; let kind = 'goods', find = '';
-  const label = (text, ...kids) => h('label', { class: 'field' }, h('span', {}, text), ...kids), opts = (l, v) => l.map((o) => h('option', { value: o.id, selected: String(o.id) === String(v) }, o.name)), group = () => groups().find((x) => x.kind === kind) ?? groups()[0];
-  const same = (a, b) => ['kind', 'id', 'el', 'lv', 'dye'].every((k) => a[k] === b[k]), ready = () => g.items.length > 0 && (g.to.all || (names() && matches(names(), g.to.by, g.to.name)));
-  const send = () => ({ to: g.to.all ? { all: true } : { by: g.to.by, name: g.to.name }, from: g.from, note: g.note, items: g.items });
+  const g = { to: { all: true, by: 'any', name: '' }, from: '큰 하늘 신', note: '', items: [] };
+  let kind = 'goods',
+    find = '';
+  const label = (text, ...kids) => h('label', { class: 'field' }, h('span', {}, text), ...kids),
+    opts = (l, v) => l.map((o) => h('option', { value: o.id, selected: String(o.id) === String(v) }, o.name)),
+    group = () => groups().find((x) => x.kind === kind) ?? groups()[0];
+  const same = (a, b) => ['kind', 'id', 'el', 'lv', 'dye'].every((k) => a[k] === b[k]),
+    ready = () => g.items.length > 0 && (g.to.all || (names() && matches(names(), g.to.by, g.to.name)));
+  const send = () => ({
+    to: g.to.all ? { all: true } : { by: g.to.by, name: g.to.name },
+    from: g.from,
+    note: g.note,
+    items: g.items,
+  });
   function put(x, n) {
-    const top = groups().find((k) => k.kind === x.kind).most, had = g.items.find((y) => same(x, y)); if (!had && g.items.length >= MOST) return say(`한 번에 ${MOST}가지까지 담는다`);
-    if (had && had.n >= top) return say(top === 1 ? '이미 담았다' : `한 번에 ${top}까지 담는다`); if (had) had.n = Math.min(top, had.n + n); else g.items.push({ ...x, n: Math.min(top, n) }); basket(); say(`담았다: ${sayItem(had ?? g.items.at(-1), groups())}`);
+    const top = groups().find((k) => k.kind === x.kind).most,
+      had = g.items.find((y) => same(x, y));
+    if (!had && g.items.length >= MOST) return say(`한 번에 ${MOST}가지까지 담는다`);
+    if (had && had.n >= top) return say(top === 1 ? '이미 담았다' : `한 번에 ${top}까지 담는다`);
+    if (had) had.n = Math.min(top, had.n + n);
+    else g.items.push({ ...x, n: Math.min(top, n) });
+    basket();
+    say(`담았다: ${sayItem(had ?? g.items.at(-1), groups())}`);
   }
   // 받을 곳. 시험 마을에서는 지금 노는 마을 하나에서만 찾는다
   function place() {
-    const v = names(), all = g.to.all, hit = v && !all && matches(v, g.to.by, g.to.name), asked = g.to.name.trim(); if (!$('gfound')) return;
-    $('gwho').hidden = all; document.querySelectorAll('[data-to]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.to === 'all') === all)));
-    $('gfound').replaceChildren(...(all || hit ? [h('div', { class: 'home' }, h('b', {}, v?.tribe ?? '시험 마을'), h('span', {}, v ? `마을 ${v.village} · 신 ${v.god}` : ''))] : [h('p', { class: 'dim' }, asked ? '이 이름은 시험 마을에 없다' : '이름의 일부나 첫소리를 적는다 (예: ㅁㄱㅂㅈ)')]));
-    $('gsend').disabled = !ready(); $('gtake').disabled = !g.items.length || (!all && !asked);
+    const v = names(),
+      all = g.to.all,
+      hit = v && !all && matches(v, g.to.by, g.to.name),
+      asked = g.to.name.trim();
+    if (!$('gfound')) return;
+    $('gwho').hidden = all;
+    document
+      .querySelectorAll('[data-to]')
+      .forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.to === 'all') === all)));
+    $('gfound').replaceChildren(
+      ...(all || hit
+        ? [
+            h(
+              'div',
+              { class: 'home' },
+              h('b', {}, v?.tribe ?? '시험 마을'),
+              h('span', {}, v ? `마을 ${v.village} · 신 ${v.god}` : ''),
+            ),
+          ]
+        : [
+            h(
+              'p',
+              { class: 'dim' },
+              asked ? '이 이름은 시험 마을에 없다' : '이름의 일부나 첫소리를 적는다 (예: ㅁㄱㅂㅈ)',
+            ),
+          ]),
+    );
+    $('gsend').disabled = !ready();
+    $('gtake').disabled = !g.items.length || (!all && !asked);
   }
   function basket() {
-    if (!$('gbasket')) return; $('gcount').textContent = g.items.length ? `담은 것 ${g.items.length}가지` : '담은 것';
-    $('gbasket').replaceChildren(...(g.items.length ? g.items.map((x) => h('li', { class: 'row' }, h('span', { style: 'flex:1' }, sayItem(x, groups())), btn('빼기', () => { g.items = g.items.filter((y) => y !== x); basket(); }, { 'aria-label': `${sayItem(x, groups())} 빼기` }))) : [h('li', { class: 'dim' }, '아직 없다. 위에서 골라 담는다')])); place();
+    if (!$('gbasket')) return;
+    $('gcount').textContent = g.items.length ? `담은 것 ${g.items.length}가지` : '담은 것';
+    $('gbasket').replaceChildren(
+      ...(g.items.length
+        ? g.items.map((x) =>
+            h(
+              'li',
+              { class: 'row' },
+              h('span', { style: 'flex:1' }, sayItem(x, groups())),
+              btn(
+                '빼기',
+                () => {
+                  g.items = g.items.filter((y) => y !== x);
+                  basket();
+                },
+                { 'aria-label': `${sayItem(x, groups())} 빼기` },
+              ),
+            ),
+          )
+        : [h('li', { class: 'dim' }, '아직 없다. 위에서 골라 담는다')]),
+    );
+    place();
   }
   function shelf() {
-    const k = group(), q = find.replace(/\s+/g, ''), l = k.items.filter((x) => (x.name + x.note).replace(/\s+/g, '').includes(q)), chosen = () => Object.fromEntries(Object.keys(k.pick ?? {}).map((f) => [f, +$('gp-' + f).value]));
-    document.querySelectorAll('[data-gift]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gift === k.kind)));
-    const keep = Object.fromEntries(['el', 'lv', 'dye', 'n'].map((f) => [f, $('gp-' + f)?.value])), TITLE = { el: '속성', lv: '단계', dye: '빛깔' };
-    $('gpick').replaceChildren(...Object.entries(k.pick ?? {}).map(([f, o]) => label(TITLE[f] ?? f, h('select', { id: 'gp-' + f }, opts(o, keep[f])))), ...(k.most > 1 ? [label(`수 (${k.most}까지)`, h('input', { id: 'gp-n', type: 'number', min: 1, max: k.most, value: Math.min(k.most, +keep.n || (k.most > 100 ? 50 : 1)) }))] : []));
-    $('gshelf').replaceChildren(...l.map((x) => h('button', { type: 'button', 'data-item': x.id, title: x.note, onclick: () => { const n = k.most > 1 ? Math.floor(+$('gp-n').value) : 1; if (!(n >= 1)) return say('수를 적는다'); put({ kind: k.kind, id: x.id, ...chosen() }, n); } }, h('b', {}, x.name), x.note ? h('small', {}, x.note) : null)), ...(l.length ? [] : [h('p', { class: 'dim' }, '찾는 것이 없다')]));
+    const k = group(),
+      q = find.replace(/\s+/g, ''),
+      l = k.items.filter((x) => (x.name + x.note).replace(/\s+/g, '').includes(q)),
+      chosen = () => Object.fromEntries(Object.keys(k.pick ?? {}).map((f) => [f, +$('gp-' + f).value]));
+    document
+      .querySelectorAll('[data-gift]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gift === k.kind)));
+    const keep = Object.fromEntries(['el', 'lv', 'dye', 'n'].map((f) => [f, $('gp-' + f)?.value])),
+      TITLE = { el: '속성', lv: '단계', dye: '빛깔' };
+    $('gpick').replaceChildren(
+      ...Object.entries(k.pick ?? {}).map(([f, o]) =>
+        label(TITLE[f] ?? f, h('select', { id: 'gp-' + f }, opts(o, keep[f]))),
+      ),
+      ...(k.most > 1
+        ? [
+            label(
+              `수 (${k.most}까지)`,
+              h('input', {
+                id: 'gp-n',
+                type: 'number',
+                min: 1,
+                max: k.most,
+                value: Math.min(k.most, +keep.n || (k.most > 100 ? 50 : 1)),
+              }),
+            ),
+          ]
+        : []),
+    );
+    $('gshelf').replaceChildren(
+      ...l.map((x) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'data-item': x.id,
+            title: x.note,
+            onclick: () => {
+              const n = k.most > 1 ? Math.floor(+$('gp-n').value) : 1;
+              if (!(n >= 1)) return say('수를 적는다');
+              put({ kind: k.kind, id: x.id, ...chosen() }, n);
+            },
+          },
+          h('b', {}, x.name),
+          x.note ? h('small', {}, x.note) : null,
+        ),
+      ),
+      ...(l.length ? [] : [h('p', { class: 'dim' }, '찾는 것이 없다')]),
+    );
   }
   async function take() {
-    const t = JSON.stringify(giftDoc(send(), `gift-${Date.now().toString(36)}`), null, 2) + '\n'; if (page()) { try { await navigator.clipboard.writeText(t); say('자료를 복사했다'); } catch { say('복사하지 못했다. 이 브라우저가 막았다'); } return; }
-    const a = h('a', { href: URL.createObjectURL(new Blob([t], { type: 'application/json' })), download: 'gift.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say('gift.json 파일로 받았다');
+    const t = JSON.stringify(giftDoc(send(), `gift-${Date.now().toString(36)}`), null, 2) + '\n';
+    if (page()) {
+      try {
+        await navigator.clipboard.writeText(t);
+        say('자료를 복사했다');
+      } catch {
+        say('복사하지 못했다. 이 브라우저가 막았다');
+      }
+      return;
+    }
+    const a = h('a', { href: URL.createObjectURL(new Blob([t], { type: 'application/json' })), download: 'gift.json' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    say('gift.json 파일로 받았다');
   }
-  const panel = () => [h('h2', {}, '선물 보내기'), ...(groups().length ? [
-    h('h3', {}, '1. 받을 곳'), h('div', { class: 'chips two' }, btn('모두에게', () => { g.to.all = true; place(); }, { 'data-to': 'all' }), btn('이름으로 찾기', () => { g.to.all = false; place(); $('gname').focus(); }, { 'data-to': 'name' })),
-    h('div', { id: 'gwho', class: 'row' }, h('select', { id: 'gby', 'aria-label': '어느 이름', onchange: () => { g.to.by = $('gby').value; place(); } }, opts(Object.entries(BY).map(([id, name]) => ({ id, name })), g.to.by)), h('input', { id: 'gname', type: 'search', maxLength: 20, value: g.to.name, placeholder: '이름 찾기', 'aria-label': '받을 곳의 이름', oninput: () => { g.to.name = $('gname').value; place(); } })), h('div', { id: 'gfound', role: 'status' }),
-    h('h3', {}, '2. 보낼 것'), h('div', { class: 'chips' }, groups().map((k) => btn(k.name, () => { kind = k.kind; find = ''; $('gfind').value = ''; if ($('gp-n')) $('gp-n').value = ''; shelf(); }, { 'data-gift': k.kind }))), h('div', { id: 'gpick' }), h('input', { id: 'gfind', type: 'search', placeholder: '이 묶음에서 찾기', 'aria-label': '보낼 것 찾기', value: find, oninput: () => { find = $('gfind').value; shelf(); } }), h('div', { id: 'gshelf' }), h('h3', { id: 'gcount' }), h('ul', { id: 'gbasket' }),
-    h('h3', {}, '3. 전하는 말'), label('보내는 이', h('input', { id: 'gfrom', maxLength: 12, value: g.from, oninput: () => { g.from = $('gfrom').value; } })), label('한마디 (없어도 된다)', h('input', { id: 'gnote', maxLength: 60, value: g.note, placeholder: '새해 복 많이 받으세요', oninput: () => { g.note = $('gnote').value; } })),
-    h('div', { class: 'row', style: 'margin-top:12px' }, btn('시험 마을에 보내기', async () => { if (await run({ type: 'gift', gift: send() }, '선물이 우편함에 왔다')) { g.items = []; basket(); } }, { id: 'gsend', class: 'main' }), btn(page() ? '자료 복사' : '파일로 받기', take, { id: 'gtake' })),
-    h('p', { class: 'dim' }, h('b', {}, '시험 마을에만 간다. '), '진짜 이용자에게 보내는 서버가 아직 없다. 만든 선물은 자료로 받아 둔다.')] : [h('p', { class: 'dim' }, '게임이 뜨면 보낼 수 있는 것이 나온다.')])];
-  return { panel, draw: () => { if (!$('gshelf')) return; shelf(); basket(); }, place };
+  const panel = () => [
+    h('h2', {}, '선물 보내기'),
+    ...(groups().length
+      ? [
+          h('h3', {}, '1. 받을 곳'),
+          h(
+            'div',
+            { class: 'chips two' },
+            btn(
+              '모두에게',
+              () => {
+                g.to.all = true;
+                place();
+              },
+              { 'data-to': 'all' },
+            ),
+            btn(
+              '이름으로 찾기',
+              () => {
+                g.to.all = false;
+                place();
+                $('gname').focus();
+              },
+              { 'data-to': 'name' },
+            ),
+          ),
+          h(
+            'div',
+            { id: 'gwho', class: 'row' },
+            h(
+              'select',
+              {
+                id: 'gby',
+                'aria-label': '어느 이름',
+                onchange: () => {
+                  g.to.by = $('gby').value;
+                  place();
+                },
+              },
+              opts(
+                Object.entries(BY).map(([id, name]) => ({ id, name })),
+                g.to.by,
+              ),
+            ),
+            h('input', {
+              id: 'gname',
+              type: 'search',
+              maxLength: 20,
+              value: g.to.name,
+              placeholder: '이름 찾기',
+              'aria-label': '받을 곳의 이름',
+              oninput: () => {
+                g.to.name = $('gname').value;
+                place();
+              },
+            }),
+          ),
+          h('div', { id: 'gfound', role: 'status' }),
+          h('h3', {}, '2. 보낼 것'),
+          h(
+            'div',
+            { class: 'chips' },
+            groups().map((k) =>
+              btn(
+                k.name,
+                () => {
+                  kind = k.kind;
+                  find = '';
+                  $('gfind').value = '';
+                  if ($('gp-n')) $('gp-n').value = '';
+                  shelf();
+                },
+                { 'data-gift': k.kind },
+              ),
+            ),
+          ),
+          h('div', { id: 'gpick' }),
+          h('input', {
+            id: 'gfind',
+            type: 'search',
+            placeholder: '이 묶음에서 찾기',
+            'aria-label': '보낼 것 찾기',
+            value: find,
+            oninput: () => {
+              find = $('gfind').value;
+              shelf();
+            },
+          }),
+          h('div', { id: 'gshelf' }),
+          h('h3', { id: 'gcount' }),
+          h('ul', { id: 'gbasket' }),
+          h('h3', {}, '3. 전하는 말'),
+          label(
+            '보내는 이',
+            h('input', {
+              id: 'gfrom',
+              maxLength: 12,
+              value: g.from,
+              oninput: () => {
+                g.from = $('gfrom').value;
+              },
+            }),
+          ),
+          label(
+            '한마디 (없어도 된다)',
+            h('input', {
+              id: 'gnote',
+              maxLength: 60,
+              value: g.note,
+              placeholder: '새해 복 많이 받으세요',
+              oninput: () => {
+                g.note = $('gnote').value;
+              },
+            }),
+          ),
+          h(
+            'div',
+            { class: 'row', style: 'margin-top:12px' },
+            btn(
+              '시험 마을에 보내기',
+              async () => {
+                if (await run({ type: 'gift', gift: send() }, '선물이 우편함에 왔다')) {
+                  g.items = [];
+                  basket();
+                }
+              },
+              { id: 'gsend', class: 'main' },
+            ),
+            btn(page() ? '자료 복사' : '파일로 받기', take, { id: 'gtake' }),
+          ),
+          h(
+            'p',
+            { class: 'dim' },
+            h('b', {}, '시험 마을에만 간다. '),
+            '진짜 이용자에게 보내는 서버가 아직 없다. 만든 선물은 자료로 받아 둔다.',
+          ),
+        ]
+      : [h('p', { class: 'dim' }, '게임이 뜨면 보낼 수 있는 것이 나온다.')]),
+  ];
+  return {
+    panel,
+    draw: () => {
+      if (!$('gshelf')) return;
+      shelf();
+      basket();
+    },
+    place,
+  };
 }

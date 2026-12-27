@@ -8,28 +8,84 @@ import { learnWeather } from './gm.js';
 import { draftIssue } from './issue.js';
 import { TAG } from './protocol.js';
 import { SEED } from './seed.js';
-const ears = new Set(), tell = (type, x) => ears.forEach((e) => e.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(x) })));
-globalThis.EventSource = class extends EventTarget { constructor() { super(); ears.add(this); setTimeout(() => this.dispatchEvent(new MessageEvent('whole', { data: JSON.stringify({ gm: gm.state(), team: [], chat: [], events: [], engine: null, working: false }) }))); } };
+const ears = new Set(),
+  tell = (type, x) => ears.forEach((e) => e.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(x) })));
+globalThis.EventSource = class extends EventTarget {
+  constructor() {
+    super();
+    ears.add(this);
+    setTimeout(() =>
+      this.dispatchEvent(
+        new MessageEvent('whole', {
+          data: JSON.stringify({ gm: gm.state(), team: [], chat: [], events: [], engine: null, working: false }),
+        }),
+      ),
+    );
+  }
+};
 // 이 화면은 게임을 다시 지을 수 없으므로, 켜져 있는 게임에 바로 넣을 수 있는 값만 보여 준다
-const cat = makeCatalog(SEED, undefined, (v) => v.live), text = { 'data/tuning.js': SEED.tuning, 'data/sky.js': SEED.sky }, draft = await openDraft({ ref: SEED.ref, commit: SEED.commit, source: async (f) => text[f] }, 'ops-draft', cat); learnWeather(cat.weather);
-const gm = await openGm(() => ({ save: { ...structuredClone(SEED.save), savedAt: Date.now() }, off: 0, wx: null }), SEED.commit, 'ops-village', { events: cat.events, send: (m) => { tell('game', m); return true; } });
+const cat = makeCatalog(SEED, undefined, (v) => v.live),
+  text = { 'data/tuning.js': SEED.tuning, 'data/sky.js': SEED.sky },
+  draft = await openDraft({ ref: SEED.ref, commit: SEED.commit, source: async (f) => text[f] }, 'ops-draft', cat);
+learnWeather(cat.weather);
+const gm = await openGm(
+  () => ({ save: { ...structuredClone(SEED.save), savedAt: Date.now() }, off: 0, wx: null }),
+  SEED.commit,
+  'ops-village',
+  {
+    events: cat.events,
+    send: (m) => {
+      tell('game', m);
+      return true;
+    },
+  },
+);
 const BACK = -1; // 게임이 다시 뜰 때 놀던 마을을 돌려주는 말의 번호
 const HERE = { game: 'null', page: 'game.html', weather: cat.weather };
 async function serve(path, m) {
   if (path === '/api/state') return { ...draft.state(), ...HERE };
   if (path === '/api/help') return SEED.help ?? {};
   if (path === '/api/command') return { ...(await draft.run(m)), ...HERE };
-  if (path === '/api/issue' && !m) { const rows = draft.rows(); if (!rows.length) throw new Refused('바뀐 값이 없다'); return draftIssue({ repo: SEED.repo, ref: SEED.ref, commit: SEED.commit, rows, diff: await draft.diff(), built: false }); }
-  if (path === '/api/gm') { try { return await gm.run(m); } finally { tell('gm', gm.state()); } }
+  if (path === '/api/issue' && !m) {
+    const rows = draft.rows();
+    if (!rows.length) throw new Refused('바뀐 값이 없다');
+    return draftIssue({
+      repo: SEED.repo,
+      ref: SEED.ref,
+      commit: SEED.commit,
+      rows,
+      diff: await draft.diff(),
+      built: false,
+    });
+  }
+  if (path === '/api/gm') {
+    try {
+      return await gm.run(m);
+    } finally {
+      tell('gm', gm.state());
+    }
+  }
   if (path === '/api/game') {
-    if (m.n === BACK) { if (m.type === 'did') gm.heard({ type: 'kept', world: m.after, look: m.look }); tell('gm', gm.state()); return {}; }
-    gm.heard(m); if (m.type === 'ready') tell('game', { tag: TAG, type: 'load', n: BACK, world: gm.world() }); if (m.type !== 'did' && m.type !== 'no') tell('gm', gm.state()); return {};
+    if (m.n === BACK) {
+      if (m.type === 'did') gm.heard({ type: 'kept', world: m.after, look: m.look });
+      tell('gm', gm.state());
+      return {};
+    }
+    gm.heard(m);
+    if (m.type === 'ready') tell('game', { tag: TAG, type: 'load', n: BACK, world: gm.world() });
+    if (m.type !== 'did' && m.type !== 'no') tell('gm', gm.state());
+    return {};
   }
   throw new Refused('이 화면에서는 할 수 없다');
 }
 const net = globalThis.fetch;
 globalThis.fetch = async (path, o) => {
   if (typeof path !== 'string' || !path.startsWith('/api/')) return net(path, o);
-  try { return Response.json(await serve(path, o?.body ? JSON.parse(o.body) : undefined)); } catch (e) { if (!(e instanceof Refused)) console.error(e); return Response.json({ why: e instanceof Refused ? e.message : '화면에서 잘못되었다' }, { status: 400 }); }
+  try {
+    return Response.json(await serve(path, o?.body ? JSON.parse(o.body) : undefined));
+  } catch (e) {
+    if (!(e instanceof Refused)) console.error(e);
+    return Response.json({ why: e instanceof Refused ? e.message : '화면에서 잘못되었다' }, { status: 400 });
+  }
 };
-await import('./studio.js');
+await import('./ui/studio.js');

@@ -1,7 +1,8 @@
 // 초안을 게임 저장소의 이슈로 만든다. 글의 칸은 게임의 .github/ISSUE_TEMPLATE/work.md를 따른다.
 import { spawn } from 'node:child_process';
 export function draftIssue({ repo, ref, commit, rows, diff, built = true }) {
-  const names = [...new Set(rows.map((r) => r.name))], files = [...new Set(rows.map((r) => r.file))];
+  const names = [...new Set(rows.map((r) => r.name))],
+    files = [...new Set(rows.map((r) => r.file))];
   const title = `[운영툴] ${names[0]}${names.length > 1 ? ` 외 ${names.length - 1}가지` : ''} 고치기`;
   const body = `[운영툴] 작업대에서 눈으로 보며 고친 값이다. 반영해 주기를 부탁한다.
 
@@ -31,13 +32,24 @@ ${diff}
 // gh의 로그인을 쓴다. 열쇠는 운영툴을 지나가지 않는다
 export function sendIssue(issue, { run = ghApi } = {}) {
   if (!/^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/.test(issue.repo)) throw new Error('저장소 이름이 이상하다');
-  return run(['api', '-X', 'POST', `repos/${issue.repo}/issues`, '--input', '-'], JSON.stringify({ title: issue.title, body: issue.body, labels: issue.labels }));
+  return run(
+    ['api', '-X', 'POST', `repos/${issue.repo}/issues`, '--input', '-'],
+    JSON.stringify({ title: issue.title, body: issue.body, labels: issue.labels }),
+  );
 }
 function ghApi(args, input) {
   return new Promise((ok, no) => {
-    const p = spawn('gh', args, { stdio: ['pipe', 'pipe', 'pipe'] }); let out = '', err = '';
-    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d)); p.on('error', () => no(new Error('gh를 실행할 수 없다')));
-    p.on('close', (c) => { if (c) return no(new Error(`GitHub에 보내지 못했다: ${err.trim().slice(0, 300)}`)); const r = JSON.parse(out); ok({ number: r.number, url: r.html_url }); });
+    const p = spawn('gh', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '',
+      err = '';
+    p.stdout.on('data', (d) => (out += d));
+    p.stderr.on('data', (d) => (err += d));
+    p.on('error', () => no(new Error('gh를 실행할 수 없다')));
+    p.on('close', (c) => {
+      if (c) return no(new Error(`GitHub에 보내지 못했다: ${err.trim().slice(0, 300)}`));
+      const r = JSON.parse(out);
+      ok({ number: r.number, url: r.html_url });
+    });
     p.stdin.end(input);
   });
 }

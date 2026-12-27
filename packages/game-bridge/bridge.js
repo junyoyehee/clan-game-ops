@@ -6,36 +6,95 @@
   const say = (type, more = {}) => parent.postMessage({ tag: TAG, type, ...more }, STUDIO);
   const mid = () => [innerWidth / 2, innerHeight / 2];
   function set(id, value) {
-    const [root, ...path] = id.split('.'), last = path.pop(), ROOTS = __ROOTS__; // 운영툴이 고치는 묶음만 들어 있다
+    const [root, ...path] = id.split('.'),
+      last = path.pop(),
+      ROOTS = __ROOTS__; // 운영툴이 고치는 묶음만 들어 있다
     if (!Object.hasOwn(ROOTS, root)) throw new Error('없는 값');
     let box = ROOTS[root];
-    for (const k of path) { if (!Object.hasOwn(box, k)) throw new Error('없는 값'); box = box[k]; }
+    for (const k of path) {
+      if (!Object.hasOwn(box, k)) throw new Error('없는 값');
+      box = box[k];
+    }
     if (!Object.hasOwn(box, last) || typeof box[last] !== 'number') throw new Error('숫자 값이 아니다');
     box[last] = value;
-    if (root === 'SKY') { if (typeof skyTune === 'function') skyTune(); else if (S && !busy && !visit) render(); return; }
-    if (root === 'DAYLIGHT') { lightBase[last] = value; if (last === 'star' && S && !busy && !visit) { redraw(); render(); } return; } // 나머지는 게임이 그릴 때마다 읽는다
-    if (root !== 'CAMERA') { if (S && !busy && !visit) render(); return; } // 놀이나 마실 중이면 끝난 뒤의 화면부터 보인다
-    const kind = id.split('.')[1], turned = innerHeight > innerWidth ? 1 : 0;
-    if (kind === 'bend') { prefs.bend = [...CAMERA.bend[turned]]; render(); }
+    if (root === 'SKY') {
+      if (typeof skyTune === 'function') skyTune();
+      else if (S && !busy && !visit) render();
+      return;
+    }
+    if (root === 'DAYLIGHT') {
+      lightBase[last] = value;
+      if (last === 'star' && S && !busy && !visit) {
+        redraw();
+        render();
+      }
+      return;
+    } // 나머지는 게임이 그릴 때마다 읽는다
+    if (root !== 'CAMERA') {
+      if (S && !busy && !visit) render();
+      return;
+    } // 놀이나 마실 중이면 끝난 뒤의 화면부터 보인다
+    const kind = id.split('.')[1],
+      turned = innerHeight > innerWidth ? 1 : 0;
+    if (kind === 'bend') {
+      prefs.bend = [...CAMERA.bend[turned]];
+      render();
+    }
     // 한계를 고칠 때는 그 한계까지 가서 보여 준다
     else if (kind === 'far') stage.zoomTo(0.01, ...mid());
     else if (kind === 'near') stage.zoomTo(99, ...mid());
     else if (kind === 'start') stage.zoomTo(stage.start, ...mid());
     else throw new Error('다시 지어야 보이는 값');
   }
-  __GM__
-  __GIFT__
+  __GM__;
+  __GIFT__;
   // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
-  let keepT = 0; const store = save; save = (...a) => { store(...a); clearTimeout(keepT); keepT = setTimeout(() => { if (S && !visit) say('kept', { world: world(), look: look() }); }, 400); };
+  let keepT = 0;
+  const store = save;
+  save = (...a) => {
+    store(...a);
+    clearTimeout(keepT);
+    keepT = setTimeout(() => {
+      if (S && !visit) say('kept', { world: world(), look: look() });
+    }, 400);
+  };
   addEventListener('message', (e) => {
     if (e.origin !== STUDIO || e.source !== parent || !forGame(e.data)) return;
     const { id, value, n } = e.data;
-    if (e.data.type !== 'set') { try { say('did', { n, ...(e.data.type === 'gm' ? gm(e.data.cmd) : load(e.data.world)) }); } catch (x) { say('no', { n, why: String(x.message).slice(0, 200) }); } return; }
-    try { set(id, value); say('applied', { id, value, zoom: stage.zoom }); } catch (x) { say('failed', { id, why: String(x.message).slice(0, 200) }); }
+    if (e.data.type !== 'set') {
+      try {
+        say('did', { n, ...(e.data.type === 'gm' ? gm(e.data.cmd) : load(e.data.world)) });
+      } catch (x) {
+        say('no', { n, why: String(x.message).slice(0, 200) });
+      }
+      return;
+    }
+    try {
+      set(id, value);
+      say('applied', { id, value, zoom: stage.zoom });
+    } catch (x) {
+      say('failed', { id, why: String(x.message).slice(0, 200) });
+    }
   });
   addEventListener('error', (e) => say('error', { why: String(e.message).slice(0, 200) }));
-  if (live) { const doc = live; live = null; try { putLive(doc); hush(); } catch (x) { say('error', { why: String(x.message).slice(0, 200) }); } }
-  if (wx || clock.off || live) { redraw(); render(); }
+  if (live) {
+    const doc = live;
+    live = null;
+    try {
+      putLive(doc);
+      hush();
+    } catch (x) {
+      say('error', { why: String(x.message).slice(0, 200) });
+    }
+  }
+  if (wx || clock.off || live) {
+    redraw();
+    render();
+  }
   // 공지에 쓸 수 있는 그림과 갈 곳. 게임이 가진 것만 고르게 한다
-  say('ready', { look: look(), kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null, gifts: giftKit() });
+  say('ready', {
+    look: look(),
+    kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null,
+    gifts: giftKit(),
+  });
 })();

@@ -10,6 +10,7 @@ export const config = (env = process.env) => {
     claude: env.OPS_CLAUDE ?? 'claude', // 이 컴퓨터에 설치된 정식 Claude Code. 자리에 앉은 사람이 직접 로그인해 둔다
     strict: env.OPS_STRICT === '1', // 서비스를 열 때 켜는 절차. 개발 중에는 끈다 (docs/before-service.md)
     repo: env.OPS_GAME_REPO ?? 'junyoyehee/clan-game',
-    port: +(env.OPS_PORT ?? 5170), gamePort: +(env.OPS_GAME_PORT ?? 5171),
+    port: +(env.OPS_PORT ?? 5170),
+    gamePort: +(env.OPS_GAME_PORT ?? 5171),
   };
 };

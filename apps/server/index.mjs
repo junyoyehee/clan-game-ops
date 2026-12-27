@@ -14,59 +14,223 @@ import { openClaude } from '../../packages/agents/claude.mjs';
 import { openCustomers } from '../../packages/customers/index.mjs';
 import { forStudio } from '../../packages/protocol/index.mjs';
 import { inject } from '../../packages/game-bridge/inject.mjs';
+import { PAGES } from '../studio/files.mjs';
 import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
-const PAGES = { '/': ['apps/studio/index.html', 'text/html'], '/studio.js': ['apps/studio/studio.js', 'text/javascript'], '/studio.css': ['apps/studio/studio.css', 'text/css'], '/protocol.mjs': ['packages/protocol/index.mjs', 'text/javascript'], '/agents.mjs': ['packages/protocol/agents.mjs', 'text/javascript'], '/gm.mjs': ['packages/gm/index.mjs', 'text/javascript'], '/tune.js': ['apps/studio/tune.js', 'text/javascript'], '/sheet.mjs': ['packages/schema/sheet.mjs', 'text/javascript'], '/gift.js': ['apps/studio/gift.js', 'text/javascript'], '/gifts.mjs': ['packages/gifts/index.mjs', 'text/javascript'], '/events.mjs': ['packages/events/index.mjs', 'text/javascript'] };
 const HOST = '127.0.0.1';
 export async function start(c = config(), { send = sendIssue, engine = null } = {}) {
-  const game = await openGame(c), cat = await openCatalog(game, c.work), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat); learnWeather(cat.weather);
-  let html = null, builtKey = null, sending = false;
-  const built = async () => { const key = draft.key(); if (key !== builtKey) { html = await game.build(await draft.files()); builtKey = key; } return html; };
-  const servers = []; let studio, play;
+  const game = await openGame(c),
+    cat = await openCatalog(game, c.work),
+    draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat);
+  learnWeather(cat.weather);
+  let html = null,
+    builtKey = null,
+    sending = false;
+  const built = async () => {
+    const key = draft.key();
+    if (key !== builtKey) {
+      html = await game.build(await draft.files());
+      builtKey = key;
+    }
+    return html;
+  };
+  const servers = [];
+  let studio, play;
   // 서버에서 화면으로 흐르는 소식(SSE). 시험 마을은 가장 나중에 연 화면 하나에만 시킨다
-  const pages = []; const push = (r, type, x) => r.write(`event: ${type}\ndata: ${JSON.stringify(x)}\n\n`), tell = (type, x) => pages.forEach((r) => push(r, type, x));
-  const gm = await openGm(() => ({ save: { ...game.save, savedAt: Date.now() }, off: 0, wx: null }), game.commit, join(c.work, 'village.json'), { events: cat.events, send: (m) => { const r = pages.at(-1); if (!r) return false; push(r, 'game', m); return true; } });
+  const pages = [];
+  const push = (r, type, x) => r.write(`event: ${type}\ndata: ${JSON.stringify(x)}\n\n`),
+    tell = (type, x) => pages.forEach((r) => push(r, type, x));
+  const gm = await openGm(
+    () => ({ save: { ...game.save, savedAt: Date.now() }, off: 0, wx: null }),
+    game.commit,
+    join(c.work, 'village.json'),
+    {
+      events: cat.events,
+      send: (m) => {
+        const r = pages.at(-1);
+        if (!r) return false;
+        push(r, 'game', m);
+        return true;
+      },
+    },
+  );
   engine ??= openClaude({ command: c.claude, dir: join(c.work, 'agent') });
-  const talk = await engine.installed(), team = openTeam({ engine, gm, customers: openCustomers(undefined, { strict: c.strict }), tell, url: () => studio + '/mcp' });
+  const talk = await engine.installed(),
+    team = openTeam({
+      engine,
+      gm,
+      customers: openCustomers(undefined, { strict: c.strict }),
+      tell,
+      url: () => studio + '/mcp',
+    });
   const here = () => ({ game: play, weather: cat.weather });
   const whole = () => ({ gm: gm.state(), ...team.state(), engine: talk });
-  const listen = (port, handler) => new Promise((ok, no) => { const s = createServer((q, r) => handler(q, r).catch((e) => { const soft = e instanceof Refused; if (!soft) console.error(e); json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' }); })); s.on('error', no); s.listen(port, HOST, () => { servers.push(s); ok(`http://${HOST}:${s.address().port}`); }); });
-  const json = (r, code, x) => { if (r.headersSent) return r.end(); r.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify(x)); };
-  const body = async (q, max = 1e5) => { let t = ''; q.setEncoding('utf8'); for await (const d of q) { t += d; if (t.length > max) throw new Refused('너무 길다'); } try { return JSON.parse(t); } catch { throw new Refused('읽을 수 없는 요청'); } };
+  const listen = (port, handler) =>
+    new Promise((ok, no) => {
+      const s = createServer((q, r) =>
+        handler(q, r).catch((e) => {
+          const soft = e instanceof Refused;
+          if (!soft) console.error(e);
+          json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' });
+        }),
+      );
+      s.on('error', no);
+      s.listen(port, HOST, () => {
+        servers.push(s);
+        ok(`http://${HOST}:${s.address().port}`);
+      });
+    });
+  const json = (r, code, x) => {
+    if (r.headersSent) return r.end();
+    r.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    r.end(JSON.stringify(x));
+  };
+  const body = async (q, max = 1e5) => {
+    let t = '';
+    q.setEncoding('utf8');
+    for await (const d of q) {
+      t += d;
+      if (t.length > max) throw new Refused('너무 길다');
+    }
+    try {
+      return JSON.parse(t);
+    } catch {
+      throw new Refused('읽을 수 없는 요청');
+    }
+  };
   const mine = (q, origin) => 'http://' + q.headers.host === origin; // 다른 이름으로 돌려 들어오는 요청을 막는다
-  const issue = async () => { const rows = draft.rows(); if (!rows.length) throw new Refused('바뀐 값이 없다'); return draftIssue({ repo: c.repo, ref: c.ref, commit: game.commit, rows, diff: await draft.diff() }); };
+  const issue = async () => {
+    const rows = draft.rows();
+    if (!rows.length) throw new Refused('바뀐 값이 없다');
+    return draftIssue({ repo: c.repo, ref: c.ref, commit: game.commit, rows, diff: await draft.diff() });
+  };
   play = await listen(c.gamePort, async (q, r) => {
-    if (!mine(q, play) || q.method !== 'GET' || new URL(q.url, play).pathname !== '/') return json(r, 404, { why: '없다' });
+    if (!mine(q, play) || q.method !== 'GET' || new URL(q.url, play).pathname !== '/')
+      return json(r, 404, { why: '없다' });
     const page = inject(await built(), { studio, world: gm.world(), roots: draft.roots });
     // 게임은 바깥과 이어지지 않는다. 실제 이용자의 자료에 닿을 길이 없다
-    r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src 'none'; frame-ancestors ${studio}` }); r.end(page);
+    r.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src 'none'; frame-ancestors ${studio}`,
+    });
+    r.end(page);
   });
   studio = await listen(c.port, async (q, r) => {
     if (!mine(q, studio)) return json(r, 403, { why: '이 주소로는 열 수 없다' });
     const path = new URL(q.url, studio).pathname;
     if (q.method === 'GET') {
-      if (PAGES[path]) { const [f, type] = PAGES[path]; r.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src ${play}; frame-ancestors 'none'` }); return r.end(await readFile(join(ROOT, f))); }
+      if (PAGES[path]) {
+        const [f, type] = PAGES[path];
+        r.writeHead(200, {
+          'content-type': type,
+          'cache-control': 'no-store',
+          'content-security-policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src ${play}; frame-ancestors 'none'`,
+        });
+        return r.end(await readFile(join(ROOT, f)));
+      }
       if (path === '/api/state') return json(r, 200, { ...draft.state(), ...here() });
       if (path === '/api/help') return json(r, 200, cat.help ?? {});
       if (path === '/api/issue') return json(r, 200, await issue());
-      if (path === '/api/live') { r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' }); pages.push(r); push(r, 'whole', whole()); const beat = setInterval(() => r.write(': \n\n'), 20000); r.on('close', () => { clearInterval(beat); pages.splice(pages.indexOf(r), 1); }); return; }
+      if (path === '/api/live') {
+        r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' });
+        pages.push(r);
+        push(r, 'whole', whole());
+        const beat = setInterval(() => r.write(': \n\n'), 20000);
+        r.on('close', () => {
+          clearInterval(beat);
+          pages.splice(pages.indexOf(r), 1);
+        });
+        return;
+      }
       return json(r, 404, { why: '없다' });
     }
     // 에이전트의 도구. 브라우저가 아니라 부탁 하나 동안만 사는 열쇠를 가진 엔진만 쓴다
-    if (path === '/mcp') { if (q.method !== 'POST' || q.headers.origin) return json(r, 405, { why: '없다' }); const x = await team.mcp(q.headers.authorization, await body(q)); tell('gm', gm.state()); if (!x.body) { r.writeHead(x.status); return r.end(); } return json(r, x.status, x.body); }
-    if (q.method !== 'POST' || q.headers.origin !== studio || !q.headers['content-type']?.startsWith('application/json')) return json(r, 403, { why: '작업대에서 온 요청이 아니다' });
+    if (path === '/mcp') {
+      if (q.method !== 'POST' || q.headers.origin) return json(r, 405, { why: '없다' });
+      const x = await team.mcp(q.headers.authorization, await body(q));
+      tell('gm', gm.state());
+      if (!x.body) {
+        r.writeHead(x.status);
+        return r.end();
+      }
+      return json(r, x.status, x.body);
+    }
+    if (
+      q.method !== 'POST' ||
+      q.headers.origin !== studio ||
+      !q.headers['content-type']?.startsWith('application/json')
+    )
+      return json(r, 403, { why: '작업대에서 온 요청이 아니다' });
     const m = await body(q, path === '/api/game' ? 2e7 : 1e5);
-    if (path === '/api/game') { if (!forStudio(m)) throw new Refused('모르는 말'); gm.heard(m); if (m.type !== 'did' && m.type !== 'no') tell('gm', gm.state()); return json(r, 200, {}); }
-    if (path === '/api/gm') { try { return json(r, 200, await gm.run(m)); } finally { tell('gm', gm.state()); } }
-    if (path === '/api/say') { const { run } = await team.say(m ?? {}); return json(r, 200, { run }); }
+    if (path === '/api/game') {
+      if (!forStudio(m)) throw new Refused('모르는 말');
+      gm.heard(m);
+      if (m.type !== 'did' && m.type !== 'no') tell('gm', gm.state());
+      return json(r, 200, {});
+    }
+    if (path === '/api/gm') {
+      try {
+        return json(r, 200, await gm.run(m));
+      } finally {
+        tell('gm', gm.state());
+      }
+    }
+    if (path === '/api/say') {
+      const { run } = await team.say(m ?? {});
+      return json(r, 200, { run });
+    }
     if (path === '/api/stop') return json(r, 200, { stopped: team.stop() });
     if (path === '/api/command') return json(r, 200, { ...(await draft.run(m)), ...here() });
     if (path === '/api/issue') {
-      const key = draft.key(), st = draft.state(); if (sending) throw new Refused('보내는 중이다'); if (st.sent?.key === key) throw new Refused(`이미 이슈 #${st.sent.number}로 보냈다`);
+      const key = draft.key(),
+        st = draft.state();
+      if (sending) throw new Refused('보내는 중이다');
+      if (st.sent?.key === key) throw new Refused(`이미 이슈 #${st.sent.number}로 보냈다`);
       sending = true;
-      try { const x = await issue(); if (m?.seen !== x.body) throw new Refused('미리 본 글과 지금 초안이 다르다. 다시 본다'); await built(); const done = await send(x).catch((e) => { throw new Refused(e.message); }); await draft.mark(done, key); return json(r, 200, { ...draft.state(), ...here() }); } finally { sending = false; }
+      try {
+        const x = await issue();
+        if (m?.seen !== x.body) throw new Refused('미리 본 글과 지금 초안이 다르다. 다시 본다');
+        await built();
+        const done = await send(x).catch((e) => {
+          throw new Refused(e.message);
+        });
+        await draft.mark(done, key);
+        return json(r, 200, { ...draft.state(), ...here() });
+      } finally {
+        sending = false;
+      }
     }
     return json(r, 404, { why: '없다' });
   });
-  return { studio, play, draft, game, gm, team, close: () => (engine.close?.(), team.stop(), gm.idle()).then(() => Promise.all(servers.map((s) => new Promise((ok) => { s.close(ok); s.closeAllConnections(); })))) };
+  return {
+    studio,
+    play,
+    draft,
+    game,
+    gm,
+    team,
+    close: () =>
+      (engine.close?.(), team.stop(), gm.idle()).then(() =>
+        Promise.all(
+          servers.map(
+            (s) =>
+              new Promise((ok) => {
+                s.close(ok);
+                s.closeAllConnections();
+              }),
+          ),
+        ),
+      ),
+  };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start().then((s) => console.log(`작업대: ${s.studio}  (게임 ${s.game.ref} ${s.game.commit.slice(0, 7)})`), (e) => { console.error('열지 못했다:', e.code === 'EADDRINUSE' ? `포트 ${e.port}을 이미 쓰고 있다. 다른 창에 켜 둔 작업대가 있는지 본다` : e.message); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  start().then(
+    (s) => console.log(`작업대: ${s.studio}  (게임 ${s.game.ref} ${s.game.commit.slice(0, 7)})`),
+    (e) => {
+      console.error(
+        '열지 못했다:',
+        e.code === 'EADDRINUSE' ? `포트 ${e.port}을 이미 쓰고 있다. 다른 창에 켜 둔 작업대가 있는지 본다` : e.message,
+      );
+      process.exit(1);
+    },
+  );
