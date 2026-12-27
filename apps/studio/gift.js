@@ -17,7 +17,41 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
     from: g.from,
     note: g.note,
     items: g.items,
+    ...(wraps() && g.wrap ? { wrap: g.wrap } : {}),
   });
+  const wraps = () => (homes()?.wraps?.c?.length && homes().wraps.p?.length ? homes().wraps : null);
+  function cover() {
+    const w = wraps(),
+      box = $('gwrap');
+    if (!w || !box) return;
+    const c = h(
+        'select',
+        {
+          id: 'gw-c',
+          'aria-label': '보자기의 색',
+          onchange: () => {
+            g.wrap = c.value ? { c: c.value, p: p.value || w.p[0].id } : undefined;
+            cover();
+            place();
+          },
+        },
+        opts([{ id: '', name: '늘 쓰던 조각보' }, ...w.c], g.wrap?.c ?? ''),
+      ),
+      p = h(
+        'select',
+        {
+          id: 'gw-p',
+          'aria-label': '보자기의 무늬',
+          disabled: !g.wrap,
+          onchange: () => {
+            g.wrap = { ...g.wrap, p: p.value };
+            place();
+          },
+        },
+        opts(w.p, g.wrap?.p),
+      );
+    box.replaceChildren(c, p);
+  }
   const live = openReal({
     h,
     btn,
@@ -25,6 +59,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
     run,
     say,
     g,
+    wrap: () => (wraps() && g.wrap ? { wrap: g.wrap } : {}),
     groups,
     homes,
     label,
@@ -41,6 +76,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
     groups,
     redraw: () => {
       if ($('gnote')) $('gnote').value = g.note;
+      cover();
       if (kind === 'bag') shelf();
       $('gbag')?.replaceChildren(...bags.foot());
       basket();
@@ -341,6 +377,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
               },
             }),
           ),
+          ...(wraps() ? [label('보자기', h('div', { id: 'gwrap', class: 'row' }))] : []),
           ...(real
             ? live.end()
             : [
@@ -379,6 +416,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
       if (real) $('place').textContent = '진짜 게임에 선물';
       if (!$('gshelf')) return;
       shelf();
+      cover();
       basket();
     },
     place,

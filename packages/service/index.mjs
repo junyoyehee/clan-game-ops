@@ -83,7 +83,9 @@ export function openService(
           ? '진짜 게임이 열쇠를 받아 주지 않았다'
           : code === 503
             ? '진짜 게임에서 선물 보내기가 아직 꺼져 있다'
-            : `진짜 게임이 거절했다 (${code})`,
+            : code === 404
+              ? '진짜 게임이 이 기능을 아직 열지 않았다. 게임이 먼저 나가고 선물은 뒤에 나갈 수 있다'
+              : `진짜 게임이 거절했다 (${code})`,
     );
   /** 이름으로 받을 곳을 끝까지 찾는다 */
   async function find({ by, name } = {}) {
@@ -141,6 +143,8 @@ export function openService(
         ...(until ? { until } : {}),
         ...(fix ? { case: fix } : {}),
       };
+    // 보자기를 고르는 판은 조건 고르기와 함께 나간다. 그 전의 게임은 모르는 칸이 든 선물을 받지 않는다
+    if (!rich) delete doc.wrap;
     const big = bigGift(gift.items, groups);
     held.set(id, {
       doc,

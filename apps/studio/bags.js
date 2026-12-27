@@ -21,6 +21,7 @@ export function openBags({ h, btn, $, say, g, groups, redraw }) {
     if (r.why) return say(r.why);
     g.items = r.items;
     if (!g.note && b.note) g.note = b.note;
+    g.wrap ??= b.wrap;
     redraw();
     say(`담았다: ${b.name}`);
   }
@@ -29,6 +30,7 @@ export function openBags({ h, btn, $, say, g, groups, redraw }) {
     const l = b.items.filter((x) => groups().some((k) => k.kind === x.kind && k.items.some((i) => i.id === x.id)));
     g.items = structuredClone(l);
     g.note = b.note;
+    g.wrap = b.wrap;
     edit = { id: b.id, name: b.name };
     redraw();
     say(l.length < b.items.length ? '지금 게임에 없는 것은 뺐다' : `고친다: ${b.name}`);
@@ -40,7 +42,7 @@ export function openBags({ h, btn, $, say, g, groups, redraw }) {
     if (!g.items.length) return say('담은 것이 없다');
     if (l.some((b) => b.name === name && b.id !== edit?.id)) return say('같은 이름의 보따리가 있다');
     if (!edit && l.length >= BAGS) return say(`보따리는 ${BAGS}개까지 모아 둔다`);
-    const b = { id: edit?.id ?? fresh(), name, note: g.note.trim(), items: structuredClone(g.items) };
+    const b = { id: edit?.id ?? fresh(), name, note: g.note.trim(), items: structuredClone(g.items), wrap: g.wrap };
     if (!write(edit ? l.map((x) => (x.id === edit.id ? { ...x, ...b } : x)) : [...l, b])) return;
     if (edit) g.items = [];
     edit = null;

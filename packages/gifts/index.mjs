@@ -29,11 +29,15 @@ const text = (x, n) =>
     typeof x === 'string' && x.trim().length > 0 && x.trim().length <= n && !/[\u0000-\u001f<>]/.test(x),
   int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const only = (o, l) => Object.keys(o).every((k) => l.includes(k));
+// 보자기의 색(c)과 무늬(p). 이름은 게임이 내놓는다(giftWraps). 없으면 게임이 늘 쓰던 조각보로 싼다
+const isWrap = (w) =>
+  !!w && typeof w === 'object' && only(w, ['c', 'p']) && ['c', 'p'].every((k) => /^[a-z]{1,12}$/.test(w[k] ?? ''));
 /** 고칠 것이 없으면 null, 아니면 까닭 */
 export function refuseGift(g) {
-  if (!g || typeof g !== 'object' || Array.isArray(g) || !only(g, ['to', 'from', 'note', 'items']))
+  if (!g || typeof g !== 'object' || Array.isArray(g) || !only(g, ['to', 'from', 'note', 'items', 'wrap']))
     return '선물의 모양이 다르다';
-  const { to, items } = g;
+  const { to, items, wrap } = g;
+  if (wrap !== undefined && !isWrap(wrap)) return '보자기의 모양이 다르다';
   if (!to || typeof to !== 'object' || !only(to, ['all', 'by', 'name'])) return '받을 곳을 고른다';
   if (to.all !== true && (!Object.hasOwn(BY, to.by) || !text(to.name, 20)))
     return '받을 곳의 이름을 적는다 (스무 자까지)';
@@ -70,6 +74,7 @@ export const giftDoc = (g, id) => ({
   from: g.from.trim(),
   note: g.note.trim(),
   items: g.items,
+  ...(g.wrap ? { wrap: g.wrap } : {}),
 });
 /** 게임이 준 목록에 있는 것인지, 수와 고른 것이 맞는지 본다. 고칠 것이 없으면 null */
 export function refuseItems(items, groups) {
@@ -90,6 +95,7 @@ export const giftKey = (g) =>
     g.from.trim(),
     g.note.trim(),
     g.items.map((x) => ['kind', 'id', 'n', 'el', 'lv', 'dye'].map((k) => x[k] ?? null)),
+    g.wrap ? [g.wrap.c, g.wrap.p] : null,
   ]);
 /** 큰 선물인 까닭. 크지 않으면 빈 목록. 한 번에 보낼 수 있는 끝의 절반이 넘거나 열 가지가 넘으면 크다 */
 export function bigGift(items, groups) {

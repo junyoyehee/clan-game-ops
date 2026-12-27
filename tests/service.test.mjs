@@ -234,3 +234,24 @@ test('세어 본 조건만, 받아 본 선물만, 한 번 더 물은 뒤에 나�
   const none = await s.crowd({ rule: rule({ all: [{ f: 'people', min: 5000 }] }) }, KIT);
   assert.throws(() => go(none.crowd), /맞는 마을이 없다/);
 });
+
+test('보자기는 진짜 게임이 받을 수 있을 때만 싣는다', async (t) => {
+  const [f, s] = await open(t),
+    go = (wrap) => s.ready({ gift: { ...gift({ all: true }), wrap } }, GROUPS, () => true).doc.wrap,
+    red = { c: 'red', p: 'cloud' };
+  assert.equal(go(red), undefined);
+  f.rich = true;
+  await s.open();
+  assert.deepEqual(go(red), red);
+  for (const w of [{ c: 'red' }, { ...red, x: 1 }, { c: '<b>', p: 'cloud' }, 'red'])
+    assert.throws(() => go(w), /보자기/);
+});
+test('게임만 먼저 나가 선물 주소가 없으면 그렇게 말한다', async () => {
+  const s = openService(
+    { url: 'https://a.example', key: KEY },
+    { fetch: async () => new Response('', { status: 404 }) },
+  );
+  assert.deepEqual(await s.open(), { rich: false, total: null });
+  await assert.rejects(s.history(), /아직 열지 않았다/);
+  await assert.rejects(s.find({ by: 'any', name: '가' }), /아직 열지 않았다/);
+});

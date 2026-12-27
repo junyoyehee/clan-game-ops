@@ -8,7 +8,7 @@ const post = (what, x = {}) => api('/api/service/' + what, x),
   SHOW = 100; // 한 번에 보이는 곳의 수
 const when = (t) =>
   new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-export function openReal({ h, btn, $, run, say, g, groups, homes, label, opts, changed, again }) {
+export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, opts, changed, again }) {
   const to = { mode: 'name', by: 'any', name: '', id: '', found: null, whole: true, busy: false };
   let until = '',
     past = null,
@@ -28,7 +28,7 @@ export function openReal({ h, btn, $, run, say, g, groups, homes, label, opts, c
     },
     many = () => to.mode !== 'name',
     chosen = () => (to.mode === 'all' ? true : to.mode === 'crowd' ? crowd.seen()?.count > 0 : !!picked()),
-    trial = () => giftKey(g);
+    trial = () => giftKey({ from: g.from, note: g.note, items: g.items, ...wrap() });
   const crowd = openCrowd({
     h,
     btn,
@@ -259,6 +259,7 @@ export function openReal({ h, btn, $, run, say, g, groups, homes, label, opts, c
           from: g.from,
           note: g.note,
           items: g.items,
+          ...wrap(),
         },
         ...(until ? { until } : {}),
         ...(fixing ? { fix: fixing.id } : {}),
@@ -324,6 +325,14 @@ export function openReal({ h, btn, $, run, say, g, groups, homes, label, opts, c
         ...line('마지막 날', t.doc.until ? `${t.doc.until} 자정까지 받는다` : '없다. 거둘 때까지 받는다'),
         ...line('보내는 이', t.doc.from),
         ...line('한마디', t.doc.note || '없다'),
+        ...(homes()?.wraps
+          ? line(
+              '보자기',
+              t.doc.wrap
+                ? ['c', 'p'].map((k) => homes().wraps[k].find((o) => o.id === t.doc.wrap[k])?.name).join(' ')
+                : '늘 쓰던 조각보',
+            )
+          : []),
       ),
       note,
       h('div', { class: 'row' }, close, go),
@@ -484,7 +493,7 @@ export function openReal({ h, btn, $, run, say, g, groups, homes, label, opts, c
           const mine = trial();
           if (
             await run(
-              { type: 'gift', gift: { to: { all: true }, from: g.from, note: g.note, items: g.items } },
+              { type: 'gift', gift: { to: { all: true }, from: g.from, note: g.note, items: g.items, ...wrap() } },
               '시험 마을의 우편함에 왔다. 열어 본다',
             )
           )

@@ -233,7 +233,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
           cmd: {
             type: 'gift',
             no: `ops-${now().getTime().toString(36)}-${seq}`,
-            gift: { from: g.from.trim(), note: g.note.trim(), items: g.items },
+            gift: { from: g.from.trim(), note: g.note.trim(), items: g.items, ...(g.wrap ? { wrap: g.wrap } : {}) },
           },
         });
       push(what, r, event);

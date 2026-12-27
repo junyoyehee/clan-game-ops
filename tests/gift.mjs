@@ -425,6 +425,36 @@ check('휴대폰에서도 찾는 칸이 보인다', (await q.locator('#hside').b
 await q.click('[data-part=folk]');
 await shot(q, 'h6-small');
 check('휴대폰에서 옆으로 넘치지 않는다', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+// ── 보자기: 게임이 목록을 내놓을 때만 고른다 ──
+{
+  const bare = !(await p.$('#gwrap')),
+    w = await b.newPage({ viewport: { width: 1366, height: 768 } }),
+    LIST = "{ c: [{ id: 'red', name: '다홍' }], p: [{ id: 'patch', name: '조각보' }, { id: 'cloud', name: '구름' }] }",
+    sent = [];
+  await w.route(/fonts\./, (r) => r.abort());
+  await w.route(s.play + '/**', async (r) => {
+    const x = await r.fetch(),
+      t = await x.text();
+    return r.fulfill({
+      response: x,
+      body: t.replace('const homeKit =', `const giftWraps = () => (${LIST});\nconst homeKit =`),
+    });
+  });
+  w.on('request', (q) => q.url().endsWith('/api/gm') && sent.push(q.postDataJSON()));
+  await w.goto(s.studio);
+  await w.waitForFunction(() => !document.querySelector('[data-panel=gift]').disabled);
+  await w.click('[data-panel=gift]');
+  await w.waitForSelector('[data-item=food]', { timeout: 30000 });
+  check('목록이 없으면 보이지 않고, 있으면 조각보에서 시작한다', bare && (await w.isDisabled('#gw-p')));
+  await w.selectOption('#gw-c', 'red');
+  await w.selectOption('#gw-p', 'cloud');
+  await w.click('[data-item=food]');
+  await shot(w, 'w1-wrap');
+  await w.click('#gsend');
+  await w.waitForFunction(() => document.getElementById('say').textContent.includes('우편함에 왔다'));
+  check('고른 보자기로 싼다', JSON.stringify(sent.at(-1).gift.wrap) === '{"c":"red","p":"cloud"}', sent.at(-1));
+  await w.close();
+}
 check('바깥으로 나간 요청이 없다', !out.length, out);
 check('화면 오류가 없다', !errs.length, errs);
 await b.close();

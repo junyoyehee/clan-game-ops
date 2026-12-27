@@ -165,6 +165,8 @@ const homeKit = () => {
     }
   };
   return {
+    // 보자기의 색과 무늬. 고를 수 없는 게임이면 없다
+    wraps: typeof giftWraps === 'function' ? l(giftWraps) : null,
     lands: l(() => MAPS.list.map((m) => ({ id: m.id, name: m.name }))),
     eras: l(() => ERAS.map((e, i) => ({ id: i + 1, name: e.name }))),
   };
