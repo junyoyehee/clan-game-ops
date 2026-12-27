@@ -1,9 +1,11 @@
 // 선물 보내기 판. 받을 곳을 고르고, 보낼 것을 담고, 시험 마을에 보내 본다. 보낼 수 있는 것의 목록은 게임이 내놓는다
+import { openReal } from './gift-real.js';
 import { BY, MOST, giftDoc, matches, sayItem } from '/gifts.mjs';
-export function openGift({ h, btn, $, run, say, names, groups, page }) {
+export function openGift({ h, btn, $, run, say, names, groups, page, service, again }) {
   const g = { to: { all: true, by: 'any', name: '' }, from: '큰 하늘 신', note: '', items: [] };
   let kind = 'goods',
-    find = '';
+    find = '',
+    real = false; // 진짜 게임에 보내는 중인가. 판을 떠나면 시험 마을로 돌아온다
   const label = (text, ...kids) => h('label', { class: 'field' }, h('span', {}, text), ...kids),
     opts = (l, v) => l.map((o) => h('option', { value: o.id, selected: String(o.id) === String(v) }, o.name)),
     group = () => groups().find((x) => x.kind === kind) ?? groups()[0];
@@ -15,6 +17,7 @@ export function openGift({ h, btn, $, run, say, names, groups, page }) {
     note: g.note,
     items: g.items,
   });
+  const live = openReal({ h, btn, $, say, g, groups, label, opts, changed: () => basket() });
   function put(x, n) {
     const top = groups().find((k) => k.kind === x.kind).most,
       had = g.items.find((y) => same(x, y));
@@ -27,6 +30,7 @@ export function openGift({ h, btn, $, run, say, names, groups, page }) {
   }
   // 받을 곳. 시험 마을에서는 지금 노는 마을 하나에서만 찾는다
   function place() {
+    if (real) return live.place();
     const v = names(),
       all = g.to.all,
       hit = v && !all && matches(v, g.to.by, g.to.name),
@@ -147,64 +151,90 @@ export function openGift({ h, btn, $, run, say, names, groups, page }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     say('gift.json 파일로 받았다');
   }
+  // 어디로 가는지 늘 글로 보인다
+  function whereto() {
+    const s = service();
+    return h(
+      'div',
+      { id: 'gwhere', class: real ? 'real' : '' },
+      h(
+        'div',
+        { class: 'chips two' },
+        btn('시험 마을', () => turn(false), { 'data-real': 'no', 'aria-pressed': String(!real) }),
+        btn('진짜 게임', () => turn(true), { 'data-real': 'yes', 'aria-pressed': String(real), disabled: !s?.on }),
+      ),
+      real
+        ? h('p', { role: 'status' }, h('b', {}, '진짜 게임이다. 이용자에게 간다. '), s.host)
+        : h('p', { class: 'dim' }, s?.on ? '시험 마을에만 간다.' : `시험 마을에만 간다. ${s?.why ?? ''}`),
+    );
+  }
+  function turn(to) {
+    real = to;
+    again();
+  }
   const panel = () => [
     h('h2', {}, '선물 보내기'),
+    ...(page() ? [] : [whereto()]),
     ...(groups().length
       ? [
           h('h3', {}, '1. 받을 곳'),
-          h(
-            'div',
-            { class: 'chips two' },
-            btn(
-              '모두에게',
-              () => {
-                g.to.all = true;
-                place();
-              },
-              { 'data-to': 'all' },
-            ),
-            btn(
-              '이름으로 찾기',
-              () => {
-                g.to.all = false;
-                place();
-                $('gname').focus();
-              },
-              { 'data-to': 'name' },
-            ),
-          ),
-          h(
-            'div',
-            { id: 'gwho', class: 'row' },
-            h(
-              'select',
-              {
-                id: 'gby',
-                'aria-label': '어느 이름',
-                onchange: () => {
-                  g.to.by = $('gby').value;
-                  place();
-                },
-              },
-              opts(
-                Object.entries(BY).map(([id, name]) => ({ id, name })),
-                g.to.by,
-              ),
-            ),
-            h('input', {
-              id: 'gname',
-              type: 'search',
-              maxLength: 20,
-              value: g.to.name,
-              placeholder: '이름 찾기',
-              'aria-label': '받을 곳의 이름',
-              oninput: () => {
-                g.to.name = $('gname').value;
-                place();
-              },
-            }),
-          ),
-          h('div', { id: 'gfound', role: 'status' }),
+          ...(real
+            ? live.to()
+            : [
+                h(
+                  'div',
+                  { class: 'chips two' },
+                  btn(
+                    '모두에게',
+                    () => {
+                      g.to.all = true;
+                      place();
+                    },
+                    { 'data-to': 'all' },
+                  ),
+                  btn(
+                    '이름으로 찾기',
+                    () => {
+                      g.to.all = false;
+                      place();
+                      $('gname').focus();
+                    },
+                    { 'data-to': 'name' },
+                  ),
+                ),
+                h(
+                  'div',
+                  { id: 'gwho', class: 'row' },
+                  h(
+                    'select',
+                    {
+                      id: 'gby',
+                      'aria-label': '어느 이름',
+                      onchange: () => {
+                        g.to.by = $('gby').value;
+                        place();
+                      },
+                    },
+                    opts(
+                      Object.entries(BY).map(([id, name]) => ({ id, name })),
+                      g.to.by,
+                    ),
+                  ),
+                  h('input', {
+                    id: 'gname',
+                    type: 'search',
+                    maxLength: 20,
+                    value: g.to.name,
+                    placeholder: '이름 찾기',
+                    'aria-label': '받을 곳의 이름',
+                    oninput: () => {
+                      g.to.name = $('gname').value;
+                      place();
+                    },
+                  }),
+                ),
+                h('div', { id: 'gfound', role: 'status' }),
+              ]),
           h('h3', {}, '2. 보낼 것'),
           h(
             'div',
@@ -262,33 +292,42 @@ export function openGift({ h, btn, $, run, say, names, groups, page }) {
               },
             }),
           ),
-          h(
-            'div',
-            { class: 'row', style: 'margin-top:12px' },
-            btn(
-              '시험 마을에 보내기',
-              async () => {
-                if (await run({ type: 'gift', gift: send() }, '선물이 우편함에 왔다')) {
-                  g.items = [];
-                  basket();
-                }
-              },
-              { id: 'gsend', class: 'main' },
-            ),
-            btn(page() ? '자료 복사' : '파일로 받기', take, { id: 'gtake' }),
-          ),
-          h(
-            'p',
-            { class: 'dim' },
-            h('b', {}, '시험 마을에만 간다. '),
-            '진짜 이용자에게 보내는 서버가 아직 없다. 만든 선물은 자료로 받아 둔다.',
-          ),
+          ...(real
+            ? live.end()
+            : [
+                h(
+                  'div',
+                  { class: 'row', style: 'margin-top:12px' },
+                  btn(
+                    '시험 마을에 보내기',
+                    async () => {
+                      if (await run({ type: 'gift', gift: send() }, '선물이 우편함에 왔다')) {
+                        g.items = [];
+                        basket();
+                      }
+                    },
+                    { id: 'gsend', class: 'main' },
+                  ),
+                  btn(page() ? '자료 복사' : '파일로 받기', take, { id: 'gtake' }),
+                ),
+                h(
+                  'p',
+                  { class: 'dim' },
+                  h('b', {}, '시험 마을에만 간다. '),
+                  page() ? '이 화면에서는 진짜 게임에 보낼 수 없다.' : '이용자에게는 가지 않는다.',
+                ),
+              ]),
         ]
       : [h('p', { class: 'dim' }, '게임이 뜨면 보낼 수 있는 것이 나온다.')]),
   ];
   return {
     panel,
+    leave: () => {
+      real = false;
+    },
     draw: () => {
+      document.body.classList.toggle('realgame', real);
+      if (real) $('place').textContent = '진짜 게임에 선물';
       if (!$('gshelf')) return;
       shelf();
       basket();

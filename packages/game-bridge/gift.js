@@ -151,8 +151,12 @@ const GIFTS = {
     },
   },
 };
-// 게임의 자료가 옛 모양이면 그 묶음만 뺀다
+// 게임이 스스로 선물을 받는 판이면 게임의 목록과 규칙을 그대로 쓴다. 위의 것은 그보다 옛 게임에서만 쓴다
+const OWN = typeof giftList === 'function' && typeof takeGift === 'function';
 const giftKit = () =>
+  OWN ? giftList().map((k) => ({ ...k, items: k.items.map((x) => ({ note: '', ...x })) })) : oldKit();
+// 게임의 자료가 옛 모양이면 그 묶음만 뺀다
+const oldKit = () =>
   Object.entries(GIFTS).flatMap(([kind, g]) => {
     try {
       const items = g.items().map((x) => ({ note: '', ...x, id: String(x.id) }));
@@ -162,6 +166,11 @@ const giftKit = () =>
     }
   });
 GM.gift = ({ gift, no }) => {
+  if (OWN) {
+    const r = takeGift(S, { v: 1, id: no, ...gift }, Date.now());
+    if (!r.ok) deny(r.why.join(' '));
+    return;
+  }
   const kit = giftKit(),
     said = [],
     from = gift.from;

@@ -1,0 +1,192 @@
+// 진짜 게임의 운영 창구. 이 컴퓨터의 서버만 부른다. 열쇠는 이 묶음 밖으로 나가지 않는다: 화면, 기록, 오류 글에 넣지 않는다.
+// 보내기는 두 걸음이다. ready가 보낼 한 장을 굳혀 보여 주고, 사람이 그것을 눌러야 send가 보낸다. 담당(에이전트)의 도구에는 없다.
+import { randomBytes } from 'node:crypto';
+import { dayOf, giftDoc, refuseDay, refuseGift, refuseItems } from '../gifts/index.mjs';
+export class ServiceError extends Error {}
+const no = (t) => {
+    throw new ServiceError(t);
+  },
+  PLAYER = /^[a-f0-9]{32}$/,
+  ID = /^[\w-]{1,60}$/,
+  PAGES = 300, // 한 번 찾을 때 넘겨 볼 묶음의 끝 (한 묶음에 100곳)
+  HOLD = 15 * 60000; // 보기만 하고 둔 것은 이만큼 지나면 다시 본다
+const str = (x) => (typeof x === 'string' ? x.slice(0, 60) : '');
+/** 환경 변수에서 주소와 열쇠를 꺼내고 지운다. 이 뒤에 켜는 다른 프로그램에는 넘어가지 않는다 */
+export function takeKey(env = process.env) {
+  const x = { url: env.OPS_SERVICE_URL ?? '', key: env.OPS_KEY ?? '' };
+  delete env.OPS_KEY;
+  return x;
+}
+function place({ url, key }) {
+  if (!url && !key) return { why: '이 컴퓨터에 진짜 게임의 주소와 열쇠가 없다' };
+  if (!url) return { why: 'OPS_SERVICE_URL에 진짜 게임의 주소가 없다' };
+  if (!key) return { why: 'OPS_KEY에 열쇠가 없다' };
+  if (!/^[\x21-\x7e]{32,}$/.test(key)) return { why: 'OPS_KEY의 열쇠가 짧거나 모양이 다르다' };
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return { why: 'OPS_SERVICE_URL의 주소를 읽을 수 없다' };
+  }
+  const near = ['127.0.0.1', 'localhost'].includes(u.hostname); // 흉내 서버
+  if (u.protocol !== 'https:' && !(near && u.protocol === 'http:'))
+    return { why: 'OPS_SERVICE_URL은 https 주소여야 한다' };
+  return { origin: u.origin, host: u.host, why: '' };
+}
+export function openService(
+  { url = '', key = '' } = {},
+  { fetch = globalThis.fetch, now = () => Date.now(), wait = 15000 } = {},
+) {
+  const { origin, host = '', why } = place({ url, key }),
+    seen = new Map(), // 찾아서 본 곳의 이름. 기억에만 두고 파일에 적지 않는다
+    held = new Map(); // 사람의 허락을 기다리는 선물
+  const call = async (path, data) => {
+    if (why) no(why);
+    let r;
+    try {
+      r = await fetch(origin + '/play/api/admin/' + path, {
+        method: data ? 'POST' : 'GET',
+        redirect: 'error', // 열쇠가 다른 곳으로 따라가지 않게 한다
+        signal: AbortSignal.timeout(wait),
+        headers: {
+          authorization: `Bearer ${key}`,
+          ...(data ? { 'content-type': 'application/json', origin } : {}),
+        },
+        ...(data ? { body: JSON.stringify(data) } : {}),
+      });
+      return { code: r.status, x: await r.json().catch(() => null) };
+    } catch {
+      return { code: r?.status ?? 0, x: null };
+    }
+  };
+  const sorry = (code) =>
+    no(
+      code === 0
+        ? '진짜 게임에 닿지 않는다. 인터넷과 주소를 본다'
+        : code === 401 || code === 403
+          ? '진짜 게임이 열쇠를 받아 주지 않았다'
+          : code === 503
+            ? '진짜 게임에서 선물 보내기가 아직 꺼져 있다'
+            : `진짜 게임이 거절했다 (${code})`,
+    );
+  /** 이름으로 받을 곳을 끝까지 찾는다 */
+  async function find({ by, name } = {}) {
+    if (
+      !['any', 'village', 'god', 'tribe'].includes(by) ||
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.length > 20
+    )
+      no('찾을 이름을 적는다 (스무 자까지)');
+    const list = [];
+    let after = '',
+      n = 0;
+    for (; n < PAGES; n++) {
+      const { code, x } = await call('search', { by, name: name.trim(), after });
+      if (code !== 200 || !Array.isArray(x?.results)) sorry(code);
+      for (const p of x.results)
+        if (PLAYER.test(p?.id)) {
+          const one = { id: p.id, tribe: str(p.tribe), village: str(p.village), god: str(p.god) };
+          list.push(one);
+          seen.delete(one.id);
+          seen.set(one.id, one);
+        }
+      if (x.after === null) break;
+      if (!PLAYER.test(x.after) || x.after <= after) no('찾다가 끊겼다. 다시 찾는다');
+      after = x.after;
+    }
+    // 방금 찾은 것은 남기고 오래된 것부터 잊는다
+    for (const id of seen.keys()) {
+      if (seen.size <= Math.max(5000, list.length)) break;
+      seen.delete(id);
+    }
+    return { list, whole: n < PAGES };
+  }
+  /** 보낼 한 장을 굳힌다. 아직 나가지 않는다 */
+  function ready({ gift, until } = {}, groups) {
+    if (why) no(why);
+    const to = gift?.to,
+      all = to?.all === true && Object.keys(to).length === 1,
+      home = !all && to && Object.keys(to).length === 1 && seen.get(to.id);
+    if (!all && !home) no('받을 곳을 찾아서 고른다');
+    const bad =
+      refuseGift({ ...gift, to: { all: true } }) ?? refuseItems(gift.items, groups) ?? refuseDay(until, now());
+    if (bad) no(bad);
+    for (const [k, v] of held) if (!v.asked && now() - v.at > HOLD) held.delete(k);
+    const id = `ops-${now().toString(36)}-${randomBytes(4).toString('hex')}`,
+      doc = {
+        ...giftDoc({ ...gift, to: { all: true } }, id),
+        to: all ? { all: true } : { id: home.id },
+        ...(until ? { until } : {}),
+      };
+    held.set(id, { doc, at: now(), asked: false, busy: false });
+    return { id, doc, home: home || null, host };
+  }
+  /** 사람이 보고 누른 한 장을 보낸다. 답을 못 받으면 같은 번호로 다시 물으므로 두 번 가지 않는다 */
+  async function send({ id, all } = {}) {
+    const t = held.get(id);
+    if (!t || (!t.asked && now() - t.at > HOLD)) no('보낼 것을 다시 본다');
+    if (t.busy) no('보내는 중이다');
+    if (t.doc.to.all && all !== true) no('모두에게 보내는지 한 번 더 묻는다');
+    t.busy = t.asked = true;
+    try {
+      const { code } = await call('gifts', t.doc);
+      if (code === 201 || (code === 409 && (await has(id)))) {
+        held.delete(id);
+        return { id, sent: true };
+      }
+      // 보냈는지 알 수 없는 답. 굳힌 것을 그대로 두어 같은 번호로 다시 보내게 한다
+      if (code === 0 || (code >= 500 && code !== 503))
+        return { id, sent: false, why: '답을 받지 못했다. 다시 눌러도 두 번 가지 않는다' };
+      held.delete(id);
+      if (code === 409) no('받을 곳이 없어졌다. 다시 찾는다');
+      if (code === 400) no('진짜 게임이 이 선물을 받지 않는다. 진짜 게임의 판이 이 게임과 다를 수 있다');
+      return sorry(code);
+    } finally {
+      t.busy = false;
+    }
+  }
+  const rows = async (before) => {
+    const { code, x } = await call('gifts' + (before ? `?before=${before}` : ''));
+    if (code !== 200 || !Array.isArray(x)) sorry(code);
+    return x;
+  };
+  const has = async (id) => {
+    let before;
+    for (let i = 0; i < 5; i++) {
+      const l = await rows(before);
+      if (l.some((g) => g.doc?.id === id)) return true;
+      if (l.length < 20) return false;
+      before = l.at(-1).seq;
+    }
+    return false;
+  };
+  /** 보낸 이력 스무 건 */
+  async function history(before) {
+    if (before !== undefined && !(Number.isSafeInteger(before) && before > 0)) no('이력을 다시 연다');
+    const l = await rows(before);
+    return {
+      list: l.map((g) => ({
+        id: str(g.doc?.id),
+        to: g.doc?.to?.all === true ? null : { id: str(g.doc?.to?.id), ...seen.get(g.doc?.to?.id) },
+        from: str(g.doc?.from),
+        note: str(g.doc?.note),
+        items: Array.isArray(g.doc?.items) ? g.doc.items : [],
+        by: str(g.actor),
+        at: g.created,
+        until: g.deadline ? dayOf(g.deadline - 1) : '',
+        revoked: g.revoked ?? null,
+        got: g.received ?? 0,
+      })),
+      next: l.length === 20 ? l.at(-1).seq : null,
+    };
+  }
+  async function revoke({ id } = {}) {
+    if (!ID.test(id ?? '')) no('거둘 선물을 고른다');
+    const { code } = await call('gifts/revoke', { id });
+    if (code === 404) no('이미 거두었거나 없는 선물이다');
+    if (code !== 200) sorry(code);
+    return { id };
+  }
+  return { state: () => ({ on: !why, why, host }), find, ready, send, history, revoke };
+}

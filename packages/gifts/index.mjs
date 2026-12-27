@@ -71,3 +71,26 @@ export const giftDoc = (g, id) => ({
   note: g.note.trim(),
   items: g.items,
 });
+/** 게임이 준 목록에 있는 것인지, 수와 고른 것이 맞는지 본다. 고칠 것이 없으면 null */
+export function refuseItems(items, groups) {
+  if (!groups?.length) return '게임이 떠야 보낼 것을 살필 수 있다';
+  for (const x of items) {
+    const g = groups.find((k) => k.kind === x.kind),
+      it = g?.items.find((i) => i.id === x.id);
+    if (!it) return '게임에 없는 선물이다';
+    if (x.n > g.most) return `${it.name}: 한 번에 ${g.most}까지 보낸다`;
+    if (Object.keys(g.pick ?? {}).some((k) => !g.pick[k].some((o) => o.id === x[k])))
+      return `${it.name}: 고르지 않은 것이 있다`;
+  }
+  return null;
+}
+const KST = 9 * 3600000;
+/** 한국 시간으로 며칠인가 (2026-12-27) */
+export const dayOf = (t) => new Date(t + KST).toISOString().slice(0, 10);
+/** 마지막 날. 비우면 끝이 없다. 그날 한국 시간 자정까지 받는다 */
+export function refuseDay(day, now) {
+  if (day === undefined || day === '') return null;
+  const t = typeof day === 'string' && /^20\d\d-\d\d-\d\d$/.test(day) ? Date.parse(day + 'T00:00:00Z') : NaN;
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day) return '마지막 날을 다시 고른다';
+  return day < dayOf(now) ? '마지막 날이 이미 지났다' : null;
+}

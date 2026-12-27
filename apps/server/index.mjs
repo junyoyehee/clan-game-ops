@@ -15,9 +15,10 @@ import { openCustomers } from '../../packages/customers/index.mjs';
 import { forStudio } from '../../packages/protocol/index.mjs';
 import { inject } from '../../packages/game-bridge/inject.mjs';
 import { PAGES } from '../studio/files.mjs';
+import { openService, ServiceError, takeKey } from '../../packages/service/index.mjs';
 import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
 const HOST = '127.0.0.1';
-export async function start(c = config(), { send = sendIssue, engine = null } = {}) {
+export async function start(c = config(), { send = sendIssue, engine = null, service = openService(takeKey()) } = {}) {
   const game = await openGame(c),
     cat = await openCatalog(game, c.work),
     draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat);
@@ -62,13 +63,13 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
       tell,
       url: () => studio + '/mcp',
     });
-  const here = () => ({ game: play, weather: cat.weather });
+  const here = () => ({ game: play, weather: cat.weather, service: service.state() });
   const whole = () => ({ gm: gm.state(), ...team.state(), engine: talk });
   const listen = (port, handler) =>
     new Promise((ok, no) => {
       const s = createServer((q, r) =>
         handler(q, r).catch((e) => {
-          const soft = e instanceof Refused;
+          const soft = e instanceof Refused || e instanceof ServiceError;
           if (!soft) console.error(e);
           json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' });
         }),
@@ -174,6 +175,17 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
       } finally {
         tell('gm', gm.state());
       }
+    }
+    // 진짜 게임. 화면에 앉은 사람만 부른다. 이용자의 이름은 이 답에만 싣고 기록과 소식(SSE)에 적지 않는다
+    if (path.startsWith('/api/service/')) {
+      const act = {
+        find: () => service.find(m ?? {}),
+        ready: () => service.ready(m ?? {}, gm.gifts()),
+        send: () => service.send(m ?? {}),
+        history: () => service.history(m?.before),
+        revoke: () => service.revoke(m ?? {}),
+      }[path.slice(13)];
+      return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
     }
     if (path === '/api/say') {
       const { run } = await team.say(m ?? {});

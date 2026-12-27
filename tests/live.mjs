@@ -375,7 +375,7 @@ check('되돌리기가 행사에도 듣는다', !G().live);
       x.chest.at(-1).s === 5 &&
       x.chest.at(-1).n === 3 &&
       x.lands.box.at(-1).map === 'jeju' &&
-      m.text.startsWith('새해 인사 (선물:') &&
+      m.text.startsWith('새해 인사 (') &&
       m.tribe === '큰 하늘 신',
     [f0, x.food, m],
   );

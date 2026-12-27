@@ -11,6 +11,7 @@
 - `npm test`: 규칙 검사
 - `npm run test:ui`: 진짜 브라우저로 끝까지 돈다. 이슈는 가짜로 보낸다. 이미 받아 둔 게임 폴더는 `OPS_GAME_DIR`로 준다
 - `npx prettier@3 --write "{apps,packages,tests}/**/*.{js,mjs,css}"`: 줄 맞춤을 한 가지로 한다 (`.prettierrc`)
+- `npm run test:gift`: 진짜 게임에 선물 보내는 화면을 흉내 서버로 돈다. 진짜 서비스에는 닿지 않는다
 - `npm run test:live`: 하늘, 행사, 공지를 본다. 그 기능이 없는 게임이면 건너뛴다
 
 ## 지킬 것

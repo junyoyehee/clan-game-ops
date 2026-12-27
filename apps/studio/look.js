@@ -14,7 +14,8 @@ export function drawGm() {
   $('gundo').disabled = !S.gm?.canUndo;
   $('gredo').disabled = !S.gm?.canRedo;
   $('gundo').title = S.gm?.canUndo ? `되돌릴 것: ${S.gm.canUndo}` : '';
-  $('place').textContent = l?.dated ? `시험 마을 · ${day(l.now)}로 보는 중` : '시험 마을';
+  if (!document.body.classList.contains('realgame'))
+    $('place').textContent = l?.dated ? `시험 마을 · ${day(l.now)}로 보는 중` : '시험 마을';
   $('place').classList.toggle('dated', !!l?.dated);
   $('frame').classList.toggle('dated', !!l?.dated);
   // 답하지 않은 카드는 마을을 가린다. 어느 판에서든 바로 치울 수 있게 맨 위에 둔다

@@ -281,6 +281,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     state,
     heard,
     world: () => d.world,
+    gifts: () => gifts, // 게임이 내놓은 보낼 수 있는 것
     kit: () => kit,
     idle: () => Promise.all([turn.catch(() => {}), writing]),
   };

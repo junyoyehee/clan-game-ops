@@ -183,6 +183,7 @@ const PANEL = {
   ],
 };
 export function setPanel(k) {
+  if (k !== 'gift' || S.tab !== 'game') gift.leave();
   S.panel = k;
   $('dock').classList.toggle('long', k !== 'camera' && S.tab === 'game');
   $('panel').replaceChildren(...(S.tab === 'team' ? agentPanel() : PANEL[k]()));
@@ -190,7 +191,7 @@ export function setPanel(k) {
     const d = $('day');
     if (d) d.value = iso(S.gm.look.now);
   }
-  if (k === 'gift') gift.draw();
+  gift.draw();
   draw();
   drawGm();
 }
@@ -224,4 +225,6 @@ export const gift = openGift({
   names: () => S.gm?.look?.names,
   groups: () => S.giftKit,
   page: () => !!S.st.page,
+  service: () => S.st.service,
+  again: () => setPanel('gift'),
 });
