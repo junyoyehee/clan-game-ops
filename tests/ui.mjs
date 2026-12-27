@@ -225,12 +225,11 @@ check(
       all.length,
     ]);
   }
-  check(
-    '지금 값은 모두 정한 범위 안이다',
-    all.every((v) => v.value >= v.min && v.value <= v.max && v.base === v.value),
-  );
+  const cat = await openCatalog(await openGame(c), work),
+    off = all.filter((v) => cat.refuse(v.id, v.value) || v.base !== v.value).map((v) => v.id);
+  check('지금 값은 모두 정한 범위 안이다', !off.length, off);
   if (existsSync(join(work, 'help.json'))) {
-    const hp = openHelp((await openCatalog(await openGame(c), work)).help),
+    const hp = openHelp(cat.help),
       no = all.filter((v) => !hp.of(v.id)).map((v) => v.id);
     check('값마다 쉬운 설명이 있다', !no.length, no);
   }
