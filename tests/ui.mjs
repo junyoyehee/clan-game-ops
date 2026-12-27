@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync, copyFileSync } from 'node:fs';
 import { config } from '../apps/server/config.mjs';
+import { openCatalog } from '../apps/server/catalog.mjs';
+import { openGame } from '../apps/server/game.mjs';
 import { start } from '../apps/server/index.mjs';
 import { readValue } from '../packages/game-data/index.mjs';
 const need = createRequire(import.meta.url);
@@ -50,7 +52,7 @@ const fake = {
     return { number: 999, url: 'x' };
   },
 };
-for (const f of ['names.json', 'help.json'])
+for (const f of ['names.json', 'help.json', 'extra.json'])
   if (existsSync(join(config().work, f))) copyFileSync(join(config().work, f), join(work, f));
 let s = await start(c, fake),
   bad = 0;
@@ -228,7 +230,7 @@ check(
     all.every((v) => v.value >= v.min && v.value <= v.max && v.base === v.value),
   );
   if (existsSync(join(work, 'help.json'))) {
-    const hp = openHelp(JSON.parse(readFileSync(join(work, 'help.json'), 'utf8'))),
+    const hp = openHelp((await openCatalog(await openGame(c), work)).help),
       no = all.filter((v) => !hp.of(v.id)).map((v) => v.id);
     check('값마다 쉬운 설명이 있다', !no.length, no);
   }
