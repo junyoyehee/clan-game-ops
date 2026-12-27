@@ -1,6 +1,7 @@
 // 진짜 게임의 운영 창구. 이 컴퓨터의 서버만 부른다. 열쇠는 이 묶음 밖으로 나가지 않는다: 화면, 기록, 오류 글에 넣지 않는다.
 // 보내기는 두 걸음이다. ready가 보낼 한 장을 굳혀 보여 주고, 사람이 그것을 눌러야 send가 보낸다. 담당(에이전트)의 도구에는 없다.
 import { randomBytes } from 'node:crypto';
+import { refuseRule } from '../audience/index.mjs';
 import { bigGift, dayOf, giftDoc, refuseDay, refuseGift, refuseItems } from '../gifts/index.mjs';
 export class ServiceError extends Error {}
 const no = (t) => {
@@ -9,6 +10,7 @@ const no = (t) => {
   PLAYER = /^[a-f0-9]{32}$/,
   ID = /^[\w-]{1,60}$/,
   PAGES = 300, // 한 번 찾을 때 넘겨 볼 묶음의 끝 (한 묶음에 100곳)
+  LATER = 5 * 60000, // 보낸 뒤 이만큼은 흔적 없이 취소할 수 있다
   HOLD = 15 * 60000; // 보기만 하고 둔 것은 이만큼 지나면 다시 본다
 // 저장본에 있으면 안 되는 것. 서버가 실수로 실어 보내도 화면에 나오지 않게 한다
 const SECRET = /e-?mail|password|token|session|secret|cookie/i,
@@ -50,7 +52,10 @@ export function openService(
 ) {
   const { origin, host = '', why } = place({ url, key }),
     seen = new Map(), // 찾아서 본 곳의 이름. 기억에만 두고 파일에 적지 않는다
+    crowds = new Map(), // 몇 곳인지 세어 본 조건
     held = new Map(); // 사람의 허락을 기다리는 선물
+  let rich = false, // 진짜 게임이 조건 고르기와 멈추기를 열었는가
+    total = null;
   const call = async (path, data) => {
     if (why) no(why);
     let r;
@@ -114,32 +119,57 @@ export function openService(
     return { list, whole: n < PAGES };
   }
   /** 보낼 한 장을 굳힌다. 아직 나가지 않는다 */
-  function ready({ gift, until } = {}, groups) {
+  function ready({ gift, until, fix, hurry } = {}, groups, tried = () => false) {
     if (why) no(why);
     const to = gift?.to,
       all = to?.all === true && Object.keys(to).length === 1,
-      home = !all && to && Object.keys(to).length === 1 && seen.get(to.id);
-    if (!all && !home) no('받을 곳을 찾아서 고른다');
+      crowd = !all && to && Object.keys(to).length === 1 && crowds.get(to.crowd),
+      home = !all && !crowd && to && Object.keys(to).length === 1 && seen.get(to.id);
+    if (!all && !home && !crowd) no('받을 곳을 찾아서 고른다');
+    if (crowd && now() - crowd.at > HOLD) no('센 지 오래되었다. 몇 곳인지 다시 본다');
+    if (crowd && !crowd.count) no('조건에 맞는 마을이 없다');
+    if (fix !== undefined && !(rich && ID.test(fix ?? ''))) no('바로잡을 선물을 다시 고른다');
     const bad =
       refuseGift({ ...gift, to: { all: true } }) ?? refuseItems(gift.items, groups) ?? refuseDay(until, now());
     if (bad) no(bad);
+    if (!home && !tried(gift)) no('여러 마을에 보낼 때는 시험 마을에서 먼저 받아 본다');
     for (const [k, v] of held) if (!v.asked && now() - v.at > HOLD) held.delete(k);
     const id = `ops-${now().toString(36)}-${randomBytes(4).toString('hex')}`,
       doc = {
         ...giftDoc({ ...gift, to: { all: true } }, id),
-        to: all ? { all: true } : { id: home.id },
+        to: all ? { all: true } : crowd ? { audience: crowd.rule, expect: crowd.count } : { id: home.id },
         ...(until ? { until } : {}),
+        ...(fix ? { case: fix } : {}),
       };
     const big = bigGift(gift.items, groups);
-    held.set(id, { doc, big: big.length > 0, at: now(), asked: false, busy: false });
-    return { id, doc, big, home: home || null, host };
+    held.set(id, {
+      doc,
+      many: !home,
+      wait: hurry === true ? 0 : LATER,
+      big: big.length > 0,
+      at: now(),
+      asked: false,
+      busy: false,
+    });
+    return {
+      id,
+      doc,
+      big,
+      home: home || null,
+      many: !home,
+      count: home ? 1 : crowd ? crowd.count : total,
+      wait: rich ? (hurry === true ? 0 : LATER) : null,
+      host,
+    };
   }
   /** 사람이 보고 누른 한 장을 보낸다. 답을 못 받으면 같은 번호로 다시 물으므로 두 번 가지 않는다 */
   async function send({ id, sure } = {}) {
     const t = held.get(id);
     if (!t || (!t.asked && now() - t.at > HOLD)) no('보낼 것을 다시 본다');
     if (t.busy) no('보내는 중이다');
-    if ((t.doc.to.all || t.big) && sure !== true) no('모두에게 보내거나 큰 선물이면 한 번 더 묻는다');
+    if ((t.many || t.big) && sure !== true) no('여러 마을에 보내거나 큰 선물이면 한 번 더 묻는다');
+    // 나가는 때는 처음 누른 때부터 센다. 다시 눌러도 같은 한 장이다
+    if (rich) t.doc.starts ??= now() + t.wait;
     t.busy = t.asked = true;
     try {
       const { code } = await call('gifts', t.doc);
@@ -151,7 +181,8 @@ export function openService(
       if (code === 0 || (code >= 500 && code !== 503))
         return { id, sent: false, why: '답을 받지 못했다. 다시 눌러도 두 번 가지 않는다' };
       held.delete(id);
-      if (code === 409) no('받을 곳이 없어졌다. 다시 찾는다');
+      if (code === 409)
+        no(t.doc.to.expect ? '그 사이에 받을 곳의 수가 달라졌다. 다시 센다' : '받을 곳이 없어졌다. 다시 찾는다');
       if (code === 400) no('진짜 게임이 이 선물을 받지 않는다. 진짜 게임의 판이 이 게임과 다를 수 있다');
       return sorry(code);
     } finally {
@@ -173,6 +204,45 @@ export function openService(
     }
     return false;
   };
+  /** 진짜 게임이 조건 고르기를 열었는지, 마을이 모두 몇 곳인지 본다 */
+  async function open() {
+    const { code, x } = await call('audience', { all: [], any: [], not: [] });
+    rich = code === 200 && Number.isSafeInteger(x?.count);
+    total = rich ? x.count : null;
+    if (code === 0 || code === 401 || code === 403) sorry(code);
+    return { rich, total };
+  }
+  /** 조건에 맞는 곳을 세고 본보기를 본다. 세어 본 조건만 보낼 수 있다 */
+  async function crowd({ rule } = {}, kit) {
+    const bad = refuseRule(rule, kit);
+    if (bad) no(bad);
+    const { code, x } = await call('audience', rule);
+    if (code === 404) no('진짜 게임이 조건으로 고르기를 아직 열지 않았다');
+    if (code !== 200 || !Number.isSafeInteger(x?.count) || x.count < 0) sorry(code);
+    const id = randomBytes(6).toString('hex');
+    crowds.set(id, { rule: structuredClone(rule), count: x.count, at: now() });
+    while (crowds.size > 50) crowds.delete(crowds.keys().next().value);
+    const sample = (Array.isArray(x.sample) ? x.sample : [])
+      .filter((p) => PLAYER.test(p?.id))
+      .slice(0, 5)
+      .map((p) => ({ id: p.id, tribe: str(p.tribe), village: str(p.village), god: str(p.god) }));
+    return { crowd: id, count: x.count, total, sample };
+  }
+  /** 받은 곳과 아직 받지 않은 곳의 수 */
+  async function reach({ id } = {}) {
+    if (!ID.test(id ?? '')) no('선물을 고른다');
+    const { code, x } = await call(`gifts/${id}/reach`);
+    if (code !== 200 || ![x?.got, x?.left].every(Number.isSafeInteger)) sorry(code);
+    return { got: x.got, left: x.left };
+  }
+  /** 받기를 멈추거나 잇는다 */
+  async function hold({ id, on } = {}) {
+    if (!ID.test(id ?? '') || typeof on !== 'boolean') no('선물을 고른다');
+    const { code } = await call(on ? 'gifts/pause' : 'gifts/resume', { id });
+    if (code === 404) no(on ? '멈출 수 없는 선물이다' : '이을 수 없는 선물이다');
+    if (code !== 200) sorry(code);
+    return { id, on };
+  }
   /** 보낸 이력 스무 건 */
   async function history(before) {
     if (before !== undefined && !(Number.isSafeInteger(before) && before > 0)) no('이력을 다시 연다');
@@ -184,7 +254,11 @@ export function openService(
   }
   const row = (g) => ({
     id: str(g.doc?.id),
-    to: g.doc?.to?.all === true ? null : { id: str(g.doc?.to?.id), ...seen.get(g.doc?.to?.id) },
+    crowd: g.doc?.to?.audience ? (Number.isSafeInteger(g.targets) ? g.targets : (g.doc.to.expect ?? 0)) : null,
+    fix: str(g.doc?.case),
+    starts: Number.isFinite(g.starts) ? g.starts : null,
+    paused: Number.isFinite(g.paused) ? g.paused : null,
+    to: g.doc?.to?.all === true || g.doc?.to?.audience ? null : { id: str(g.doc?.to?.id), ...seen.get(g.doc?.to?.id) },
     from: str(g.doc?.from),
     note: str(g.doc?.note),
     items: Array.isArray(g.doc?.items) ? g.doc.items : [],
@@ -258,5 +332,18 @@ export function openService(
     if (code !== 200) sorry(code);
     return { id };
   }
-  return { state: () => ({ on: !why, why, host }), find, ready, send, history, revoke, village, past };
+  return {
+    state: () => ({ on: !why, why, host }),
+    find,
+    ready,
+    send,
+    history,
+    revoke,
+    village,
+    past,
+    open,
+    crowd,
+    reach,
+    hold,
+  };
 }

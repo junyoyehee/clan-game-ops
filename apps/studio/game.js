@@ -68,6 +68,7 @@ addEventListener('message', (e) => {
     S.ready = true;
     S.maps = m.maps ?? null;
     forgetMap();
+    S.homeKit = m.homes ?? S.homeKit;
     if (JSON.stringify(m.gifts) !== JSON.stringify(S.giftKit)) {
       S.giftKit = m.gifts ?? [];
       if (S.panel === 'gift') setPanel(S.panel);

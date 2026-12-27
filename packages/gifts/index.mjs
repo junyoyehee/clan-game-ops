@@ -84,6 +84,13 @@ export function refuseItems(items, groups) {
   }
   return null;
 }
+/** 시험 마을에서 받아 본 것과 같은 선물인지 견줄 때 쓴다 */
+export const giftKey = (g) =>
+  JSON.stringify([
+    g.from.trim(),
+    g.note.trim(),
+    g.items.map((x) => ['kind', 'id', 'n', 'el', 'lv', 'dye'].map((k) => x[k] ?? null)),
+  ]);
 /** 큰 선물인 까닭. 크지 않으면 빈 목록. 한 번에 보낼 수 있는 끝의 절반이 넘거나 열 가지가 넘으면 크다 */
 export function bigGift(items, groups) {
   const l = items

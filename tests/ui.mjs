@@ -78,7 +78,11 @@ const shot = async (k) => {
     await game().waitForSelector('#scene .man');
     await p.waitForTimeout(600);
   };
-const width = () => game().evaluate(() => +document.getElementById('scene').getAttribute('viewBox').split(' ')[2]),
+const width = async () => {
+    // 게임이 첫 그림을 그리기 전에 읽지 않는다
+    await game().waitForFunction(() => document.getElementById('scene')?.getAttribute('viewBox'));
+    return game().evaluate(() => +document.getElementById('scene').getAttribute('viewBox').split(' ')[2]);
+  },
   state = () => p.evaluate(async () => (await fetch('/api/state')).json()),
   val = async (id) => (await state()).values.find((v) => v.id === id).value;
 const drag = async (id, v) => {

@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { COMMANDS, refuseGm, sayGm } from '../../packages/gm/index.mjs';
 import { LIVE, OLD, changeLive, judge, planOf, sayBad, sayLive } from '../../packages/events/index.mjs';
-import { matches, refuseGift, sayItem, sayTo } from '../../packages/gifts/index.mjs';
+import { giftKey, matches, refuseGift, sayItem, sayTo } from '../../packages/gifts/index.mjs';
 import { MAPCMDS, OLDER, SHELF, refuseMap, sayMap, startMap } from '../../packages/maps/index.mjs';
 import { isWorld } from '../../packages/protocol/index.mjs';
 import { Refused } from './draft.mjs';
@@ -19,6 +19,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
   own ??= OLD;
   let kit = null,
     gifts = [],
+    homes = null,
     maps = null;
   let d = { commit, world: first(), past: [], next: [], snaps: [], log: [], event: null, rev: 0 },
     look = null,
@@ -32,6 +33,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
   }
+  const tried = new Set();
   d.rev ??= 0;
   d.maps ??= [];
   const list = () => planOf(d.world.live?.events ?? own, now()),
@@ -236,6 +238,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
         });
       push(what, r, event);
       took(r);
+      tried.add(giftKey(g));
       note(who, what);
     } else {
       const no = refuseGm(cmd);
@@ -268,6 +271,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     } else if (m.type === 'ready') {
       look = m.look;
       gifts = m.gifts ?? [];
+      homes = m.homes ?? null;
       maps = m.maps ?? null;
       if (m.kit) kit = { arts: m.kit.arts, icons: Object.keys(m.kit.icons ?? {}), tabs: m.kit.tabs };
     } else if (m.type === 'kept' && !busy) {
@@ -281,6 +285,8 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     state,
     heard,
     world: () => d.world,
+    homes: () => homes, // 고장과 시대
+    tried: (g) => tried.has(giftKey(g)), // 시험 마을에서 받아 본 선물인가
     gifts: () => gifts, // 게임이 내놓은 보낼 수 있는 것
     kit: () => kit,
     idle: () => Promise.all([turn.catch(() => {}), writing]),

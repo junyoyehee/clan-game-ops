@@ -224,6 +224,7 @@ export const gift = openGift({
   say,
   names: () => S.gm?.look?.names,
   groups: () => S.giftKit,
+  homes: () => S.homeKit,
   page: () => !!S.st.page,
   service: () => S.st.service,
   again: () => setPanel('gift'),

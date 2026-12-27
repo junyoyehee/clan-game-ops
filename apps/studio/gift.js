@@ -1,7 +1,7 @@
 // 선물 보내기 판. 받을 곳을 고르고, 보낼 것을 담고, 시험 마을에 보내 본다. 보낼 수 있는 것의 목록은 게임이 내놓는다
 import { openReal } from './gift-real.js';
 import { BY, MOST, giftDoc, matches, sayItem } from '/gifts.mjs';
-export function openGift({ h, btn, $, run, say, names, groups, page, service, again }) {
+export function openGift({ h, btn, $, run, say, names, groups, homes, page, service, again }) {
   const g = { to: { all: true, by: 'any', name: '' }, from: '큰 하늘 신', note: '', items: [] };
   let kind = 'goods',
     find = '',
@@ -17,7 +17,20 @@ export function openGift({ h, btn, $, run, say, names, groups, page, service, ag
     note: g.note,
     items: g.items,
   });
-  const live = openReal({ h, btn, $, say, g, groups, label, opts, changed: () => basket() });
+  const live = openReal({
+    h,
+    btn,
+    $,
+    run,
+    say,
+    g,
+    groups,
+    homes,
+    label,
+    opts,
+    changed: () => basket(),
+    again: () => again(),
+  });
   function put(x, n) {
     const top = groups().find((k) => k.kind === x.kind).most,
       had = g.items.find((y) => same(x, y));
@@ -171,6 +184,7 @@ export function openGift({ h, btn, $, run, say, names, groups, page, service, ag
   function turn(to) {
     real = to;
     again();
+    if (real) live.open();
   }
   const panel = () => [
     h('h2', {}, '선물 보내기'),

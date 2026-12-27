@@ -130,6 +130,9 @@ await p.fill('#gp-n', '50');
 // 모두에게. 답이 끊겨도 두 번 가지 않는다
 await p.click('[data-item=food]');
 await p.click('[data-to=all]');
+check('여러 마을에 보내려면 시험 마을에서 먼저 받아 본다', await p.isDisabled('#rlook'));
+await p.click('#rtry');
+await says('시험 마을의 우편함에 왔다');
 await p.click('#rlook');
 await p.dblclick('#ryes');
 check(
@@ -152,6 +155,124 @@ await p.click('.sent button');
 await p.waitForFunction(() => document.querySelector('.sent').textContent.includes('거두었다'));
 check('거둔다', !!f.gifts[1].revoked);
 await shot(p, 'g4-past');
+// ── 조건으로 고르기와 잘못 보낸 선물 ──
+check('서버가 열지 않았으면 조건으로 고를 수 없다', await p.isDisabled('[data-to=crowd]'));
+{
+  f.rich = true;
+  await p.click('[data-real=no]');
+  await p.click('[data-real=yes]');
+  await p.waitForFunction(() => document.querySelector('[data-to=crowd]')?.disabled === false);
+  await p.click('[data-to=all]');
+  check('모든 마을의 수를 보인다', (await p.textContent('#rfound')).includes('250곳'));
+  await p.click('[data-to=crowd]');
+  const pick = async (n, part, field) => {
+    await p.click('#cadd');
+    const c = p.locator('.cond').nth(n);
+    await c.locator('select').nth(0).selectOption(part);
+    await c.locator('select').nth(1).selectOption(field);
+    return p.locator('.cond').nth(n);
+  };
+  let c = await pick(0, 'all', 'people');
+  check('조건이 비면 셀 수 없다', await p.isDisabled('#ccount'));
+  await c.locator('input').nth(0).fill('100');
+  c = await pick(1, 'not', 'giant');
+  c = await pick(2, 'all', 'era');
+  check('시대의 이름은 게임의 것이다', (await c.locator('.oneof label').count()) > 2);
+  await c.locator('.oneof input').nth(0).check();
+  const line = await p.textContent('#csay');
+  check(
+    '고른 조건을 문장으로 보인다',
+    /사람 수가 100명 이상이고 시대가 .+인 마을, 단 거인이 있는 곳은 빼기/.test(line),
+    line,
+  );
+  await p.click('#ccount');
+  await p.waitForSelector('#cfound .big');
+  const want = f.homes.filter((h) => h.about.people >= 100 && h.about.era === 1 && !h.about.giant).length;
+  check(
+    '맞는 곳의 수와 본보기 다섯을 보인다',
+    (await p.textContent('#cfound .big')) === `${want}곳` && (await p.locator('#cfound .eg').count()) === 5,
+  );
+  await p.fill('#cname', '큰 마을');
+  await p.click('#ckeep');
+  await says('담아 두었다');
+  await p.click('[data-item=food]');
+  check('시험 마을에서 받아 보기 전에는 넘어가지 않는다', await p.isDisabled('#rlook'));
+  await p.click('#rtry');
+  await says('시험 마을의 우편함에 왔다');
+  await p.locator('#gcrowd').scrollIntoViewIfNeeded();
+  await shot(p, 'c1-crowd');
+  await p.click('#rlook');
+  const ask = await p.textContent('#rask');
+  check(
+    '받는 수, 문장, 양의 합, 나가는 때가 보인다',
+    [`${want}곳`, line, `${(want * 50).toLocaleString('ko-KR')}개`, '5분'].every((x) => ask.includes(x)),
+    ask,
+  );
+  await p.click('#ryes');
+  await shot(p, 'c2-ask');
+  check('여러 마을이면 한 번 더 묻는다', f.gifts.length === 2);
+  await p.waitForFunction(() => !document.getElementById('ryes').disabled);
+  await p.click('#ryes');
+  await says('5분 뒤에 나간다');
+  const one = f.gifts[2];
+  check('센 만큼의 마을에 5분 뒤에 나간다', one.who.length === want && one.starts > Date.now() + 280000);
+  await p.waitForFunction(() => document.querySelector('.sent')?.textContent.includes('취소'));
+  check('나가기 전에는 취소라고 보인다', true);
+  // 나간 뒤 셋이 받았는데 잘못을 알았다
+  one.starts = Date.now() - 1;
+  for (const w of one.who.slice(0, 3)) f.take(one.doc.id, w);
+  await p.locator('.sent').first().locator('[data-wrong]').click();
+  await p.waitForSelector('#rfix');
+  check('까닭을 고르기 전에 먼저 멈춘다', !!one.paused && !f.take(one.doc.id, one.who[5]));
+  check('받은 곳과 안 받은 곳의 수', (await p.textContent('#rfix')).includes(`받은 곳 3 · 받지 않은 곳 ${want - 3}`));
+  await p.click('[data-fix=more]');
+  check('더 준 것은 그대로 두자고 한다', (await p.textContent('#fout')).includes('그대로 둔다'));
+  await p.click('[data-fix=less]');
+  await p.click('[data-again=left]');
+  check('거두기 전에는 새로 보내지 않는다', (await p.textContent('#fnote')).includes('먼저 거둔다'));
+  await p.click('#fback');
+  await p.waitForFunction(() => !document.getElementById('fback'));
+  await shot(p, 'c3-fix');
+  await p.click('[data-again=got]');
+  await p.waitForSelector('#rfixing');
+  check(
+    '받을 곳, 물건, 말이 채워진다',
+    (await p.textContent('#csay')).includes('받은 마을') &&
+      (await p.inputValue('#gnote')).includes('덜 보냈다') &&
+      (await p.textContent('#gbasket')).includes('× 50'),
+  );
+  await p.click('#ccount');
+  await p.waitForSelector('#cfound .big');
+  check('이미 받은 곳만 센다', (await p.textContent('#cfound .big')) === '3곳');
+  await shot(p, 'c4-refill');
+  await p.click('#rtry');
+  await says('시험 마을의 우편함에 왔다');
+  await p.check('#rnow');
+  await p.click('#rlook');
+  await p.click('#ryes');
+  await p.waitForFunction(() => !document.getElementById('ryes').disabled);
+  await p.click('#ryes');
+  await says('이용자에게 보냈다');
+  check(
+    '처음 선물과 한 묶음으로 남고 바로 나간다',
+    f.gifts[3].doc.case === one.doc.id && f.gifts[3].who.length === 3 && f.gifts[3].starts <= Date.now(),
+  );
+  await p.locator('.sent').first().locator('[data-hold]').click();
+  await p.waitForSelector('.sent b.warn');
+  await p.click('[data-real=no]');
+  await p.click('[data-real=yes]');
+  await p.waitForSelector('#rheld');
+  check('멈춰 둔 선물이 있으면 먼저 보인다', true);
+  await p.locator('.sent').first().locator('[data-hold]').click();
+  await p.waitForFunction(() => !document.querySelector('.sent b.warn'));
+  check('이어서 준다', !f.gifts[3].paused);
+  check(
+    '이용자의 번호를 브라우저에 남기지 않는다',
+    !/[a-f0-9]{32}/.test(await p.evaluate(() => JSON.stringify(localStorage))),
+  );
+  f.gifts.length = 2;
+  f.rich = false;
+}
 await p.click('[data-panel=gm]');
 check(
   '판을 떠나면 시험 마을로 돌아온다',
@@ -248,6 +369,14 @@ check(
 const q = await open(s, { width: 390, height: 844 });
 await q.click('[data-real=yes]');
 await shot(q, 'g5-small');
+f.rich = true;
+await q.click('[data-real=no]');
+await q.click('[data-real=yes]');
+await q.waitForFunction(() => document.querySelector('[data-to=crowd]')?.disabled === false);
+await q.click('[data-to=crowd]');
+await q.click('#cadd');
+await q.locator('#gcrowd').scrollIntoViewIfNeeded();
+await shot(q, 'c5-small');
 await q.click('[data-tab=homes]');
 await q.fill('#hname', id(1));
 await q.press('#hname', 'Enter');

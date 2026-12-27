@@ -355,3 +355,97 @@ button.danger {
   border: 1px solid var(--edge);
   border-radius: var(--r-pan);
 }
+/* 조건으로 고르기와 잘못 보낸 선물 */
+#crows {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.cond {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pan);
+}
+.cond > select,
+.vals > * {
+  min-width: 0;
+  width: 100%;
+}
+.vals {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+.oneof {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+  max-height: 150px;
+  overflow: auto;
+}
+.oneof label,
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#csaved,
+#cname {
+  flex: 1;
+  min-width: 0;
+}
+#csay {
+  margin: 10px 0;
+  font-weight: 700;
+}
+#csay.dim {
+  font-weight: 400;
+}
+#cfound p {
+  margin: 4px 0;
+}
+#cfound .big {
+  font-size: 1.4em;
+}
+.warn {
+  color: var(--bad);
+  font-weight: 700;
+}
+#rfixing {
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--bad);
+  border-radius: var(--r-pan);
+}
+.sent .row {
+  flex-wrap: wrap;
+}
+#rfix {
+  width: min(520px, calc(100vw - 32px));
+  border: 3px solid var(--bad);
+}
+#rfix dl {
+  display: grid;
+  gap: 4px;
+}
+#rfix dt {
+  font-weight: 700;
+}
+#rfix dd {
+  margin: 0 0 8px;
+}
+#rfix ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#fnote {
+  min-height: 1.4em;
+  color: var(--bad);
+  font-weight: 700;
+}

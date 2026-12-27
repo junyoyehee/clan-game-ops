@@ -180,7 +180,11 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
     if (path.startsWith('/api/service/')) {
       const act = {
         find: () => service.find(m ?? {}),
-        ready: () => service.ready(m ?? {}, gm.gifts()),
+        ready: () => service.ready(m ?? {}, gm.gifts(), gm.tried),
+        open: () => service.open(),
+        crowd: () => service.crowd(m ?? {}, gm.homes()),
+        reach: () => service.reach(m ?? {}),
+        hold: () => service.hold(m ?? {}),
         send: () => service.send(m ?? {}),
         history: () => service.history(m?.before),
         revoke: () => service.revoke(m ?? {}),

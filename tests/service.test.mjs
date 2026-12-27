@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openService, takeKey } from '../packages/service/index.mjs';
 import { TEAM } from '../packages/protocol/agents.mjs';
+import { idsIn, refuseRule, sayRule } from '../packages/audience/index.mjs';
 import { dayOf, refuseDay } from '../packages/gifts/index.mjs';
 import { toolsOf } from '../apps/server/team.mjs';
 import { KEY, id, openFake } from './fake-service.mjs';
@@ -32,7 +33,7 @@ test('열쇠가 없거나 주소가 다르면 아무 데도 닿지 않는다', a
     assert.ok(s.state().why);
     await assert.rejects(s.find({ by: 'any', name: '가' }));
     await assert.rejects(s.history());
-    assert.throws(() => s.ready({ gift: gift({ all: true }) }, GROUPS));
+    assert.throws(() => s.ready({ gift: gift({ all: true }) }, GROUPS, () => true));
   }
   const env = { OPS_KEY: KEY, OPS_SERVICE_URL: 'https://a.example', PATH: 'x' };
   assert.equal(takeKey(env).key, KEY);
@@ -79,7 +80,7 @@ test('찾아서 고른 곳에만, 굳혀 보인 것만 나간다', async (t) => 
 });
 test('모두에게는 한 번 더 묻고, 두 번 눌러도 한 번만 나간다', async (t) => {
   const [f, s] = await open(t),
-    r = s.ready({ gift: gift({ all: true }) }, GROUPS);
+    r = s.ready({ gift: gift({ all: true }) }, GROUPS, () => true);
   await assert.rejects(s.send({ id: r.id }), /한 번 더/);
   assert.equal(f.gifts.length, 0);
   const l = await Promise.allSettled([s.send({ id: r.id, sure: true }), s.send({ id: r.id, sure: true })]);
@@ -101,7 +102,7 @@ test('답을 못 받으면 같은 번호로 다시 보내 두 번 가지 않는�
     ['before', 1],
     ['after', 2],
   ]) {
-    const r = s.ready({ gift: gift({ all: true }) }, GROUPS);
+    const r = s.ready({ gift: gift({ all: true }) }, GROUPS, () => true);
     f.down = down;
     assert.equal((await s.send({ id: r.id, sure: true })).sent, false);
     f.down = '';
@@ -112,7 +113,10 @@ test('답을 못 받으면 같은 번호로 다시 보내 두 번 가지 않는�
 test('거절한 까닭을 말하고 열쇠는 글에 넣지 않는다', async (t) => {
   const [f, s] = await open(t);
   f.off = true;
-  await assert.rejects(s.send({ id: s.ready({ gift: gift({ all: true }) }, GROUPS).id, sure: true }), /꺼져 있다/);
+  await assert.rejects(
+    s.send({ id: s.ready({ gift: gift({ all: true }) }, GROUPS, () => true).id, sure: true }),
+    /꺼져 있다/,
+  );
   const bad = openService({ url: f.url, key: 'x'.repeat(40) });
   await assert.rejects(bad.history(), (e) => /열쇠를 받아 주지/.test(e.message) && !e.message.includes('xxx'));
   const gone = openService(
@@ -154,4 +158,79 @@ test('담당에게는 선물을 보내는 도구가 없다', () => {
         .filter((n) => /gift|service|send/.test(n)),
       [],
     );
+});
+
+const KIT = { lands: [{ id: 'a', name: '제주' }], eras: [{ id: 1, name: '첫 시대' }] },
+  rule = (x) => ({ all: [], any: [], not: [], ...x });
+test('조건은 정해진 이름과 모양만 받는다', () => {
+  for (const c of [
+    { f: 'email', is: 'x' },
+    { f: '__proto__' },
+    { f: 'people' },
+    { f: 'people', min: 5, max: 1 },
+    { f: 'people', min: -1 },
+    { f: 'people', min: 1, sql: '1=1' },
+    { f: 'region', is: ['없는 곳'] },
+    { f: 'start', from: '2026-02-31' },
+    { f: 'seen', op: 'in', days: 0 },
+    { f: 'id', is: ['../x'] },
+    { f: 'gift', id: 'a b', is: 'got' },
+  ])
+    assert.ok(refuseRule(rule({ all: [c] }), KIT), JSON.stringify(c));
+  assert.ok(refuseRule(rule(), KIT));
+  assert.ok(refuseRule({ all: [] }, KIT));
+  const r = rule({
+    all: [
+      { f: 'region', is: ['a'] },
+      { f: 'seen', op: 'in', days: 7 },
+    ],
+    not: [{ f: 'gift', id: 'g1', is: 'got' }],
+  });
+  assert.equal(refuseRule(r, KIT), null);
+  assert.equal(
+    sayRule(r, KIT, () => '새해'),
+    '고장이 제주이고 7일 안에 들어온 마을, 단 「새해」 선물을 받은 곳은 빼기',
+  );
+  assert.deepEqual(idsIn(`마을 ${id(3)}, ${id(3)}\n${id(4)} abc`), [id(3), id(4)]);
+});
+test('세어 본 조건만, 받아 본 선물만, 한 번 더 물은 뒤에 나간다', async (t) => {
+  const [f, s] = await open(t),
+    r = rule({ all: [{ f: 'people', min: 240 }] }),
+    go = (c, more, tried = () => true) => s.ready({ gift: gift({ crowd: c }), ...more }, GROUPS, tried);
+  assert.deepEqual(await s.open(), { rich: false, total: null });
+  await assert.rejects(s.crowd({ rule: r }, KIT), /아직 열지/);
+  f.rich = true;
+  assert.deepEqual(await s.open(), { rich: true, total: 250 });
+  const c = await s.crowd({ rule: r }, KIT);
+  assert.equal(c.count, 10);
+  assert.ok(!JSON.stringify(c).includes('about'));
+  assert.throws(() => s.ready({ gift: gift({ crowd: 'x' }) }, GROUPS, () => true), /받을 곳/);
+  assert.throws(() => s.ready({ gift: gift({ audience: r }) }, GROUPS, () => true), /받을 곳/);
+  assert.throws(() => go(c.crowd, {}, () => false), /먼저 받아 본다/);
+  const a = go(c.crowd);
+  assert.equal(a.count, 10);
+  await assert.rejects(s.send({ id: a.id }), /한 번 더/);
+  f.homes[0].about.people = 999;
+  await assert.rejects(s.send({ id: a.id, sure: true }), /수가 달라졌다/);
+  assert.equal(f.gifts.length, 0);
+  const b = go((await s.crowd({ rule: r }, KIT)).crowd);
+  f.down = 'after';
+  assert.equal((await s.send({ id: b.id, sure: true })).sent, false);
+  f.down = '';
+  assert.equal((await s.send({ id: b.id, sure: true })).sent, true);
+  assert.equal(f.gifts.length, 1);
+  const g = f.gifts[0];
+  assert.equal(f.take(b.id, id(250)), false, '나가기 전에는 받지 못한다');
+  g.starts = 1;
+  assert.equal(f.take(b.id, id(250)), true);
+  assert.deepEqual(await s.reach({ id: b.id }), { got: 1, left: 10 });
+  await s.hold({ id: b.id, on: true });
+  assert.equal(f.take(b.id, id(249)), false);
+  assert.ok((await s.history()).list[0].paused);
+  await s.hold({ id: b.id, on: false });
+  assert.equal(f.take(b.id, id(249)), true);
+  await assert.rejects(s.hold({ id: '../x', on: true }));
+  await assert.rejects(s.reach({ id: '../x' }));
+  const none = await s.crowd({ rule: rule({ all: [{ f: 'people', min: 5000 }] }) }, KIT);
+  assert.throws(() => go(none.crowd), /맞는 마을이 없다/);
 });

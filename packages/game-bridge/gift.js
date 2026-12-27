@@ -155,6 +155,20 @@ const GIFTS = {
 const OWN = typeof giftList === 'function' && typeof takeGift === 'function';
 const giftKit = () =>
   OWN ? giftList().map((k) => ({ ...k, items: k.items.map((x) => ({ note: '', ...x })) })) : oldKit();
+// 받을 마을을 조건으로 고를 때 쓰는 고장과 시대의 이름
+const homeKit = () => {
+  const l = (f) => {
+    try {
+      return f();
+    } catch {
+      return [];
+    }
+  };
+  return {
+    lands: l(() => MAPS.list.map((m) => ({ id: m.id, name: m.name }))),
+    eras: l(() => ERAS.map((e, i) => ({ id: i + 1, name: e.name }))),
+  };
+};
 // 게임의 자료가 옛 모양이면 그 묶음만 뺀다
 const oldKit = () =>
   Object.entries(GIFTS).flatMap(([kind, g]) => {

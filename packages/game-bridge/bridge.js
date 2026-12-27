@@ -126,6 +126,7 @@
     look: look(),
     kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null,
     gifts: giftKit(),
+    homes: homeKit(),
     maps: kit7,
   });
 })();

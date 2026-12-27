@@ -8,10 +8,43 @@ export async function openFake({ count = 250 } = {}) {
       tribe: i === 0 || i === count - 1 ? '솔방울 부족' : `지은 부족 ${i}`,
       village: `지은 마을 ${i}`,
       god: `지은 신 ${i}`,
+      // 조건으로 고를 때 보는 것
+      about: { people: i, food: i % 50, giant: i % 10 === 0, idle: i % 30, era: 1 + (i % 3) },
     })),
     gifts = [],
     calls = [],
-    st = { homes, gifts, calls, down: '', off: false };
+    st = { homes, gifts, calls, down: '', off: false, rich: false };
+  // 조건에 맞는 마을. rich일 때만 연다. 서버와의 약속은 아직 제안이다
+  const fits = (h, c) => {
+    const a = h.about;
+    if (c.f === 'id') return c.is.includes(h.id);
+    if (c.f === 'era') return c.is.includes(a.era);
+    if (c.f === 'giant') return a.giant === c.is;
+    if (c.f === 'seen') return c.op === 'in' ? a.idle <= c.days : a.idle > c.days;
+    if (c.f === 'gift') {
+      const g = gifts.find((x) => x.doc.id === c.id),
+        on = !!g?.who.includes(h.id),
+        got = !!g?.took.has(h.id);
+      return c.is === 'got' ? got : c.is === 'left' ? on && !got : !on;
+    }
+    if (['people', 'food'].includes(c.f)) return a[c.f] >= (c.min ?? 0) && a[c.f] <= (c.max ?? 1e9);
+    throw new Error('흉내 내지 않는 조건 ' + c.f);
+  };
+  const crowd = (r) =>
+    homes.filter(
+      (h) =>
+        r.all.every((c) => fits(h, c)) &&
+        (!r.any.length || r.any.some((c) => fits(h, c))) &&
+        !r.not.some((c) => fits(h, c)),
+    );
+  // 한 마을이 받는다. 멈췄거나 거두었거나 아직 나가지 않았으면 받지 못한다
+  st.take = (gift, who, at = Date.now()) => {
+    const g = gifts.find((x) => x.doc.id === gift);
+    if (g.revoked || g.paused || g.starts > at || !g.who.includes(who) || g.took.has(who)) return false;
+    g.took.add(who);
+    g.received++;
+    return true;
+  };
   const s = createServer(async (q, r) => {
     let t = '';
     for await (const d of q) t += d;
@@ -42,15 +75,23 @@ export async function openFake({ count = 250 } = {}) {
         gifts
           .filter((g) => g.seq < before)
           .reverse()
-          .slice(0, 20),
+          .slice(0, 20)
+          .map(({ who, took, ...g }) => (st.rich ? { ...g, targets: who.length } : g)),
       );
     }
     if (path === 'gifts') {
       if (st.off) return give(503, null);
       if (st.down === 'before') return r.destroy();
-      const { until, ...doc } = m;
+      const { until, starts, ...doc } = m;
+      if (!st.rich && (starts || doc.case || doc.to.audience)) return give(400, null);
       if (gifts.some((g) => g.doc.id === doc.id)) return give(409, null);
-      if (!doc.to.all && !homes.some((h) => h.id === doc.to.id)) return give(409, null);
+      const who = doc.to.all
+        ? homes
+        : doc.to.audience
+          ? crowd(doc.to.audience)
+          : homes.filter((h) => h.id === doc.to.id);
+      if (doc.to.audience && who.length !== doc.to.expect) return give(409, null);
+      if (doc.to.id && !homes.some((h) => h.id === doc.to.id)) return give(409, null);
       gifts.push({
         seq: gifts.length + 1,
         doc,
@@ -60,6 +101,13 @@ export async function openFake({ count = 250 } = {}) {
         revoked: null,
         revoked_by: null,
         received: 0,
+        starts: starts ?? null,
+        paused: null,
+        // 같은 잘못을 채우는 선물은 한 마을에 하나만 간다
+        who: who
+          .map((h) => h.id)
+          .filter((h) => !doc.case || !gifts.some((g) => g.doc.case === doc.case && !g.revoked && g.who.includes(h))),
+        took: new Set(),
       });
       if (st.down === 'after') return r.destroy();
       return give(201, { id: doc.id });
@@ -69,6 +117,21 @@ export async function openFake({ count = 250 } = {}) {
       if (!g) return give(404, null);
       g.revoked = Date.now();
       return give(200, { id: m.id });
+    }
+    if (st.rich && path === 'audience') {
+      const l = crowd(m);
+      return give(200, { count: l.length, sample: l.slice(0, 5).map(({ about, ...h }) => h) });
+    }
+    if (st.rich && ['gifts/pause', 'gifts/resume'].includes(path)) {
+      const g = gifts.find((x) => x.doc.id === m.id && !x.revoked);
+      if (!g) return give(404, null);
+      g.paused = path === 'gifts/pause' ? Date.now() : null;
+      return give(200, { id: m.id });
+    }
+    const about = path.match(/^gifts\/([\w-]+)\/reach$/)?.[1];
+    if (st.rich && about) {
+      const g = gifts.find((x) => x.doc.id === about);
+      return g ? give(200, { got: g.took.size, left: g.who.length - g.took.size }) : give(404, null);
     }
     // 마을 보기. 서버와의 약속은 아직 제안이다
     const [, who, what] = path.match(/^village\/([a-f0-9]{32})(?:\/(\w+))?$/) ?? [],
@@ -87,7 +150,7 @@ export async function openFake({ count = 250 } = {}) {
     if (what === 'gifts')
       return give(
         200,
-        gifts.filter((g) => g.doc.to.all || g.doc.to.id === who).map((g) => ({ ...g, took: null })),
+        gifts.filter((g) => g.doc.to.all || g.doc.to.id === who).map(({ who: _, ...g }) => ({ ...g, took: null })),
       );
     if (what === 'edits' && st.edits) return give(200, st.edits);
     give(404, null);
