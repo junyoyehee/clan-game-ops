@@ -4,13 +4,13 @@ export const ENGINES = ['claude', 'codex'];
 // ask: 사람이 허락해야 하는 것. soon: 아직 만들지 않아 에이전트에게 주지 않는 것
 export const TOOLS = {
   look: { name: '시험 마을 보기' }, gm: { name: 'GM 명령' }, rehearse: { name: '행사 앞당겨 보기' }, read_customers: { name: '고객 자료 읽기(가린 것)' },
-  hand_over: { name: '다른 담당에게 넘기기', soon: true }, capture: { name: '화면 찍기', soon: true }, draft_event: { name: '이벤트 초안 쓰기', soon: true }, check_event: { name: '이벤트 점검하기', soon: true }, draft_notice: { name: '공지 초안 쓰기', soon: true },
+  hand_over: { name: '다른 담당에게 넘기기', soon: true }, capture: { name: '화면 찍기', soon: true }, draft_event: { name: '행사 고치기(시험 마을)' }, check_event: { name: '이벤트 점검하기', soon: true }, draft_notice: { name: '공지 쓰기(시험 마을)' },
   read_values: { name: '값 읽기', soon: true }, simulate: { name: '여러 판 돌리기', soon: true }, draft_proposal: { name: '제안서 쓰기', soon: true },
   to_desk: { name: '고객센터로 넘기기', ask: true, soon: true }, send_issue: { name: '이슈 내기', ask: true, soon: true }, open_event: { name: '실제 게임에 이벤트 열기', ask: true, soon: true }, send_notice: { name: '공지 내보내기', ask: true, soon: true },
 };
 // 사용자가 정한 운영팀 넷 (2026-12-27). 고객 응대는 독립된 고객센터가 한다
 export const TEAM = [
-  { id: 'lead', name: '운영 팀장', job: '사람의 말을 듣고 시험 마을에서 바로 보여 준다. 결과를 모아 알린다', engine: 'claude', tools: ['look', 'gm', 'rehearse', 'hand_over', 'send_issue'] },
+  { id: 'lead', name: '운영 팀장', job: '사람의 말을 듣고 시험 마을에서 바로 보여 준다. 결과를 모아 알린다', engine: 'claude', tools: ['look', 'gm', 'rehearse', 'draft_event', 'draft_notice', 'hand_over', 'send_issue'] },
   { id: 'event', name: '행사·맵', job: '이벤트의 날짜, 맵, 보상을 짜고 시험 마을에서 앞당겨 본다', engine: 'claude', tools: ['look', 'gm', 'rehearse', 'hand_over', 'capture', 'draft_event', 'check_event', 'open_event'] },
   { id: 'balance', name: '밸런스·분석', job: '자료를 읽고 여러 판을 돌려 개발팀에 줄 제안서를 쓴다. 읽기와 제안만 한다', engine: 'claude', tools: ['look', 'read_customers', 'hand_over', 'read_values', 'simulate', 'draft_proposal', 'to_desk'] },
   { id: 'news', name: '소식', job: '공지의 초안을 쓰고 내보낼 시각을 잡는다', engine: 'claude', tools: ['look', 'hand_over', 'draft_notice', 'send_notice', 'capture'] },

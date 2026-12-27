@@ -24,7 +24,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
   const servers = []; let studio, play;
   // 서버에서 화면으로 흐르는 소식(SSE). 시험 마을은 가장 나중에 연 화면 하나에만 시킨다
   const pages = []; const push = (r, type, x) => r.write(`event: ${type}\ndata: ${JSON.stringify(x)}\n\n`), tell = (type, x) => pages.forEach((r) => push(r, type, x));
-  const gm = await openGm(() => ({ save: { ...game.save, savedAt: Date.now() }, off: 0, wx: null }), game.commit, join(c.work, 'village.json'), { send: (m) => { const r = pages.at(-1); if (!r) return false; push(r, 'game', m); return true; } });
+  const gm = await openGm(() => ({ save: { ...game.save, savedAt: Date.now() }, off: 0, wx: null }), game.commit, join(c.work, 'village.json'), { events: cat.events, send: (m) => { const r = pages.at(-1); if (!r) return false; push(r, 'game', m); return true; } });
   engine ??= openClaude({ command: c.claude, dir: join(c.work, 'agent') });
   const talk = await engine.installed(), team = openTeam({ engine, gm, customers: openCustomers(undefined, { strict: c.strict }), tell, url: () => studio + '/mcp' });
   const here = () => ({ game: play, weather: cat.weather });
@@ -44,7 +44,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
     if (!mine(q, studio)) return json(r, 403, { why: '이 주소로는 열 수 없다' });
     const path = new URL(q.url, studio).pathname;
     if (q.method === 'GET') {
-      if (PAGES[path]) { const [f, type] = PAGES[path]; r.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src ${play}; frame-ancestors 'none'` }); return r.end(await readFile(join(ROOT, f))); }
+      if (PAGES[path]) { const [f, type] = PAGES[path]; r.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src ${play}; frame-ancestors 'none'` }); return r.end(await readFile(join(ROOT, f))); }
       if (path === '/api/state') return json(r, 200, { ...draft.state(), ...here() });
       if (path === '/api/issue') return json(r, 200, await issue());
       if (path === '/api/live') { r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' }); pages.push(r); push(r, 'whole', whole()); const beat = setInterval(() => r.write(': \n\n'), 20000); r.on('close', () => { clearInterval(beat); pages.splice(pages.indexOf(r), 1); }); return; }

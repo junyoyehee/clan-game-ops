@@ -1,6 +1,6 @@
 // 가는 한 줄을 진짜 브라우저로 끝까지 돈다. 이슈는 가짜로 보낸다(GitHub에 닿지 않는다). 게임을 받아 둔 뒤에: npm run test:ui
 import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import { mkdtempSync, rmSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { existsSync, copyFileSync } from 'node:fs'; import { config } from '../apps/server/config.mjs'; import { start } from '../apps/server/index.mjs'; import { EVENTS } from '../packages/events/index.mjs'; import { readValue } from '../packages/game-data/index.mjs';
+import { existsSync, copyFileSync } from 'node:fs'; import { config } from '../apps/server/config.mjs'; import { start } from '../apps/server/index.mjs'; import { readValue } from '../packages/game-data/index.mjs';
 const need = createRequire(import.meta.url); let pw; try { pw = need('playwright'); } catch { pw = need(join(execSync('npm root -g').toString().trim(), 'playwright')); }
 const work = mkdtempSync(join(tmpdir(), 'ops-')), sent = [], c = { ...config(), work, port: 0, gamePort: 0 };
 // 엔진도 가짜로 바꾼다. 말을 알아듣는 일만 흉내 내고, 도구는 진짜 길(/mcp)로 부른다
@@ -49,7 +49,7 @@ const f0 = food(); await game().evaluate(() => { document.querySelector('[data-a
 const at = look().turn; await p.reload(); await up(); await p.waitForTimeout(300); check('다시 열어도 놀던 마을이다', look().turn === at); if (look().cards.length) { await p.click('#clear'); await gmsay('치웠다'); }
 await p.click('[data-ev=dawn]'); await gmsay('새해 손님을 열었다'); await p.click('#quickstop'); await gmsay('멈추고'); await p.click('.bars .yule'); await p.click('#evopen'); await gmsay('성탄절을 열었다'); check('행사를 연다', (await game().locator('#scene [data-a=xmas]').count()) === 1 && G().event.checks.start.ok);
 for (const k of ['before', 'middle', 'last', 'after']) { await p.click(`[data-step=${k}] button`); await p.waitForFunction((x) => document.querySelector(`[data-step=${x}]`)?.classList.contains('now'), k); if (k === 'middle') await shot('9-yule'); }
-check('다섯 때의 점검이 모두 맞는다', EVENTS[0].steps.every((x) => G().event.checks[x.id]?.ok), G().event); check('끝난 뒤에는 나무가 없다', (await game().locator('#scene [data-a=xmas]').count()) === 0); await shot('10-after');
+check('다섯 때의 점검이 모두 맞는다', G().events[0].steps.every((x) => G().event.checks[x.id]?.ok), G().event); check('끝난 뒤에는 나무가 없다', (await game().locator('#scene [data-a=xmas]').count()) === 0); await shot('10-after');
 await p.click('#evstop'); await gmsay('멈추고'); check('멈추면 오늘로 온다', !look().dated && !G().event); await p.click('#gundo'); await gmsay('되돌렸다'); check('멈춘 것도 되돌린다', G().event?.step === 'after' && look().dated); await p.click('#evstop'); await gmsay('멈추고');
 // ── 대화 ──
 await p.fill('#text', '눈 오는 날에 괴물 셋 불러 줘'); await p.press('#text', 'Control+Enter'); await p.waitForFunction(() => document.getElementById('talk').textContent.includes('괴물 셋이 왔다'), null, { timeout: 9000 }); check('말하면 게임에서 바로 벌어진다', look().wx === 'snow' && look().cards.length === 3 && G().log.at(-1).who === '운영 팀장'); await shot('11-chat'); await p.click('#clear'); await gmsay('치웠다');

@@ -9,10 +9,10 @@ import { draftIssue } from './issue.js';
 import { TAG } from './protocol.js';
 import { SEED } from './seed.js';
 const ears = new Set(), tell = (type, x) => ears.forEach((e) => e.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(x) })));
-const gm = await openGm(() => ({ save: { ...structuredClone(SEED.save), savedAt: Date.now() }, off: 0, wx: null }), SEED.commit, 'ops-village', { send: (m) => { tell('game', m); return true; } });
 globalThis.EventSource = class extends EventTarget { constructor() { super(); ears.add(this); setTimeout(() => this.dispatchEvent(new MessageEvent('whole', { data: JSON.stringify({ gm: gm.state(), team: [], chat: [], events: [], engine: null, working: false }) }))); } };
 // 이 화면은 게임을 다시 지을 수 없으므로, 켜져 있는 게임에 바로 넣을 수 있는 값만 보여 준다
 const cat = makeCatalog(SEED, undefined, (v) => v.live), text = { 'data/tuning.js': SEED.tuning, 'data/sky.js': SEED.sky }, draft = await openDraft({ ref: SEED.ref, commit: SEED.commit, source: async (f) => text[f] }, 'ops-draft', cat); learnWeather(cat.weather);
+const gm = await openGm(() => ({ save: { ...structuredClone(SEED.save), savedAt: Date.now() }, off: 0, wx: null }), SEED.commit, 'ops-village', { events: cat.events, send: (m) => { tell('game', m); return true; } });
 const BACK = -1; // 게임이 다시 뜰 때 놀던 마을을 돌려주는 말의 번호
 const HERE = { game: 'null', page: 'game.html', weather: cat.weather };
 async function serve(path, m) {

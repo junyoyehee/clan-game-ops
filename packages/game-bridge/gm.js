@@ -2,20 +2,30 @@
 // 게임의 규칙에 이미 있는 길로만 일을 일으킨다. 새 규칙이나 그림을 만들지 않는다.
 const clock = globalThis.opsClock, natural = weatherOf; let wx = clock.wx;
 weatherOf = (s) => (wx && s.turn === wx.turn ? wx.to : natural(s)); // 묶음 안의 함수라 바꿔 끼우면 그림과 살림이 함께 따른다
-const world = () => ({ save: JSON.parse(JSON.stringify(S)), off: clock.off, wx });
-const look = () => ({ tribe: S.tribe, turn: S.turn, year: year(S), season: season(S), era: eraOf(S), wx: weatherOf(S), people: here(S).length, now: Date.now(), dated: clock.off !== 0, ended: !!S.ended, cards: S.pending.map((c) => c.kind),
-  goods: Object.fromEntries(['food', 'meds', 'bone', 'wood', 'stone', 'iron', 'faith', 'bond'].map((k) => [k, Math.floor(S[k] ?? 0)])), saw: { tree: !!document.querySelector('#scene [data-a=xmas]'), guest: skyGuest() } });
+// 같은 날씨라도 오는 모습이 여럿이면(흐림, 이슬비) 고른 모습으로 온다. 셈은 바탕 날씨 그대로이다
+const dress = typeof skinOf === 'function' ? skinOf : null, skins = dress ? SKYSKINS : []; if (dress) skinOf = (k, turn, seed = 0) => (wx && turn === wx.turn && seed === S?.seed && k === wx.to ? wx.skin ?? k : dress(k, turn, seed));
+// 고친 행사와 공지. 맞는지는 게임이 살핀다. 낮과 밤은 막대로 고친 값 위에 자료의 값을 얹는다
+const canLive = typeof setLive === 'function', lightBase = canLive ? { ...DAYLIGHT } : {}; let live = clock.live;
+function putLive(doc) { if (!canLive) { if (doc) deny('이 판의 게임에는 행사와 공지를 바꾸는 길이 아직 없다'); return; } const r = setLive(doc); if (!r.ok) deny(r.bad.slice(0, 3).join(' / ')); live = doc; Object.assign(DAYLIGHT, lightBase, doc?.daylight ?? {}); }
+const hush = () => { newsSeen.rung = Math.max(newsSeen.rung, TOP9()); }; // 이미 본 공지를 다시 축하하지 않는다
+const world = () => ({ save: JSON.parse(JSON.stringify(S)), off: clock.off, wx, live });
+const look = () => ({ tribe: S.tribe, turn: S.turn, year: year(S), season: season(S), era: eraOf(S), wx: dress ? skyOf(S) : weatherOf(S), people: here(S).length, now: Date.now(), dated: clock.off !== 0, ended: !!S.ended, cards: S.pending.map((c) => c.kind),
+  goods: Object.fromEntries(['food', 'meds', 'bone', 'wood', 'stone', 'iron', 'faith', 'bond'].map((k) => [k, Math.floor(S[k] ?? 0)])), saw: { tree: !!document.querySelector('#scene [data-a=xmas]'), guest: skyGuest(), ...(canLive ? { open: EVENTS.filter((e) => eventOn(e.id)).map((e) => e.id) } : {}) } });
 const adults = () => here(S).filter((p) => age(S, p) >= 16 && age(S, p) < 58 && !p.giant);
 const deny = (why) => { throw new Error(why); };
 // 날짜로 생기는 나무와 손님은 배경을 새로 그려야 보인다. 다른 주인의 마을인 척 한 번 그려 모두 새로 그리게 한다
 const redraw = () => { festive = 0; stage.show(viewOf(S), screenNow(), 'ops'); };
 const setDay = (day) => { const [y, m, d] = day.split('-').map(Number); clock.off = new clock.Real(y, m - 1, d, 12).getTime() - clock.Real.now(); };
 const GM = {
-  weather({ to }) { wx = { to, turn: S.turn }; if (S.calm === S.turn) S.calm = null; },
+  weather({ to }) { const x = skins.find((k) => k.id === to); if (x && S.turn === 0) deny('첫 계절은 늘 맑다. 한 계절 보낸 뒤에 한다'); wx = { to: x?.of ?? to, turn: S.turn, ...(x ? { skin: x.id } : {}) }; if (S.calm === S.turn) S.calm = null; if (S.wet === S.turn) delete S.wet; },
+  light({ to }) { if (typeof dayTo !== 'function') deny('이 판의 게임에는 낮과 밤이 없다'); prefs.light = 'flow'; dayTo(to); },
+  guest({ who }) { if (!stage.callGuest) deny('이 판의 게임은 하늘 손님을 바로 부르지 못한다'); if (S.pending.length) deny('묻는 창을 먼저 치운다'); if (!guestInfo(who)) deny('행사 목록에 이 손님이 오는 행사가 없다'); if (sheet || tab) { sheet = null; tab = null; render(); } if (!stage.callGuest(who)) deny('앞서 온 하늘 손님이 아직 지나는 중이다. 열 몇 초 뒤에 다시 부른다'); },
+  swim() { if (!stage.lookSouth || typeof SWIM !== 'object') deny('이 판의 게임에는 물놀이가 없다'); if (season(S) === 3) deny('겨울에는 물에 들어가지 않는다'); if (stage.dark) deny('밤에는 물놀이를 하지 않는다. 낮으로 바꾼 뒤에 한다'); if (!stage.lookSouth()) deny('지금은 물가로 갈 사람이 없다'); },
+  live({ data, loud }) { if (loud) { fete?.end(false); newsSeen.first = false; newsSeen.rung = newsSeen.heard = 0; } putLive(data); if (!loud) hush(); redraw(); },
   season({ to }) { S.turn += (to - season(S) + 4) % 4; S.bornSeen = S.turn; },
   step() { if (S.pending.length) deny('답하지 않은 카드가 있다. 게임에서 답하거나 치운다'); advance(S); starfall(S); },
-  date({ day }) { setDay(day); redraw(); },
-  today() { clock.off = 0; redraw(); },
+  date({ day }) { setDay(day); if (live) putLive(live); redraw(); },
+  today() { clock.off = 0; if (live) putLive(live); redraw(); },
   beast({ kind, n }) { if (S.pending.length + n > 8) deny('기다리는 카드가 너무 많다. 먼저 치운다'); for (let i = 0; i < n; i++) S.pending.push({ kind: 'beast', m: kind }); },
   teacher() { if (S.guest) deny('이미 손님 스승이 와 있다'); const k = lacking(S)[0] ?? openKnow(S)[0].id; if (!hostMentor(S, { k, name: '시험 스승', sex: 'F', age: 44, tribe: '시험 이웃' })) deny('지금은 스승을 맞을 수 없다'); },
   giant() { if (!hostGiant(S, { name: '시험 거인', sex: 'M', age: 30, gk: 1 + (S.turn % GIANTS.length), tribe: '시험 이웃' })) deny('이미 거인 손님이 와 있다'); },
@@ -43,5 +53,5 @@ function gm(cmd) {
   const after = world(); if (sheet || tab) { sheet = null; tab = null; } save(false); render(); return { before, after, look: look() };
 }
 // 찍어 둔 마을로 바꾼다. 게임이 저장본을 바꿀 때 쓰는 길(resumeSave)을 그대로 쓴다
-function put(w) { clock.off = w.off; wx = w.wx; resumeSave(JSON.parse(JSON.stringify(w.save))); redraw(); render(); }
+function put(w) { clock.off = w.off; wx = w.wx; if (w.live || live) { putLive(w.live ?? null); hush(); } resumeSave(JSON.parse(JSON.stringify(w.save))); redraw(); render(); }
 function load(w) { if (busy) deny('놀이를 마친 뒤에 한다'); const before = world(); put(w); return { before, after: world(), look: look() }; }

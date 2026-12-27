@@ -52,3 +52,9 @@ export function listNamed(source, root) {
   for (const s of read(source).body) for (const d of (s.declaration ?? s).declarations ?? []) if (d.id.name === root && d.init?.type === 'ArrayExpression') return d.init.elements.map((e) => Object.fromEntries((e?.properties ?? []).filter((p) => typeof p.value?.value === 'string').map((p) => [p.key?.name, p.value.value]))).filter((x) => /^\w+$/.test(x.id ?? '') && x.name).map(({ id, name }) => ({ id, name }));
   return [];
 }
+// 글자, 숫자, 목록, 묶음만으로 적힌 목록 하나를 그대로 읽는다. 식이 섞였거나 없으면 null
+export function readList(source, root) {
+  const value = (n) => { const x = numberOf(n); if (x !== null) return x; if (n?.type === 'Literal') return n.value; if (n?.type === 'ArrayExpression') return n.elements.map(value); if (n?.type === 'ObjectExpression') return Object.fromEntries(n.properties.map((p) => { if (p.type !== 'Property' || p.computed) throw new Error('식이다'); return [String(p.key.name ?? p.key.value), value(p.value)]; })); throw new Error('식이다'); };
+  for (const s of read(source).body) for (const d of (s.declaration ?? s).declarations ?? []) if (d.id.name === root && d.init?.type === 'ArrayExpression') try { return value(d.init); } catch { return null; }
+  return null;
+}

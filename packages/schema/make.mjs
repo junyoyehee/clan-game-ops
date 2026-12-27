@@ -2,8 +2,8 @@
 import { catalog } from './index.mjs';
 import { tuningRules, tuningValues } from './tuning.mjs';
 import { skyValues } from './sky.mjs';
-import { listNamed } from '../game-data/index.mjs';
-export function makeCatalog({ names, tuning, sky }, camera = { VALUES: [], RULES: [] }, keep = () => true) {
-  const weather = listNamed(tuning, 'WEATHER'), values = [...tuningValues(tuning, names), ...(sky ? skyValues(sky, weather) : [])].filter(keep);
-  return { ...catalog([...camera.VALUES, ...values], [...camera.RULES, ...tuningRules(values, names)]), weather };
+import { listNamed, readList } from '../game-data/index.mjs';
+export function makeCatalog({ names, tuning, sky, events }, camera = { VALUES: [], RULES: [] }, keep = () => true) {
+  const weather = [...listNamed(tuning, 'WEATHER'), ...(sky ? listNamed(sky, 'SKYSKINS') : [])], values = [...tuningValues(tuning, names), ...(sky ? skyValues(sky, weather) : [])].filter(keep);
+  return { ...catalog([...camera.VALUES, ...values], [...camera.RULES, ...tuningRules(values, names)]), weather, events: events ? readList(events, 'EVENTS') : null };
 }

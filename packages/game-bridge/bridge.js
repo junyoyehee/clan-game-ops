@@ -13,6 +13,7 @@
     if (!Object.hasOwn(box, last) || typeof box[last] !== 'number') throw new Error('숫자 값이 아니다');
     box[last] = value;
     if (root === 'SKY') { if (typeof skyTune === 'function') skyTune(); else if (S && !busy && !visit) render(); return; }
+    if (root === 'DAYLIGHT') { lightBase[last] = value; if (last === 'star' && S && !busy && !visit) { redraw(); render(); } return; } // 나머지는 게임이 그릴 때마다 읽는다
     if (root !== 'CAMERA') { if (S && !busy && !visit) render(); return; } // 놀이나 마실 중이면 끝난 뒤의 화면부터 보인다
     const kind = id.split('.')[1], turned = innerHeight > innerWidth ? 1 : 0;
     if (kind === 'bend') { prefs.bend = [...CAMERA.bend[turned]]; render(); }
@@ -32,6 +33,8 @@
     try { set(id, value); say('applied', { id, value, zoom: stage.zoom }); } catch (x) { say('failed', { id, why: String(x.message).slice(0, 200) }); }
   });
   addEventListener('error', (e) => say('error', { why: String(e.message).slice(0, 200) }));
-  if (wx || clock.off) { redraw(); render(); }
-  say('ready', { look: look() });
+  if (live) { const doc = live; live = null; try { putLive(doc); hush(); } catch (x) { say('error', { why: String(x.message).slice(0, 200) }); } }
+  if (wx || clock.off || live) { redraw(); render(); }
+  // 공지에 쓸 수 있는 그림과 갈 곳. 게임이 가진 것만 고르게 한다
+  say('ready', { look: look(), kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null });
 })();
