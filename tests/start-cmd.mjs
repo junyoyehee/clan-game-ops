@@ -17,15 +17,16 @@ const win = process.platform === 'win32',
   git = (dir, ...a) =>
     execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' });
 // 1. 이 컴퓨터만 믿는 인증서
-const key = join(d, 'k.pem'),
-  cert = join(d, 'c.pem');
+const safe = mkdtempSync(join(tmpdir(), 'ops-cert-')), // openssl은 한글 폴더에 적지 못한다
+  key = join(safe, 'k.pem'),
+  cert = join(safe, 'c.pem');
 execFileSync(
   'openssl',
   [
     ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost'],
-    ...['-addext', 'subjectAltName=DNS:localhost', '-keyout', key, '-out', cert],
+    ...['-addext', 'subjectAltName=DNS:localhost', '-keyout', 'k.pem', '-out', 'c.pem'],
   ],
-  { stdio: 'ignore', env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
+  { cwd: safe, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
 );
 if (win)
   execFileSync(
