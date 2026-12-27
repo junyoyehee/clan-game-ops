@@ -13,3 +13,5 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: npm으로 깐 Claude Code를 찾는다
+        run: npm install -g @anthropic-ai/claude-code && node tests/find-claude.mjs

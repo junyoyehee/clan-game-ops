@@ -35,7 +35,7 @@ npm start
 | `Repository not found` | 게임 저장소를 볼 수 있는 GitHub 계정인지 본다 |
 | `포트 5170을 이미 쓰고 있다` | 다른 창에 켜 둔 작업대를 끈다 |
 | PowerShell이 `npm.ps1`을 막는다 | `npm` 대신 `npm.cmd`로 친다 |
-| Claude Code를 찾지 못했다 | 새 창에서 `claude --version`이 되는지 보고 작업대를 다시 켠다. 그래도 안 되면 환경 변수 `OPS_CLAUDE`에 프로그램의 전체 경로를 넣는다 |
+| Claude Code를 찾지 못했다 | `node tests/find-claude.mjs`로 찾는지 본다. 새 창에서 `claude --version`이 되는지 보고 작업대를 다시 켠다. 그래도 안 되면 환경 변수 `OPS_CLAUDE`에 프로그램의 전체 경로를 넣는다 |
 | Claude Code에 로그인해야 한다 | 터미널에서 `claude`를 켜 로그인한다 |
 
 카메라 값을 이슈로 보낼 때만 [GitHub CLI](https://cli.github.com)의 `gh auth login`이 필요하다.
