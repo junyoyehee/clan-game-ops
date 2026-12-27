@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { listNumbers, readValue, writeValues } from '../packages/game-data/index.mjs';
 import { refuse, RULES, VALUES } from '../packages/schema/index.mjs';
-import { catalog } from '../packages/schema/index.mjs'; import { tuningRules, tuningValues } from '../packages/schema/tuning.mjs'; import { openDraft } from '../apps/server/draft.mjs';
+import { makeCatalog } from '../packages/schema/make.mjs'; import { learnWeather, refuseGm, WEATHER } from '../packages/gm/index.mjs'; import { catalog } from '../packages/schema/index.mjs'; import { tuningRules, tuningValues } from '../packages/schema/tuning.mjs'; import { openDraft } from '../apps/server/draft.mjs';
 import { draftIssue, sendIssue } from '../packages/github/issue.mjs';
 import { forGame, TAG } from '../packages/protocol/index.mjs';
 const src = `// 머리말\nexport const CAMERA = {\n  start: [0.5, 0.6], // 처음\n  far: 0.4, bend: [[2.1, 0.5], [1.4, -0.4]],\n  sum: 1 + 2, "near": .9,\n};\n`;
@@ -40,4 +40,10 @@ test('설정값 초안: 막고, 되돌리고, 모두 원래대로', async () => 
   await d.run({ type: 'set', id: 'FOES.1.power', value: 9 }); await assert.rejects(d.run({ type: 'set', id: 'TRIP.lv.0', value: 10 }), /작아야/); await assert.rejects(d.run({ type: 'set', id: 'FOES.0.el', value: 1 }), /목록에 없다/); await assert.rejects(d.run({ type: 'set', id: 'FOES.0.power', value: 3.5 }), /씩만/);
   assert.equal(readValue((await d.files())['data/tuning.js'], 'FOES.1.power'), 9); assert.equal(d.rows()[0].name, '괴물 · 범 · 힘'); assert.equal((await d.diff()).split('\n').length, 5);
   await d.run({ type: 'reset', file: 'data/tuning.js' }); assert.equal(at('FOES.1.power'), 7); await d.run({ type: 'undo' }); assert.equal(at('FOES.1.power'), 9); const again = await open(); assert.equal(again.state().changed, 1); rmSync(dir, { recursive: true });
+});
+const heaven = `export const SKY = { leaves: { n: 1, way: 15 }, fog: { haze: 0.25, odd: 3 }, sleet: { n: 1.2, way: -10, deep: { n: 1 } } };\n`, wx = `export const WEATHER = [{ id: 'fog', name: '안개' }, { id: 'sleet', name: '진눈깨비', gain: [1, 1] }, { id: 'x y', name: '이상' }];\n`;
+test('하늘: 약속한 칸만 막대가 되고, 게임의 날씨가 GM 단추가 된다', () => {
+  const c = makeCatalog({ names: null, tuning: wx, sky: heaven }); assert.deepEqual(c.VALUES.filter((v) => v.id.startsWith('SKY.')).map((v) => v.full), ['가을 낙엽 · 밀도', '가을 낙엽 · 방향', '안개 · 뿌연 정도', '진눈깨비 · 밀도', '진눈깨비 · 방향']);
+  assert.equal(c.refuse('SKY.sleet.way', -80), null); assert.ok(c.refuse('SKY.sleet.way', -81)); assert.ok(c.refuse('SKY.fog.odd', 1)); assert.equal(makeCatalog({ names: null, tuning: wx, sky: null }).VALUES.some((v) => v.id.startsWith('SKY.')), false);
+  assert.deepEqual(c.weather.map((w) => w.id), ['fog', 'sleet']); const was = Object.entries(WEATHER).map(([id, name]) => ({ id, name })); learnWeather(c.weather); assert.equal(refuseGm({ type: 'weather', to: 'sleet' }), null); assert.ok(refuseGm({ type: 'weather', to: 'rain' })); learnWeather(was); assert.equal(refuseGm({ type: 'weather', to: 'rain' }), null);
 });

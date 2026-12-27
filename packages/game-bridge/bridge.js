@@ -12,6 +12,7 @@
     for (const k of path) { if (!Object.hasOwn(box, k)) throw new Error('없는 값'); box = box[k]; }
     if (!Object.hasOwn(box, last) || typeof box[last] !== 'number') throw new Error('숫자 값이 아니다');
     box[last] = value;
+    if (root === 'SKY') { if (typeof skyTune === 'function') skyTune(); else if (S && !busy && !visit) render(); return; }
     if (root !== 'CAMERA') { if (S && !busy && !visit) render(); return; } // 놀이나 마실 중이면 끝난 뒤의 화면부터 보인다
     const kind = id.split('.')[1], turned = innerHeight > innerWidth ? 1 : 0;
     if (kind === 'bend') { prefs.bend = [...CAMERA.bend[turned]]; render(); }

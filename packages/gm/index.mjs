@@ -32,4 +32,6 @@ export function refuseGm(c) {
   const { args, name } = COMMANDS[c.type], odd = Object.keys(c).find((k) => k !== 'type' && !Object.hasOwn(args, k)); if (odd) return `${name}: 모르는 칸 ${odd}`;
   try { const bad = Object.keys(args).find((k) => !fits(args[k], c[k])); return bad ? `${name}: ${bad} 값이 맞지 않는다` : null; } catch { return `${name}: 값이 맞지 않는다`; }
 }
+// 게임이 가진 날씨로 목록을 바꾼다. 게임에 날씨가 늘면 단추와 담당의 도구도 는다
+export function learnWeather(list) { if (!list?.length) return; for (const k of Object.keys(WEATHER)) delete WEATHER[k]; for (const w of list) WEATHER[w.id] = w.name; COMMANDS.weather.args.to.enum = Object.keys(WEATHER); }
 export const sayGm = (c) => COMMANDS[c.type].say(c);

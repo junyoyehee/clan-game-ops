@@ -7,6 +7,7 @@ import { config, ROOT } from './config.mjs';
 import { openGame } from './game.mjs';
 import { openDraft, Refused } from './draft.mjs';
 import { openCatalog } from './catalog.mjs';
+import { learnWeather } from '../../packages/gm/index.mjs';
 import { openGm } from './gm.mjs';
 import { openTeam } from './team.mjs';
 import { openClaude } from '../../packages/agents/claude.mjs';
@@ -17,7 +18,7 @@ import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
 const PAGES = { '/': ['apps/studio/index.html', 'text/html'], '/studio.js': ['apps/studio/studio.js', 'text/javascript'], '/studio.css': ['apps/studio/studio.css', 'text/css'], '/protocol.mjs': ['packages/protocol/index.mjs', 'text/javascript'], '/agents.mjs': ['packages/protocol/agents.mjs', 'text/javascript'], '/gm.mjs': ['packages/gm/index.mjs', 'text/javascript'], '/events.mjs': ['packages/events/index.mjs', 'text/javascript'] };
 const HOST = '127.0.0.1';
 export async function start(c = config(), { send = sendIssue, engine = null } = {}) {
-  const game = await openGame(c), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), await openCatalog(game, c.work));
+  const game = await openGame(c), cat = await openCatalog(game, c.work), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat); learnWeather(cat.weather);
   let html = null, builtKey = null, sending = false;
   const built = async () => { const key = draft.key(); if (key !== builtKey) { html = await game.build(await draft.files()); builtKey = key; } return html; };
   const servers = []; let studio, play;
@@ -26,6 +27,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
   const gm = await openGm(() => ({ save: { ...game.save, savedAt: Date.now() }, off: 0, wx: null }), game.commit, join(c.work, 'village.json'), { send: (m) => { const r = pages.at(-1); if (!r) return false; push(r, 'game', m); return true; } });
   engine ??= openClaude({ command: c.claude, dir: join(c.work, 'agent') });
   const talk = await engine.installed(), team = openTeam({ engine, gm, customers: openCustomers(undefined, { strict: c.strict }), tell, url: () => studio + '/mcp' });
+  const here = () => ({ game: play, weather: cat.weather });
   const whole = () => ({ gm: gm.state(), ...team.state(), engine: talk });
   const listen = (port, handler) => new Promise((ok, no) => { const s = createServer((q, r) => handler(q, r).catch((e) => { const soft = e instanceof Refused; if (!soft) console.error(e); json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' }); })); s.on('error', no); s.listen(port, HOST, () => { servers.push(s); ok(`http://${HOST}:${s.address().port}`); }); });
   const json = (r, code, x) => { if (r.headersSent) return r.end(); r.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify(x)); };
@@ -43,7 +45,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
     const path = new URL(q.url, studio).pathname;
     if (q.method === 'GET') {
       if (PAGES[path]) { const [f, type] = PAGES[path]; r.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src ${play}; frame-ancestors 'none'` }); return r.end(await readFile(join(ROOT, f))); }
-      if (path === '/api/state') return json(r, 200, { ...draft.state(), game: play });
+      if (path === '/api/state') return json(r, 200, { ...draft.state(), ...here() });
       if (path === '/api/issue') return json(r, 200, await issue());
       if (path === '/api/live') { r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' }); pages.push(r); push(r, 'whole', whole()); const beat = setInterval(() => r.write(': \n\n'), 20000); r.on('close', () => { clearInterval(beat); pages.splice(pages.indexOf(r), 1); }); return; }
       return json(r, 404, { why: '없다' });
@@ -56,11 +58,11 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
     if (path === '/api/gm') { try { return json(r, 200, await gm.run(m)); } finally { tell('gm', gm.state()); } }
     if (path === '/api/say') { const { run } = await team.say(m ?? {}); return json(r, 200, { run }); }
     if (path === '/api/stop') return json(r, 200, { stopped: team.stop() });
-    if (path === '/api/command') return json(r, 200, { ...(await draft.run(m)), game: play });
+    if (path === '/api/command') return json(r, 200, { ...(await draft.run(m)), ...here() });
     if (path === '/api/issue') {
       const key = draft.key(), st = draft.state(); if (sending) throw new Refused('보내는 중이다'); if (st.sent?.key === key) throw new Refused(`이미 이슈 #${st.sent.number}로 보냈다`);
       sending = true;
-      try { const x = await issue(); if (m?.seen !== x.body) throw new Refused('미리 본 글과 지금 초안이 다르다. 다시 본다'); await built(); const done = await send(x).catch((e) => { throw new Refused(e.message); }); await draft.mark(done, key); return json(r, 200, { ...draft.state(), game: play }); } finally { sending = false; }
+      try { const x = await issue(); if (m?.seen !== x.body) throw new Refused('미리 본 글과 지금 초안이 다르다. 다시 본다'); await built(); const done = await send(x).catch((e) => { throw new Refused(e.message); }); await draft.mark(done, key); return json(r, 200, { ...draft.state(), ...here() }); } finally { sending = false; }
     }
     return json(r, 404, { why: '없다' });
   });

@@ -1,6 +1,6 @@
 import { TAG, forStudio } from '/protocol.mjs';
 import { TEAM, TOOLS, stateOf } from '/agents.mjs';
-import { BEAST, ERA, GOODS, MISSING, SEASON, WEATHER } from '/gm.mjs';
+import { BEAST, ERA, GOODS, MISSING, SEASON, WEATHER, learnWeather } from '/gm.mjs';
 import { EVENTS, findEvent } from '/events.mjs';
 const $ = (id) => document.getElementById(id), SIZE = { wide: [1280, 800], tall: [390, 844] };
 // 글은 모두 글자로만 넣는다(textContent). 에이전트와 게임이 준 말이 화면의 코드가 되지 않게 한다
@@ -63,9 +63,11 @@ const PANEL = {
   tune: () => [h('h2', {}, '설정값'), h('p', { class: 'dim' }, '고치면 시험 마을에 바로 들어간다. 실제 게임의 값은 개발팀에 넘긴 뒤에 바뀐다.'),
     h('div', { class: 'row' }, h('input', { id: 'find', type: 'search', placeholder: '이름으로 찾기', 'aria-label': '설정값 찾기', value: hunt, style: 'flex:1;min-width:0', oninput: (e) => { hunt = e.target.value; drawTune(); } }), h('select', { id: 'group', 'aria-label': '묶음', onchange: (e) => { group = e.target.value; hunt = ''; $('find').value = ''; $('panel').scrollTop = 0; drawTune(); } })),
     h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('모두 원래대로', () => draft({ type: 'reset', file: tunes()[0].file }), { id: 'reset' }), btn(st.page ? '넘길 글' : '넘기기', preview, { id: 'send', title: '바꾼 값을 개발팀에 넘긴다' })), h('div', { id: 'tunes' }), h('ul', { id: 'log', hidden: true })],
+  sky: () => [h('h2', {}, '하늘'), h('p', { class: 'dim' }, '고르면 시험 마을의 날씨가 바뀐다. 막대를 끌면 바로 보인다.'), h('div', { class: 'chips', id: 'skies' }, skies().map((k) => btn(k === 'leaves' ? '가을 낙엽' : WEATHER[k] ?? k, () => showSky(k), { 'data-sky': k }))),
+    h('div', { class: 'row', style: 'margin-top:8px' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('모두 원래대로', () => draft({ type: 'reset', file: 'data/sky.js' }), { id: 'reset' }), btn(st.page ? '넘길 글' : '넘기기', preview, { id: 'send', title: '바꾼 값을 개발팀에 넘긴다' })), h('div', { id: 'values' }), h('ul', { id: 'log', hidden: true })],
   camera: () => [h('h2', {}, '카메라 값'), h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('이슈로 보내기', preview, { id: 'send' })), h('div', { id: 'values' }), h('h3', {}, '기록'), h('ul', { id: 'log' })],
 };
-function setPanel(k) { panel = k; $('dock').classList.toggle('long', k === 'tune' && tab === 'game'); $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } draw(); drawGm(); }
+function setPanel(k) { panel = k; $('dock').classList.toggle('long', (k === 'tune' || k === 'sky') && tab === 'game'); $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } draw(); drawGm(); }
 function agentPanel() {
   const a = TEAM.find((x) => x.id === to); return [h('h2', {}, a.name), h('p', {}, a.job), h('h3', {}, '쓸 수 있는 도구'), h('ul', {}, a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, TOOLS[t].name))), h('h3', {}, '아직 만들지 않은 도구'), h('ul', {}, a.tools.filter((t) => TOOLS[t].soon).map((t) => h('li', { class: 'dim' }, TOOLS[t].name + (TOOLS[t].ask ? ' (사람이 허락)' : ''))))];
 }
@@ -110,7 +112,7 @@ $('to').append(...TEAM.map((a) => h('option', { value: a.id }, a.name))); $('to'
 $('form').onsubmit = async (e) => { e.preventDefault(); const t = $('text').value.trim(); if (!t || team.working) return; try { await api('/api/say', { to, text: t }); $('text').value = ''; } catch (x) { say(x.message); } };
 $('text').onkeydown = (e) => { if (e.code === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) $('form').requestSubmit(); }; $('stop').onclick = () => api('/api/stop', {}).catch((e) => say(e.message));
 // ── 설정값 ──
-let hunt = '', group = null; const CHANGED = '바꾼 것', tunes = () => st.values.filter((v) => !v.id.startsWith('CAMERA.')), flat = (t) => t.toLowerCase().replace(/[\s·]/g, '');
+let hunt = '', group = null; const CHANGED = '바꾼 것', tunes = () => st.values.filter((v) => !/^(CAMERA|SKY)\./.test(v.id)), flat = (t) => t.toLowerCase().replace(/[\s·]/g, '');
 function drawTune() {
   const all = tunes(), many = {}, on = all.filter((v) => v.value !== v.base); for (const v of all) many[v.group] = (many[v.group] ?? 0) + 1; group ??= all[0]?.group;
   $('group').replaceChildren(...[[CHANGED, on.length], ...Object.entries(many)].map(([k, n]) => h('option', { value: k }, `${k} (${n})`))); $('reset').disabled = !on.length;
@@ -125,16 +127,20 @@ function drawTune() {
   if (hits.length > shown.length) rows.push(h('p', { class: 'dim' }, `${hits.length - shown.length}개가 더 있다. 이름으로 좁혀 찾는다`)); if (!hits.length) rows.push(h('p', { class: 'dim' }, q.length ? '그런 이름의 값이 없다' : '아직 바꾼 값이 없다'));
   const held = document.activeElement?.id; $('tunes').replaceChildren(...rows); if (held?.startsWith('t-')) $(held)?.focus({ preventScroll: true });
 }
+// ── 하늘 ──
+let sky = null; const skies = () => [...new Set(st.values.filter((v) => v.id.startsWith('SKY.')).map((v) => v.part))];
+async function showSky(k) { sky = k; $('values').replaceChildren(); draw(); if (k === 'leaves') await run({ type: 'season', to: 2 }, '철: 가을'); else await run({ type: 'weather', to: k }, `날씨: ${WEATHER[k]}`); }
 // ── 카메라 초안 ──
 function draw() {
   if (!st) return; $('where').textContent = `게임 ${st.ref} · ${st.commit.slice(0, 7)}`; document.querySelectorAll('[data-size]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.size === size)); document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.panel === panel));
   if (!$('undo')) return; $('undo').disabled = !st.canUndo; $('redo').disabled = !st.canRedo; $('send').disabled = !st.changed; if ($('tunes')) return drawTune();
-  const cams = st.values.filter((v) => v.id.startsWith('CAMERA.'));
+  if (panel === 'sky') { sky ??= skies().find((k) => k === gm?.look?.wx) ?? skies()[0]; document.querySelectorAll('[data-sky]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sky === sky)); $('reset').disabled = !st.values.some((v) => v.id.startsWith('SKY.') && v.value !== v.base); }
+  const cams = st.values.filter((v) => (panel === 'sky' ? v.id.startsWith(`SKY.${sky}.`) : v.id.startsWith('CAMERA.'))), arrow = (l, v, x) => { if (v.key === 'way') l.querySelector('.arrow').style.rotate = `${-x}deg`; };
   if (!$('values').children.length) for (const v of cams) {
-    const o = h('output'), i = h('input', { type: 'range', min: v.min, max: v.max, step: v.step, 'data-id': v.id }); $('values').append(h('label', {}, h('b', {}, v.name), o, i, h('small', {}, `${v.hint} (${v.min}~${v.max}, ${v.from})`)));
-    i.addEventListener('input', () => { o.textContent = i.value; if (v.view && v.view !== size) setSize(v.view); if (v.live) tell(v.id, +i.value); }); i.addEventListener('change', () => draft({ type: 'set', id: v.id, value: +i.value }, v.live));
+    const o = h('output'), i = h('input', { type: 'range', min: v.min, max: v.max, step: v.step, 'data-id': v.id }); $('values').append(h('label', {}, ...[h('b', {}, v.name), v.key === 'way' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '↓') : null, o, i, h('small', {}, v.key ? v.hint : `${v.hint} (${v.min}~${v.max}, ${v.from})`)].filter(Boolean)));
+    i.addEventListener('input', () => { o.textContent = i.value; arrow(i.parentNode, v, +i.value); if (v.view && v.view !== size) setSize(v.view); if (v.live) tell(v.id, +i.value); }); i.addEventListener('change', () => draft({ type: 'set', id: v.id, value: +i.value }, v.live));
   }
-  for (const v of cams) { const i = document.querySelector(`[data-id="${v.id}"]`), l = i.parentNode; i.value = v.value; l.querySelector('output').textContent = v.value === v.base ? v.value : `${v.base} → ${v.value}`; l.classList.toggle('on', v.value !== v.base); }
+  for (const v of cams) { const i = document.querySelector(`[data-id="${v.id}"]`), l = i.parentNode; i.value = v.value; l.querySelector('output').textContent = v.value === v.base ? v.value : `${v.base} → ${v.value}`; l.classList.toggle('on', v.value !== v.base); arrow(l, v, v.value); }
   $('log').replaceChildren(...st.log.slice().reverse().map((x) => h('li', {}, `${x.who} · ${x.what}`)));
 }
 // 설정값은 놀던 마을을 닫지 않고 바로 넣는다. 다시 지어야 하는 값이 섞였을 때만 게임을 다시 연다
@@ -155,4 +161,4 @@ const hide = () => { document.body.classList.toggle('bare'); $('hide').textConte
 addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && tab === 'game' && !e.target.closest('input,textarea,select,dialog')) hide(); });
 const paper = (light) => { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }; const kept = (f) => { try { return f(localStorage); } catch { return null; } }; paper(kept((l) => l.getItem('light')) === '1'); $('theme').onclick = () => { const l = !document.documentElement.classList.contains('light'); kept((s) => s.setItem('light', l ? '1' : '0')); paper(l); };
 new ResizeObserver(fit).observe($('bench'));
-api('/api/state').then((x) => { st = x; setTab('game'); reload(); }, (e) => say(e.message));
+api('/api/state').then((x) => { st = x; learnWeather(st.weather); document.querySelector('[data-panel=sky]').hidden = !skies().length; setTab('game'); reload(); }, (e) => say(e.message));

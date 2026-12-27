@@ -47,3 +47,8 @@ export function listNumbers(source) {
   for (const [of, id] of same) out.find((x) => x.id === of)?.also.push(id);
   return out;
 }
+// { id, name }이 적힌 목록 하나를 읽는다. 없으면 빈 목록
+export function listNamed(source, root) {
+  for (const s of read(source).body) for (const d of (s.declaration ?? s).declarations ?? []) if (d.id.name === root && d.init?.type === 'ArrayExpression') return d.init.elements.map((e) => Object.fromEntries((e?.properties ?? []).filter((p) => typeof p.value?.value === 'string').map((p) => [p.key?.name, p.value.value]))).filter((x) => /^\w+$/.test(x.id ?? '') && x.name).map(({ id, name }) => ({ id, name }));
+  return [];
+}
