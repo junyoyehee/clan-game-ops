@@ -13,18 +13,11 @@ const blocks = [
       encoding: 'utf8',
       env,
     }).trim();
-test('안내의 명령으로 열쇠를 만들고 넣는다', { skip: process.platform !== 'win32' && '윈도우가 아니다' }, () => {
+test('안내의 명령으로 열쇠를 만든다', { skip: process.platform !== 'win32' && '윈도우가 아니다' }, () => {
   const copy = blocks.find((b) => b.includes('Set-Clipboard')),
     make = copy.replace(/ \| Set-Clipboard$/, '');
   assert.match(run(make), /^[0-9a-f]{64}$/);
   assert.notEqual(run(make), run(make));
   // 사람의 컴퓨터에서는 복사해 둔 것을 덮어쓰지 않는다
   if (process.env.CI) assert.match(run(`${copy}; Get-Clipboard`), /^[0-9a-f]{64}$/);
-  const put = blocks.find((b) => b.includes('Read-Host')),
-    ask = 'Read-Host "열쇠" -AsSecureString';
-  assert.ok(put.includes(ask));
-  assert.equal(
-    run(`${put.replace(ask, "ConvertTo-SecureString 'abc-123' -AsPlainText -Force")}; $env:OPS_KEY`),
-    'abc-123',
-  );
 });

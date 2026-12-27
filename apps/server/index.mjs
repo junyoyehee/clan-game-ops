@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config, ROOT } from './config.mjs';
+import { trustSystem } from './certs.mjs';
 import { openGame } from './game.mjs';
 import { openDraft, Refused } from './draft.mjs';
 import { openCatalog } from './catalog.mjs';
@@ -241,7 +242,8 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
       ),
   };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  trustSystem();
   start().then(
     (s) => console.log(`작업대: ${s.studio}  (게임 ${s.game.ref} ${s.game.commit.slice(0, 7)})`),
     (e) => {
@@ -252,3 +254,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
       process.exit(1);
     },
   );
+}

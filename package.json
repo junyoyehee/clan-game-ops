@@ -6,6 +6,7 @@
   "scripts": {
     "game:fetch": "node apps/server/fetch.mjs",
     "start": "node apps/server/index.mjs",
+    "open": "node apps/launch/index.mjs",
     "page": "node apps/page/build.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:ui": "node tests/ui.mjs",

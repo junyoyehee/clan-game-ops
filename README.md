@@ -7,16 +7,23 @@
 - 폴더와 구조: [docs/architecture.md](docs/architecture.md)
 
 ## 열어 보기
-**미리 갖출 것**: [Node](https://nodejs.org) 22.13 이상, [Git](https://git-scm.com). 게임 저장소는 비공개라 볼 수 있는 GitHub 계정이 있어야 한다.
+### 윈도우: 두 번 눌러 켜기
+1. 이 페이지의 **Code → Download ZIP**으로 받아 풀거나 `git clone`으로 받는다.
+2. 폴더 안의 **`start.cmd`** 를 두 번 누른다. Node와 Git이 없으면 깔고, 게임을 받아 짓고, 브라우저를 연다. 처음에는 GitHub 로그인을 물을 수 있다. 게임 저장소를 볼 수 있는 계정으로 로그인한다.
+3. 다음부터는 바탕화면의 「부족의 신 운영툴」을 두 번 누른다. 켤 때마다 새 게임을 받고, 받지 못하거나 지어지지 않으면 지난번에 잘 된 게임으로 켠다.
+
+주소와 열쇠를 물으면 [docs/key.md](docs/key.md)를 본다. 시험 마을만 쓰려면 그냥 Enter를 누른다. 막히면 그 자리에 까닭이 나오고, Enter를 누르면 다시 해 본다. 끄려면 그 창을 닫는다.
+
+### 맥과 리눅스, 또는 명령으로
+**미리 갖출 것**: [Node](https://nodejs.org) 22.13 이상(22.19 이상을 권한다), [Git](https://git-scm.com).
 
 ```sh
 git clone https://github.com/junyoyehee/clan-game-ops.git
 cd clan-game-ops
 npm install
-npm run game:fetch
-npm start
+npm run open
 ```
-`game:fetch`에서 GitHub 로그인을 물으면 게임 저장소를 볼 수 있는 계정으로 로그인한다. 다 되면 http://127.0.0.1:5170 을 연다. 끄려면 그 창에서 Ctrl+C.
+`npm run open`은 `start.cmd`와 같은 차례로 켠다. 따로 하려면 `npm run game:fetch` 뒤에 `npm start`.
 
 게임 화면 옆의 GM 판에서 날씨, 괴물, 행사를 바로 일으킨다. 모두 이 컴퓨터 안의 시험 마을에서만 벌어진다. 「설정」 탭에서는 밸런스 숫자를 그래프로 끌고, 속성과 이름과 글을 골라 여러 개 고친 뒤 한 번에 시험 마을에 넣어 보고, 마음에 들면 개발팀에 넘긴다. 「선물」 판에서는 마을, 신, 부족 이름으로 받을 곳을 골라 시험 마을에 선물을 보내 본다. 「맵」 판에서는 있는 땅의 사본을 열어 건물, 물길, 색감을 고쳐 본다. 「하늘」 판에서는 낙엽과 날씨의 밀도와 방향을 막대로 바꾼다. 「행사」와 「소식」 판에서는 행사와 공지를 고쳐 바로 본다. 아직 이용자에게 나가지는 않고 파일로 받아 둔다.
 아직 합쳐지지 않은 게임의 가지로 보려면 `OPS_GAME_REF`에 가지를 적는다(예: `origin/가지-이름`).

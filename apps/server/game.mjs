@@ -5,6 +5,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { unpack } from './unpack.mjs';
 const exec = promisify(execFile),
   big = { maxBuffer: 64e6 };
 // 게임 코드를 돌릴 때는 그 폴더만 읽고 dist에만 쓰게 하고, 이 컴퓨터의 환경 변수(열쇠)를 넘기지 않는다
@@ -20,20 +21,10 @@ export async function openGame({ game, ref, work }) {
   const commit = (
     await exec('git', ['-C', game, 'rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])
   ).stdout.trim();
-  const dir = join(work, 'builds', commit.slice(0, 12)),
-    index = dir + '.index';
+  const dir = join(work, 'builds', commit.slice(0, 12));
   await rm(dir, { recursive: true, force: true });
   await mkdir(join(dir, 'dist'), { recursive: true });
-  // 목록을 따로 두어 받아 둔 저장소의 것은 그대로 둔다. 윈도우에서도 줄바꿈을 바꾸지 않는다
-  const git = (...a) =>
-    exec('git', ['-c', 'core.autocrlf=false', '-c', 'core.longpaths=true', '-C', game, ...a], {
-      env: { ...process.env, GIT_INDEX_FILE: index },
-      ...big,
-    });
-  await rm(index, { force: true });
-  await git('read-tree', commit);
-  await git('checkout-index', '-a', '-f', `--prefix=${dir.replaceAll('\\', '/')}/`);
-  await rm(index, { force: true });
+  await unpack(game, commit, dir);
   const original = new Map(),
     source = async (file) => {
       if (!original.has(file)) original.set(file, await readFile(join(dir, file), 'utf8'));

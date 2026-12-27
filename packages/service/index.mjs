@@ -56,6 +56,7 @@ export function openService(
     held = new Map(); // 사람의 허락을 기다리는 선물
   let rich = false, // 진짜 게임이 조건 고르기와 멈추기를 열었는가
     total = null,
+    cert = false, // 인증서를 믿지 못해 닿지 못했는가
     named = false; // 이름 등록이 끝나 이용자가 선물을 받을 수 있는가
   const call = async (path, data) => {
     if (why) no(why);
@@ -72,14 +73,17 @@ export function openService(
         ...(data ? { body: JSON.stringify(data) } : {}),
       });
       return { code: r.status, x: await r.json().catch(() => null) };
-    } catch {
+    } catch (e) {
+      cert = !r && /CERT|SELF_SIGNED|ISSUER|SIGNATURE/.test(e?.cause?.code ?? '');
       return { code: r?.status ?? 0, x: null };
     }
   };
   const sorry = (code) =>
     no(
       code === 0
-        ? '진짜 게임에 닿지 않는다. 인터넷과 주소를 본다'
+        ? cert
+          ? '진짜 게임의 인증서를 믿을 수 없다. 백신이나 회사망이 끼어 있을 수 있다. Node를 22.19 이상으로 올리고 다시 켠다'
+          : '진짜 게임에 닿지 않는다. 인터넷과 주소를 본다'
         : code === 401 || code === 403
           ? '진짜 게임이 열쇠를 받아 주지 않았다'
           : code === 503
