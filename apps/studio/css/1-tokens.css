@@ -1,0 +1,67 @@
+/* 화면의 기준값. 크기와 색은 여기에만 적고, 다른 파일은 이름으로 쓴다. 색은 light-dark(밝은 쪽, 어두운 쪽) */
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-display: swap;
+  src: url('../fonts/PretendardVariable.woff2') format('woff2');
+}
+:root {
+  color-scheme: dark;
+  /* 글씨 */
+  --sans: 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif;
+  --mono: Consolas, monospace;
+  --fs: 13px;
+  --fs-small: 12px;
+  --fs-title: 15px;
+  --fs-head: 16px;
+  /* 높이 */
+  --h: 30px;
+  --h-small: 26px;
+  --h-tab: 28px;
+  --h-icon: 32px;
+  --h-top: 42px;
+  --h-foot: 30px;
+  /* 모서리 */
+  --r-in: 3px;
+  --r: 4px;
+  --r-mark: 5px;
+  --r-pan: 6px;
+  --r-big: 8px;
+  /* 면 */
+  --bg: light-dark(#e2e3e5, #232323);
+  --dot: light-dark(#c3c5c9, #3a3a3a);
+  --pan: light-dark(#f8f8f9, #363636);
+  --pan2: light-dark(#ededef, #2d2d2d);
+  --face: light-dark(#fff, #434343);
+  --lift: light-dark(#e2e4e8, #434343);
+  --press: light-dark(#d5e4f7, #1f1f1f);
+  --pick: light-dark(#cfe1f7, #2f4a68);
+  --track: light-dark(#d5d7da, #1d1d1d);
+  /* 선: 판의 테두리, 줄 사이, 단추와 카드 */
+  --line: light-dark(#c9cacd, #1b1b1b);
+  --rule: light-dark(#dcdde0, #2c2c2c);
+  --edge: light-dark(#b6b8bd, #505050);
+  /* 글자와 강조 */
+  --ink: light-dark(#1c1d1f, #ededed);
+  --dim: light-dark(#55585e, #b8b8b8);
+  --hit: light-dark(#0a62c4, #5aa7ff);
+  --hitink: light-dark(#fff, #0b2038);
+  /* 상태. 색만으로 알리지 않고 늘 글자와 함께 쓴다 */
+  --good: light-dark(#14713f, #5ccb8f);
+  --wait: light-dark(#5b5f66, #bcbcbc);
+  --warn: light-dark(#8f5200, #efb04c);
+  --done: light-dark(#1559a8, #7cbaff);
+  --bad: light-dark(#b3261e, #ff8a82);
+  /* 그래프: 지금 값과 바꾼 값 */
+  --now: light-dark(#257de0, #338ced);
+  --chg: light-dark(#d9531e, #f0793c);
+  /* 그림자 */
+  --shade: light-dark(#30343c2e, #0006);
+  --sh-pan: 0 4px 14px var(--shade);
+  --sh-card: 0 2px 6px var(--shade);
+  --sh-big: 0 16px 48px #0008;
+  --bar: light-dark(#9da1a8, #6d6d6d);
+}
+:root.light {
+  color-scheme: light;
+}

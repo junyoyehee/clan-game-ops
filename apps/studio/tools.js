@@ -33,7 +33,7 @@ for (const b of $('tools').querySelectorAll('button:not(#grip)')) {
   face(b, k, b.textContent + (k === 'hide' ? ' (F)' : ''));
 }
 // 손잡이를 끌어 옮긴다. spot이 없으면 제자리이고, 그때만 게임이 옆으로 비켜난다
-const HOME = 12,
+const HOME = 8,
   small = () => innerWidth <= 760,
   spotKey = () => (small() ? 'tools-small' : 'tools');
 let spot = null,
@@ -50,7 +50,7 @@ export function placeTools() {
       spot = null;
     }
   }
-  const home = small() ? 8 : HOME,
+  const home = HOME,
     [x, y] = (spot ?? [home, home]).map((v, i) =>
       Math.max(4, Math.min(v, (i ? box.clientHeight - t.offsetHeight : box.clientWidth - t.offsetWidth) - 4)),
     );
@@ -61,7 +61,7 @@ export function placeTools() {
   fit();
 }
 function moveTools(x, y, done) {
-  const home = small() ? 8 : HOME;
+  const home = HOME;
   spot = done && Math.hypot(x - home, y - home) < 24 ? null : [x, y];
   placeTools();
   if (done) {

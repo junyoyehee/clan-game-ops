@@ -1,0 +1,258 @@
+/* 어디서나 같은 모습: 글, 단추, 입력, 줄, 접는 칸 */
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bar) transparent;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  font: var(--fs) / 1.45 var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+h1 {
+  font-size: var(--fs-head);
+}
+h2 {
+  font-size: var(--fs-title);
+  margin-bottom: 8px;
+}
+h3,
+h4 {
+  font-size: var(--fs);
+  margin: 12px 0 6px;
+}
+b,
+strong {
+  font-weight: 600;
+}
+small,
+.dim {
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+pre {
+  font: 12.5px / 1.6 var(--mono);
+}
+output,
+.days,
+.runs,
+footer {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--face);
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  min-height: var(--h);
+  padding: 0 10px;
+}
+textarea {
+  padding: 6px 10px;
+}
+input[type='range'] {
+  accent-color: var(--hit);
+  padding: 0;
+}
+button {
+  cursor: pointer;
+  line-height: 1.3;
+}
+button:hover:not(:disabled) {
+  background: var(--lift);
+  border-color: var(--hit);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+[aria-pressed='true'],
+button[aria-pressed='true']:hover {
+  background: var(--pick);
+  border-color: var(--hit);
+  font-weight: 600;
+}
+button.main {
+  background: var(--hit);
+  border-color: var(--hit);
+  color: var(--hitink);
+  font-weight: 600;
+  padding: 0 12px;
+}
+button.main:hover:not(:disabled) {
+  background: var(--hit);
+  filter: brightness(1.1);
+}
+:focus-visible {
+  outline: 2px solid var(--hit);
+  outline-offset: 1px;
+}
+:is(input, select, textarea):not([type='range']):focus-visible {
+  outline: 0;
+  border-color: var(--hit);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.row + .row {
+  margin-top: 6px;
+}
+.row select {
+  flex: 1;
+  min-width: 0;
+}
+.row input[type='number'] {
+  width: 68px;
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.chips.two {
+  grid-template-columns: 1fr 1fr;
+}
+.chips.six {
+  grid-template-columns: repeat(5, 1fr);
+}
+.chips button {
+  padding: 0 4px;
+}
+.chips.six button {
+  padding: 0;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.md {
+  display: flex;
+  gap: 6px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.field > span:first-child {
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.pairs {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 4px 8px;
+  margin: 0 0 10px;
+}
+.pairs dt {
+  color: var(--dim);
+}
+.pairs dd {
+  margin: 0;
+}
+details {
+  border-top: 1px solid var(--rule);
+  margin-top: 10px;
+}
+details + details {
+  margin-top: 0;
+}
+details[open] {
+  padding-bottom: 10px;
+}
+summary {
+  cursor: pointer;
+  padding: 7px 0;
+  font-weight: 600;
+}
+
+.ok,
+.working {
+  color: var(--good);
+}
+.no,
+.failed {
+  color: var(--bad);
+}
+.wait {
+  color: var(--wait);
+}
+.done {
+  color: var(--done);
+}
+.working::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: beat 1.1s infinite;
+}
+@keyframes beat {
+  50% {
+    transform: scale(0.5);
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working::before {
+    animation: none;
+  }
+}
+
+dialog {
+  width: min(720px, calc(100vw - 48px));
+  padding: 16px;
+  background: var(--pan);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-big);
+  box-shadow: var(--sh-big);
+}
+dialog::backdrop {
+  background: #0008;
+}
+dialog pre {
+  white-space: pre-wrap;
+  max-height: 55vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--pan2);
+}
+dialog .row {
+  justify-content: end;
+}

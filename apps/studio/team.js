@@ -18,7 +18,7 @@ export function drawTeam() {
     const p = document.createElementNS(svg.namespaceURI, 'path');
     p.setAttribute('d', line(id));
     p.setAttribute('fill', 'none');
-    p.setAttribute('stroke', 'var(--line)');
+    p.setAttribute('stroke', 'var(--edge)');
     p.setAttribute('stroke-width', 2);
     svg.append(p);
   }

@@ -52,6 +52,7 @@
 clan-game-ops/
   apps/
     studio/            화면. 작업대, 떠 있는 도구 막대, 속성 칸, 채팅창
+                       하는 일마다 파일 하나(game, panels, calendar, team …). 함께 보는 상태는 store.js, 모습은 css/, 내보내는 목록은 files.mjs
     server/            내 컴퓨터에서 도는 서버. 에이전트, git, GitHub, 게임 빌드
   packages/
     protocol/          화면, 서버, 게임이 주고받는 말의 모양 (한곳에서만 정한다)

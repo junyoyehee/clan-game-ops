@@ -1,0 +1,549 @@
+/* 큰 설정 판: 왼쪽 묶음, 가운데 그래프, 오른쪽 설명 */
+#ttab {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 224px minmax(0, 1fr) 324px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-big);
+  box-shadow: var(--sh-pan);
+}
+#ttab p {
+  margin: 0;
+}
+#ttab input[type='number'] {
+  appearance: textfield;
+}
+#ttab ::-webkit-inner-spin-button {
+  display: none;
+}
+#ttab b.moved {
+  color: var(--chg);
+}
+#ttab .big {
+  font-weight: 600;
+}
+#tnav {
+  grid-row: 1/3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  overflow: auto;
+  background: var(--pan);
+  border-right: 1px solid var(--line);
+}
+#tnav button {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+#tnav button:hover {
+  background: var(--lift);
+}
+#tnav [aria-pressed='true'] {
+  background: var(--pick);
+}
+#tmain {
+  padding: 16px 20px 32px;
+  overflow: auto;
+}
+#tmain > * {
+  max-width: 860px;
+  margin-inline: auto;
+}
+#ttop {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+}
+#ttop > div {
+  flex: 1;
+}
+#tabout {
+  color: var(--dim);
+}
+#tfind {
+  width: 220px;
+}
+#tpick {
+  display: none;
+}
+#tsecs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+}
+#tsecs button {
+  min-height: var(--h-tab);
+}
+#tkey {
+  display: flex;
+  gap: 18px;
+  margin: 14px auto 8px !important;
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+#tkey span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--now);
+}
+#tkey .k2::before {
+  background: var(--chg);
+}
+#tkey .k3::before {
+  height: 0;
+  border-top: 2px dashed var(--dim);
+  border-radius: 0;
+  background: none;
+  vertical-align: 3px;
+}
+
+.card {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  background: var(--pan);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pan);
+  box-shadow: var(--sh-card);
+}
+.card.on {
+  border-color: var(--hit);
+  box-shadow: 0 0 0 1px var(--hit);
+}
+.card > p {
+  color: var(--dim);
+}
+.card input[type='number'] {
+  width: 76px;
+  text-align: center;
+  font-weight: 600;
+}
+:is(.card, #tlist) input.moved {
+  color: var(--chg);
+  border-color: var(--chg);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.card h3 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.head h3 {
+  flex: 1;
+}
+.read {
+  color: var(--dim);
+}
+.card.moved .read {
+  color: var(--chg);
+}
+.slide {
+  position: relative;
+  margin-top: 6px;
+  padding: 0 9px;
+}
+.slide input {
+  display: block;
+  width: calc(100% + 18px);
+  min-height: 26px !important;
+  margin: 0 -9px;
+  accent-color: var(--now);
+}
+.moved .slide input {
+  accent-color: var(--chg);
+}
+
+/* 그래프 */
+.graph {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  margin-top: 26px;
+}
+.ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 180px;
+  padding-right: 8px;
+  text-align: right;
+  font-size: var(--fs-small);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.ticks span {
+  line-height: 0;
+}
+.plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  height: 180px;
+  border-bottom: 1px solid var(--dim);
+  background:
+    linear-gradient(var(--edge), var(--edge)) 0 0/100% 1px no-repeat,
+    linear-gradient(var(--edge), var(--edge)) 0 50%/100% 1px no-repeat;
+}
+.plot svg,
+.curve svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+#ttab polyline {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#ttab .now {
+  stroke: var(--now);
+}
+#ttab .now.moved {
+  stroke: var(--chg);
+}
+#ttab .was {
+  stroke: var(--dim);
+  stroke-dasharray: 6 5;
+}
+.mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dotted var(--ink);
+  pointer-events: none;
+}
+.markname {
+  grid-column: 1/3;
+  margin: -20px 0 24px;
+  text-align: right;
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.markname::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  margin-right: 8px;
+  border-top: 2px dotted var(--ink);
+  vertical-align: 4px;
+}
+.col {
+  position: relative;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.col:hover,
+.col.held {
+  background: color-mix(in srgb, var(--hit) 12%, transparent);
+}
+.col i {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  pointer-events: none;
+}
+.col .bar {
+  bottom: 0;
+  width: min(40px, 62%);
+  background: var(--now);
+  border-radius: 4px 4px 0 0;
+}
+.col .dot {
+  width: 14px;
+  height: 14px;
+  margin-bottom: -7px;
+  border: 2px solid var(--pan);
+  border-radius: 50%;
+  background: var(--now);
+}
+.col.moved :is(.bar, .dot) {
+  background: var(--chg);
+}
+.col .old {
+  width: min(54px, 84%);
+  border-top: 2px dashed var(--ink);
+}
+.col b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  line-height: 1.3;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.col.moved b {
+  color: var(--chg);
+}
+.under {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  margin-top: 8px;
+}
+.under label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 0 3px;
+  text-align: center;
+  line-height: 1.3;
+}
+.under input {
+  width: 100% !important;
+  max-width: 76px;
+  padding: 0 2px;
+}
+
+/* 고른 값의 설명 */
+#tinfo {
+  grid-row: 1/3;
+  grid-column: 3;
+  padding: 14px;
+  overflow: auto;
+  background: var(--pan);
+  border-left: 1px solid var(--line);
+}
+#tinfo h2 {
+  font-size: var(--fs-head);
+}
+#tinfo .num {
+  margin: 10px 0 8px;
+  color: var(--dim);
+}
+#tinfo .num b {
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+#tinfo .num b.moved {
+  color: var(--chg);
+}
+#tinfo .num span {
+  margin-left: 10px;
+}
+#tinfo details {
+  margin-top: 12px;
+}
+#tinfo details p {
+  margin-bottom: 6px;
+}
+.dots {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 4px;
+}
+.dots.tiny {
+  grid-template-columns: repeat(40, 1fr);
+  gap: 2px;
+}
+.dots i {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--edge);
+}
+.dots .on,
+.pairbars .on {
+  background: var(--now);
+}
+.dots .more,
+.pairbars .more {
+  background: var(--chg);
+}
+.dots .less {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--dim);
+}
+.pairbars {
+  display: grid;
+  gap: 6px;
+}
+.pairbars div {
+  display: grid;
+  grid-template-columns: 70px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+}
+.pairbars i {
+  height: 14px;
+}
+.pairbars u {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+.pairbars .plain {
+  background: var(--edge);
+}
+.curve {
+  position: relative;
+  height: 100px;
+  border-bottom: 1px solid var(--dim);
+  border-left: 1px solid var(--dim);
+}
+.curve .hair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--ink);
+  pointer-events: none;
+}
+.curve .tip {
+  position: absolute;
+  right: 4px;
+  bottom: 6px;
+  padding: 1px 7px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--pan);
+  font-size: var(--fs-small);
+  pointer-events: none;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.ways {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 10px;
+}
+.ways div {
+  padding: 7px 10px;
+  border-radius: var(--r-pan);
+  background: var(--pan2);
+}
+.ways b {
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+
+#tbar {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--pan);
+  border-top: 1px solid var(--line);
+}
+#tcount {
+  flex: 1 0 100%;
+}
+#tput {
+  margin-left: auto;
+}
+#tlist {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--pan);
+}
+#tlist th {
+  text-align: left;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--dim);
+}
+#tlist :is(td, th) {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+#tlist small {
+  display: block;
+}
+#tlist input {
+  width: 80px;
+}
+
+@media (max-width: 1000px) {
+  #ttab {
+    display: flex;
+    flex-direction: column;
+  }
+  #tnav {
+    display: none;
+  }
+  #tpick {
+    display: block;
+    flex: 1 1 150px;
+  }
+  #tmain {
+    flex: 1;
+    min-height: 0;
+    padding: 12px 10px 24px;
+  }
+  #ttop {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #ttop > div {
+    flex: 1 0 100%;
+  }
+  #tfind {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 0;
+  }
+  #tinfo {
+    margin-bottom: 8px !important;
+    overflow: visible;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-pan);
+  }
+  #tsecs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  #tsecs button {
+    flex: none;
+  }
+  .graph {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .head {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .head h3 {
+    flex: 1 0 100%;
+  }
+  .read {
+    flex: 1;
+  }
+  #tbar {
+    padding: 8px 10px;
+  }
+  :is(#tundo, #tredo, #treset) {
+    display: none;
+  }
+  #tlist :is(td, th) {
+    padding: 5px 6px;
+  }
+}
