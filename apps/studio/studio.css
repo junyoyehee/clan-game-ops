@@ -1,0 +1,6 @@
+/* 뼈대만 둔다. 모습은 시안이 정해진 뒤에 입힌다 */
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:14px/1.5 system-ui,sans-serif;background:#ddd;color:#111}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid #999}.gap{flex:1}button{font:inherit;padding:5px 10px}
+main{flex:1;min-height:0;display:flex}#bench{flex:1;min-width:0;display:grid;place-items:center;overflow:hidden}#frame{position:relative;overflow:hidden}#game{border:0;transform-origin:0 0;position:absolute;left:0;top:0}
+aside{width:320px;overflow:auto;background:#fff;border-left:1px solid #999;padding:12px}h2{font-size:14px;margin:16px 0 4px}#say{min-height:3em;margin:8px 0}label{display:block;padding:6px 0;border-top:1px solid #ddd}label input{width:100%}label.on b{text-decoration:underline}label small{display:block;color:#444}output{float:right}[aria-pressed=true]{font-weight:bold}
+dialog{max-width:720px}pre{white-space:pre-wrap;max-height:55vh;overflow:auto;border:1px solid #999;padding:8px}.row{display:flex;gap:8px;justify-content:end}

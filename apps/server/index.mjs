@@ -1,0 +1,50 @@
+// 내 컴퓨터에서만 도는 서버. 작업대와 게임을 서로 다른 주소(포트)로 내보내 저장 칸과 권한을 나눈다.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { config, ROOT } from './config.mjs';
+import { openGame } from './game.mjs';
+import { openDraft, Refused } from './draft.mjs';
+import { inject } from '../../packages/game-bridge/inject.mjs';
+import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
+const PAGES = { '/': ['apps/studio/index.html', 'text/html'], '/studio.js': ['apps/studio/studio.js', 'text/javascript'], '/studio.css': ['apps/studio/studio.css', 'text/css'], '/protocol.mjs': ['packages/protocol/index.mjs', 'text/javascript'] };
+const HOST = '127.0.0.1';
+export async function start(c = config(), { send = sendIssue } = {}) {
+  const game = await openGame(c), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'));
+  let html = null, builtKey = null, sending = false;
+  const built = async () => { const key = draft.key(); if (key !== builtKey) { html = await game.build(await draft.files()); builtKey = key; } return html; };
+  const servers = []; let studio, play;
+  const listen = (port, handler) => new Promise((ok, no) => { const s = createServer((q, r) => handler(q, r).catch((e) => { const soft = e instanceof Refused; if (!soft) console.error(e); json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' }); })); s.on('error', no); s.listen(port, HOST, () => { servers.push(s); ok(`http://${HOST}:${s.address().port}`); }); });
+  const json = (r, code, x) => { if (r.headersSent) return r.end(); r.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify(x)); };
+  const body = async (q) => { let t = ''; for await (const d of q) { t += d; if (t.length > 1e5) throw new Refused('너무 길다'); } try { return JSON.parse(t); } catch { throw new Refused('읽을 수 없는 요청'); } };
+  const mine = (q, origin) => 'http://' + q.headers.host === origin; // 다른 이름으로 돌려 들어오는 요청을 막는다
+  const issue = async () => { const rows = draft.rows(); if (!rows.length) throw new Refused('바뀐 값이 없다'); return draftIssue({ repo: c.repo, ref: c.ref, commit: game.commit, rows, diff: await draft.diff() }); };
+  play = await listen(c.gamePort, async (q, r) => {
+    if (!mine(q, play) || q.method !== 'GET' || new URL(q.url, play).pathname !== '/') return json(r, 404, { why: '없다' });
+    const page = inject(await built(), { studio, save: { ...game.save, savedAt: Date.now() } });
+    // 게임은 바깥과 이어지지 않는다. 실제 이용자의 자료에 닿을 길이 없다
+    r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src 'none'; frame-ancestors ${studio}` }); r.end(page);
+  });
+  studio = await listen(c.port, async (q, r) => {
+    if (!mine(q, studio)) return json(r, 403, { why: '이 주소로는 열 수 없다' });
+    const path = new URL(q.url, studio).pathname;
+    if (q.method === 'GET') {
+      if (PAGES[path]) { const [f, type] = PAGES[path]; r.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'self'; frame-src ${play}; frame-ancestors 'none'` }); return r.end(await readFile(join(ROOT, f))); }
+      if (path === '/api/state') return json(r, 200, { ...draft.state(), game: play });
+      if (path === '/api/issue') return json(r, 200, await issue());
+      return json(r, 404, { why: '없다' });
+    }
+    if (q.method !== 'POST' || q.headers.origin !== studio || !q.headers['content-type']?.startsWith('application/json')) return json(r, 403, { why: '작업대에서 온 요청이 아니다' });
+    const m = await body(q);
+    if (path === '/api/command') return json(r, 200, { ...(await draft.run(m)), game: play });
+    if (path === '/api/issue') {
+      const key = draft.key(), st = draft.state(); if (sending) throw new Refused('보내는 중이다'); if (st.sent?.key === key) throw new Refused(`이미 이슈 #${st.sent.number}로 보냈다`);
+      sending = true;
+      try { const x = await issue(); if (m?.seen !== x.body) throw new Refused('미리 본 글과 지금 초안이 다르다. 다시 본다'); await built(); const done = await send(x).catch((e) => { throw new Refused(e.message); }); await draft.mark(done, key); return json(r, 200, { ...draft.state(), game: play }); } finally { sending = false; }
+    }
+    return json(r, 404, { why: '없다' });
+  });
+  return { studio, play, draft, game, close: () => Promise.all(servers.map((s) => new Promise((ok) => { s.close(ok); s.closeAllConnections(); }))) };
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start().then((s) => console.log(`작업대: ${s.studio}  (게임 ${s.game.ref} ${s.game.commit.slice(0, 7)})`), (e) => { console.error('열지 못했다:', e.message); process.exit(1); });

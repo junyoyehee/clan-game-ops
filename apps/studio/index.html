@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>부족의 신 운영툴 (뼈대 시험판)</title><link rel="stylesheet" href="/studio.css"></head>
+<body>
+<header><b>뼈대 시험판</b><span id="where"></span><span class="gap"></span>
+<button id="undo">되돌리기</button><button id="redo">다시 하기</button><button id="send">이슈로 보내기</button></header>
+<main><section id="bench"><div id="frame"><iframe id="game" title="게임" sandbox="allow-scripts allow-same-origin"></iframe></div></section>
+<aside><div class="sizes" role="group" aria-label="화면 크기"><button data-size="wide">넓은 화면</button><button data-size="tall">휴대폰</button></div>
+<p id="say" role="status"></p><div id="values"></div><h2>기록</h2><ol id="log"></ol></aside></main>
+<dialog id="ask"><h2 id="title"></h2><p>게임 저장소에 이 이슈를 냅니다.</p><pre id="body"></pre><div class="row"><button id="no">닫기</button><button id="yes">이슈 내기</button></div></dialog>
+<script type="module" src="/studio.js"></script></body></html>
