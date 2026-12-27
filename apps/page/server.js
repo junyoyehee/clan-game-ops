@@ -17,6 +17,7 @@ const BACK = -1; // 게임이 다시 뜰 때 놀던 마을을 돌려주는 말�
 const HERE = { game: 'null', page: 'game.html', weather: cat.weather };
 async function serve(path, m) {
   if (path === '/api/state') return { ...draft.state(), ...HERE };
+  if (path === '/api/help') return SEED.help ?? {};
   if (path === '/api/command') return { ...(await draft.run(m)), ...HERE };
   if (path === '/api/issue' && !m) { const rows = draft.rows(); if (!rows.length) throw new Refused('바뀐 값이 없다'); return draftIssue({ repo: SEED.repo, ref: SEED.ref, commit: SEED.commit, rows, diff: await draft.diff(), built: false }); }
   if (path === '/api/gm') { try { return await gm.run(m); } finally { tell('gm', gm.state()); } }

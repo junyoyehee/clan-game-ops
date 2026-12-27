@@ -26,6 +26,11 @@ export async function openDraft(game, path, { VALUES, RULES, find, refuse } = CA
       for (const r of RULES) { const why = r(now(to)); if (why) throw new Refused(why); }
       past.push(changes); next = [];
       log.push({ at: new Date().toISOString(), who, what: `${find(cmd.id).full ?? find(cmd.id).name}: ${now(changes)(cmd.id)} → ${cmd.value}` });
+    } else if (cmd?.type === 'many') { // 여러 값을 한 번에. 하나라도 안 되면 모두 넣지 않는다
+      const l = Object.entries(cmd.set && typeof cmd.set === 'object' ? cmd.set : {}).filter(([id, x]) => now(changes)(id) !== x); if (!l.length) return state(); to = { ...changes };
+      for (const [id, x] of l) { const no = refuse(id, x); if (no) throw new Refused(`${find(id)?.full ?? find(id)?.name ?? '모르는 값'}: ${no}`); to[id] = x; if (x === base[id]) delete to[id]; }
+      for (const r of RULES) { const why = r(now(to)); if (why) throw new Refused(why); }
+      past.push(changes); next = []; log.push({ at: new Date().toISOString(), who, what: `값 ${l.length}개를 한 번에: ${l.slice(0, 3).map(([id, x]) => `${find(id).full ?? find(id).name} ${now(changes)(id)} → ${x}`).join(', ')}${l.length > 3 ? ' 등' : ''}` });
     } else if (cmd?.type === 'undo') { if (!past.length) throw new Refused('되돌릴 것이 없다'); next.push(changes); to = past.pop(); log.push({ at: new Date().toISOString(), who, what: '되돌리기' }); }
     else if (cmd?.type === 'redo') { if (!next.length) throw new Refused('다시 할 것이 없다'); past.push(changes); to = next.pop(); log.push({ at: new Date().toISOString(), who, what: '다시 하기' }); }
     else if (cmd?.type === 'reset') { to = {}; for (const [id, v] of Object.entries(changes)) if (find(id).file !== cmd.file) to[id] = v; if (Object.keys(to).length === Object.keys(changes).length) return state(); past.push(changes); next = []; log.push({ at: new Date().toISOString(), who, what: '모두 게임의 값으로' }); }

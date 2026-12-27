@@ -15,7 +15,7 @@ import { openCustomers } from '../../packages/customers/index.mjs';
 import { forStudio } from '../../packages/protocol/index.mjs';
 import { inject } from '../../packages/game-bridge/inject.mjs';
 import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
-const PAGES = { '/': ['apps/studio/index.html', 'text/html'], '/studio.js': ['apps/studio/studio.js', 'text/javascript'], '/studio.css': ['apps/studio/studio.css', 'text/css'], '/protocol.mjs': ['packages/protocol/index.mjs', 'text/javascript'], '/agents.mjs': ['packages/protocol/agents.mjs', 'text/javascript'], '/gm.mjs': ['packages/gm/index.mjs', 'text/javascript'], '/events.mjs': ['packages/events/index.mjs', 'text/javascript'] };
+const PAGES = { '/': ['apps/studio/index.html', 'text/html'], '/studio.js': ['apps/studio/studio.js', 'text/javascript'], '/studio.css': ['apps/studio/studio.css', 'text/css'], '/protocol.mjs': ['packages/protocol/index.mjs', 'text/javascript'], '/agents.mjs': ['packages/protocol/agents.mjs', 'text/javascript'], '/gm.mjs': ['packages/gm/index.mjs', 'text/javascript'], '/tune.js': ['apps/studio/tune.js', 'text/javascript'], '/sheet.mjs': ['packages/schema/sheet.mjs', 'text/javascript'], '/events.mjs': ['packages/events/index.mjs', 'text/javascript'] };
 const HOST = '127.0.0.1';
 export async function start(c = config(), { send = sendIssue, engine = null } = {}) {
   const game = await openGame(c), cat = await openCatalog(game, c.work), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat); learnWeather(cat.weather);
@@ -46,6 +46,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
     if (q.method === 'GET') {
       if (PAGES[path]) { const [f, type] = PAGES[path]; r.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src ${play}; frame-ancestors 'none'` }); return r.end(await readFile(join(ROOT, f))); }
       if (path === '/api/state') return json(r, 200, { ...draft.state(), ...here() });
+      if (path === '/api/help') return json(r, 200, cat.help ?? {});
       if (path === '/api/issue') return json(r, 200, await issue());
       if (path === '/api/live') { r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' }); pages.push(r); push(r, 'whole', whole()); const beat = setInterval(() => r.write(': \n\n'), 20000); r.on('close', () => { clearInterval(beat); pages.splice(pages.indexOf(r), 1); }); return; }
       return json(r, 404, { why: '없다' });

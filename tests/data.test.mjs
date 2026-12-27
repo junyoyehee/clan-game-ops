@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { openHelp, readOut, sheet, snap, within } from '../packages/schema/sheet.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { listNumbers, readValue, writeValues } from '../packages/game-data/index.mjs';
 import { refuse, RULES, VALUES } from '../packages/schema/index.mjs';
@@ -46,4 +47,18 @@ test('하늘: 약속한 칸만 막대가 되고, 게임의 날씨가 GM 단추�
   const c = makeCatalog({ names: null, tuning: wx, sky: heaven }); assert.deepEqual(c.VALUES.filter((v) => v.id.startsWith('SKY.')).map((v) => v.full), ['가을 낙엽 · 밀도', '가을 낙엽 · 방향', '안개 · 뿌연 정도', '진눈깨비 · 밀도', '진눈깨비 · 방향']);
   assert.equal(c.refuse('SKY.sleet.way', -80), null); assert.ok(c.refuse('SKY.sleet.way', -81)); assert.ok(c.refuse('SKY.fog.odd', 1)); assert.equal(makeCatalog({ names: null, tuning: wx, sky: null }).VALUES.some((v) => v.id.startsWith('SKY.')), false);
   assert.deepEqual(c.weather.map((w) => w.id), ['fog', 'sleet']); const was = Object.entries(WEATHER).map(([id, name]) => ({ id, name })); learnWeather(c.weather); assert.equal(refuseGm({ type: 'weather', to: 'sleet' }), null); assert.ok(refuseGm({ type: 'weather', to: 'rain' })); learnWeather(was); assert.equal(refuseGm({ type: 'weather', to: 'rain' }), null);
+});
+test('설정 판: 차례가 있으면 선, 견줄 것은 막대, 홀로면 하나로 묶고 빠뜨리지 않는다', () => {
+  const v = (id, part, name, more = {}) => ({ id, group: 'ㄱ', part, name, full: part ? `${part} · ${name}` : name, min: 0, max: 4, step: 0.1, base: 1, value: 1, ...more });
+  const l = [v('a', '', '양 · 봄'), v('b', '', '양 · 여름'), v('c', '', '비 올 가망', { max: 1 }), v('d', '짐승 · 곰', '힘'), v('e', '짐승 · 범', '힘'), v('f', '집 · 헛간', '값 · 1단계 · 돌'), v('g', '집 · 헛간', '값 · 2단계 · 돌'), v('h', '홀로', '홀로')], s = sheet(l);
+  assert.deepEqual(s.map((x) => [x.name, x.cards.map((c) => [c.title, c.kind, c.items.map((i) => i.label).join()])]), [['바탕', [['양', 'line', '봄,여름'], ['비 올 가망', 'one', '비 올 가망'], ['홀로', 'one', '홀로']]], ['집 · 헛간', [['값 · 돌', 'line', '1단계,2단계']]], ['짐승', [['힘', 'bars', '곰,범']]]]);
+  assert.equal(readOut(l[2], 0.18), '100번에 18번꼴'); assert.equal(readOut(l[2], 0.0015), '1000번에 1.5번꼴'); const t = v('t', '', '거두는 배수'); assert.equal(readOut(t, 1.15), '15% 늘린다'); assert.equal(readOut(t, 0.8), '20% 줄인다'); assert.equal(readOut(t, 1), '그대로');
+  assert.equal(snap(l[0], 1.26), 1.3); assert.equal(snap(l[0], 99), 4); assert.ok(Math.abs(within(0.5, 2) - 0.75) < 1e-9);
+  const hp = openHelp({ say: { 'a.*': { say: '넓은 것' }, 'a.b': { say: '꼭 맞는 것' } } }); assert.equal(hp.of('a.b').say, '꼭 맞는 것'); assert.equal(hp.of('a.c').say, '넓은 것'); assert.equal(hp.of('b'), null); assert.equal(openHelp(null).of('a'), null);
+});
+test('여러 값을 한 번에: 하나라도 안 되면 모두 넣지 않고, 되돌리기는 한 번이다', async (t) => {
+  const d = mkdtempSync(join(tmpdir(), 'ops-')); t.after(() => rmSync(d, { recursive: true, force: true })); const s = 'export const T = { a: 1, b: 2 };\n', V = ['a', 'b'].map((k) => ({ id: `T.${k}`, file: 'x.js', name: k, min: 0, max: 9, step: 1 }));
+  const o = await openDraft({ ref: 'r', commit: 'c'.repeat(40), source: async () => s }, join(d, 'x.json'), catalog(V, [(get) => (get('T.a') < get('T.b') ? null : '「a」는 「b」보다 작아야 한다')])), now = (x) => x.values.map((v) => v.value);
+  assert.deepEqual(now(await o.run({ type: 'many', set: { 'T.a': 5, 'T.b': 6 } })), [5, 6]); await assert.rejects(o.run({ type: 'many', set: { 'T.a': 1, 'T.b': 99 } }), /b: 0부터 9까지만/); await assert.rejects(o.run({ type: 'many', set: { 'T.a': 7 } }), /작아야/); await assert.rejects(o.run({ type: 'many', set: { 'T.z': 7 } }), /목록에 없다/); assert.deepEqual(now(o.state()), [5, 6]);
+  const n = o.state().log.length; await o.run({ type: 'many', set: null }); assert.equal(o.state().log.length, n); assert.deepEqual(now(await o.run({ type: 'undo' })), [1, 2]);
 });

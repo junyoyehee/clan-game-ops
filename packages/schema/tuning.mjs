@@ -1,7 +1,7 @@
 // 게임의 설정 파일에서 고칠 수 있는 값의 목록을 저절로 만든다. 게임에 값이 늘면 목록도 는다.
 // 한국어 이름은 게임의 내용이라 이 저장소에 두지 않는다. 게임 폴더의 data/names.json에서 읽고, 없으면 파일에 적힌 이름을 그대로 보여 준다.
 import { listNumbers } from '../game-data/index.mjs';
-export const FILE = 'data/tuning.js', NAMES = 'data/names.json';
+export const FILE = 'data/tuning.js', NAMES = 'data/names.json', HELP = 'data/help.json';
 const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), text = (x) => (typeof x === 'string' ? x : null);
 const trim = (x) => +x.toFixed(6), own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 // 범위는 지금 값에서 어림한다. 가망과 몫은 0~1, 그 밖은 지금의 네 배까지. 0이 되면 나눗셈이 깨질 수 있는 값은 0을 막는다
