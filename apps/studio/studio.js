@@ -1,44 +1,123 @@
 import { TAG, forStudio } from '/protocol.mjs';
+import { TEAM, TOOLS, stateOf } from '/agents.mjs';
+import { BEAST, ERA, GOODS, MISSING, SEASON, WEATHER } from '/gm.mjs';
+import { EVENTS, findEvent } from '/events.mjs';
 const $ = (id) => document.getElementById(id), SIZE = { wide: [1280, 800], tall: [390, 844] };
-let st = null, size = 'wide', ready = false, seen = null;
+// 글은 모두 글자로만 넣는다(textContent). 에이전트와 게임이 준 말이 화면의 코드가 되지 않게 한다
+const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null)); return e; };
+let st = null, gm = null, team = { chat: [], events: [], engine: null, working: false }, size = 'wide', tab = 'game', panel = 'gm', ready = false, seen = null, to = 'lead', shownEvent = 'yule';
 const say = (t) => { $('say').textContent = t; };
 async function api(path, data) {
   const r = await fetch(path, data === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), x = await r.json();
   if (!r.ok) throw new Error(x.why); return x;
 }
-function fit() { const [w, h] = SIZE[size], b = $('bench'), k = Math.min(1, (b.clientWidth - 32) / w, (b.clientHeight - 32) / h); Object.assign($('game').style, { width: w + 'px', height: h + 'px', transform: `scale(${k})` }); Object.assign($('frame').style, { width: w * k + 'px', height: h * k + 'px' }); }
-function reload() { ready = false; fit(); $('game').src = `${st.game}/?t=${Date.now()}`; } // 초안대로 다시 지은 게임을 띄운다
-const tell = (id, value) => { if (ready) $('game').contentWindow.postMessage({ tag: TAG, type: 'set', id, value }, st.game); };
+// ── 게임 ──
+function fit() { const [w, hh] = SIZE[size], b = $('gametab'), k = Math.min(1, b.clientWidth / w, b.clientHeight / hh); if (k <= 0) return; Object.assign($('game').style, { width: w + 'px', height: hh + 'px', transform: `scale(${k})` }); Object.assign($('frame').style, { width: w * k + 'px', height: hh * k + 'px' }); }
+function reload() { ready = false; fit(); $('game').src = `${st.game}/?t=${Date.now()}`; }
+const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, st.game), tell = (id, value) => { if (ready) toGame({ type: 'set', id, value }); };
 function setSize(k) { if (k === size) return; size = k; draw(); reload(); }
-function draw() {
-  $('where').textContent = `${st.ref} · ${st.commit.slice(0, 7)} · 바뀐 값 ${st.changed}`; $('undo').disabled = !st.canUndo; $('redo').disabled = !st.canRedo; $('send').disabled = !st.changed;
-  document.querySelectorAll('[data-size]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.size === size));
-  if (!$('values').children.length) for (const v of st.values) {
-    const l = document.createElement('label'), b = document.createElement('b'), o = document.createElement('output'), i = document.createElement('input'), s = document.createElement('small');
-    b.textContent = v.name; s.textContent = `${v.hint} (${v.min}~${v.max}, ${v.from})`; Object.assign(i, { type: 'range', min: v.min, max: v.max, step: v.step }); i.dataset.id = v.id; l.append(b, o, i, s); $('values').append(l);
-    i.addEventListener('input', () => { o.textContent = i.value; if (v.view && v.view !== size) setSize(v.view); if (v.live) tell(v.id, +i.value); });
-    i.addEventListener('change', () => run({ type: 'set', id: v.id, value: +i.value }, v.live));
-  }
-  for (const v of st.values) { const i = document.querySelector(`[data-id="${v.id}"]`), l = i.parentNode; i.value = v.value; l.querySelector('output').textContent = v.value === v.base ? v.value : `${v.base} → ${v.value}`; l.classList.toggle('on', v.value !== v.base); }
-  $('log').replaceChildren(...st.log.slice().reverse().map((x) => { const e = document.createElement('li'); e.textContent = `${x.who} · ${x.what}`; return e; }));
-}
-async function run(cmd, live) {
-  try { st = await api('/api/command', cmd); draw(); if (!live) reload(); } catch (e) { say(e.message); draw(); reload(); }
-}
+// GM 명령. 사람의 단추도 에이전트와 같은 길로 서버를 거쳐 게임에 간다
+async function run(cmd, done) { try { gm = await api('/api/gm', cmd); say(done ?? '했다'); drawGm(); } catch (e) { say(e.message); } }
+const inGame = async (m) => { try { await api('/api/game', m); } catch (e) { say(e.message); } };
 addEventListener('message', (e) => {
   if (e.origin !== st?.game || e.source !== $('game').contentWindow || !forStudio(e.data)) return; const m = e.data;
-  if (m.type === 'ready') { ready = true; say('게임이 떴다'); }
+  if (m.type === 'ready') { ready = true; say('게임이 떴다'); inGame(m); }
+  else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
   else if (m.type === 'applied') {
     // 창이 넓으면 게임이 적은 값보다 큰 값을 쓴다. 고쳤는데 그대로인 까닭을 알려 준다
-    const size = /\.(start|far|near)/.test(m.id), off = size && Math.abs(m.zoom - m.value) > 0.006;
+    const big = /\.(start|far|near)/.test(m.id), off = big && Math.abs(m.zoom - m.value) > 0.006;
     say(off ? `이 화면에서는 게임이 ${m.value} 대신 ${m.zoom.toFixed(2)}을(를) 쓴다` : `지금 화면의 크기 ${m.zoom.toFixed(2)}`);
-  }
-  else say(m.why);
+  } else say(m.why);
 });
-document.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => setSize(b.dataset.size)));
-$('undo').onclick = () => run({ type: 'undo' }); $('redo').onclick = () => run({ type: 'redo' });
-$('send').onclick = async () => { try { seen = await api('/api/issue'); $('title').textContent = seen.title; $('body').textContent = seen.body; $('yes').disabled = false; $('ask').showModal(); } catch (e) { say(e.message); } };
+const live = new EventSource('/api/live'), hear = (type, f) => live.addEventListener(type, (e) => f(JSON.parse(e.data)));
+hear('whole', (x) => { gm = x.gm; team = { ...team, ...x }; drawGm(); drawTeam(); });
+hear('gm', (x) => { gm = x; drawGm(); });
+hear('game', (m) => { if (ready) toGame(m); else inGame({ tag: TAG, type: 'no', n: m.n, why: '게임이 아직 뜨는 중이다. 잠시 뒤에 다시 한다' }); });
+hear('chat', (m) => { if (!team.chat.some((x) => x.id === m.id)) team.chat.push(m); drawTeam(); }); hear('event', (e) => { team.events.push(e); team.working = !['finished', 'failed'].includes(e.type) && (team.working || e.type === 'started'); drawTeam(); }); hear('idle', () => { team.working = false; drawTeam(); });
+live.onerror = () => say('서버와 끊겼다. 다시 잇는 중이다');
+// ── 오른쪽 위 ──
+const day = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; }, iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, btn = (text, f, more = {}) => h('button', { type: 'button', onclick: f, ...more }, text);
+const pick = (id, names) => h('select', { id, 'aria-label': id }, Object.entries(names).map(([v, t]) => h('option', { value: v }, t))), count = (id, value, max, label) => h('input', { id, type: 'number', min: 1, max, value, 'aria-label': label });
+// 판은 한 번 그리고 눌린 표시와 기록만 바꾼다. 고르던 값이 지워지지 않게 한다
+const PANEL = {
+  gm: () => [h('h2', {}, 'GM 판'), h('p', { class: 'dim', id: 'now' }),
+    h('h3', {}, '날씨 (이번 계절)'), h('div', { class: 'chips' }, Object.entries(WEATHER).map(([k, n]) => btn(n, () => run({ type: 'weather', to: k }, `날씨: ${n}`), { 'data-wx': k }))),
+    h('h3', {}, '철과 날짜'), h('div', { class: 'chips' }, SEASON.map((n, i) => btn(n, () => run({ type: 'season', to: i }, `철: ${n}`), { 'data-sn': i }))),
+    h('div', { class: 'row', style: 'margin-top:6px' }, h('input', { type: 'date', id: 'day', 'aria-label': '게임이 읽을 날짜', min: '2026-01-01', max: '2099-12-31' }), btn('이 날로', () => run({ type: 'date', day: $('day').value }, `${day($('day').value + 'T12:00')}의 모습이다`)), btn('오늘로', () => run({ type: 'today' }, '진짜 오늘로 돌아왔다')), btn('한 계절 보내기', () => run({ type: 'step' }, '한 계절을 보냈다'))),
+    h('h3', {}, '부르기'), h('div', { class: 'row' }, pick('beast', BEAST), count('beastn', 1, 5, '마릿수'), btn('괴물 부르기', () => run({ type: 'beast', kind: $('beast').value, n: +$('beastn').value }, '괴물이 왔다'), { id: 'callbeast' })),
+    h('div', { class: 'chips', style: 'margin-top:6px' }, btn('스승', () => run({ type: 'teacher' }, '손님 스승이 왔다')), btn('거인', () => run({ type: 'giant' }, '거인 손님이 왔다')), btn('혼례', () => run({ type: 'wedding' }, '혼례 날이다')), btn('별 조각', () => run({ type: 'stars' }, '별 조각이 떨어졌다'))),
+    h('h3', {}, '살림'), h('div', { class: 'row' }, pick('goods', GOODS), count('goodsn', 50, 500, '넣을 양'), btn('넣기', () => run({ type: 'give', what: $('goods').value, n: +$('goodsn').value }, '넣었다'))),
+    h('div', { class: 'row' }, pick('era', Object.fromEntries(ERA.map((n, i) => [i + 1, n]))), btn('이 시대로', () => run({ type: 'era', to: +$('era').value }, '시대를 건너뛰었다'))),
+    h('div', { class: 'row' }, h('span', { class: 'dim' }, '사람'), ...[10, 50, 100].map((n) => btn(`+${n}`, () => run({ type: 'crowd', n }, `${n}명을 들였다`), { 'data-crowd': n }))),
+    h('h3', {}, '찍어 둔 마을'), h('div', { class: 'row' }, h('input', { id: 'snapname', placeholder: '이름', maxLength: 30, 'aria-label': '찍어 둘 이름', style: 'flex:1;min-width:0' }), btn('찍어 두기', () => run({ type: 'snap', name: $('snapname').value }, '찍어 두었다')), btn('처음 마을로', () => run({ type: 'fresh' }, '처음 마을로 왔다'))), h('ul', { id: 'snaps' }),
+    h('h3', {}, '게임에 아직 없는 것'), h('ul', {}, MISSING.map((m) => h('li', { class: 'dim' }, `${m.name}: ${m.why}`))), h('h3', {}, '한 일'), h('ul', { id: 'gmlog' })],
+  event: () => [h('div', { id: 'eventbox' })],
+  camera: () => [h('h2', {}, '카메라 값'), h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('이슈로 보내기', preview, { id: 'send' })), h('div', { id: 'values' }), h('h3', {}, '기록'), h('ul', { id: 'log' })],
+};
+function setPanel(k) { panel = k; $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } draw(); drawGm(); }
+function agentPanel() {
+  const a = TEAM.find((x) => x.id === to); return [h('h2', {}, a.name), h('p', {}, a.job), h('h3', {}, '쓸 수 있는 도구'), h('ul', {}, a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, TOOLS[t].name))), h('h3', {}, '아직 만들지 않은 도구'), h('ul', {}, a.tools.filter((t) => TOOLS[t].soon).map((t) => h('li', { class: 'dim' }, TOOLS[t].name + (TOOLS[t].ask ? ' (사람이 허락)' : ''))))];
+}
+function eventPanel() {
+  const e = findEvent(gm?.event?.id ?? shownEvent), on = gm?.event?.id === e.id, checks = on ? gm.event.checks : {};
+  return [h('div', { class: 'row' }, EVENTS.map((x) => btn(x.name, () => { shownEvent = x.id; drawGm(); }, { 'aria-pressed': String(x.id === e.id), disabled: !!gm?.event && x.id !== e.id }))), h('h2', { style: 'margin-top:12px' }, e.name), h('dl', { class: 'pairs' }, h('dt', {}, '기간'), h('dd', {}, `${day(e.start + 'T12:00')} ~ ${day(e.end + 'T12:00')}`), h('dt', {}, '맵'), h('dd', {}, e.place), h('dt', {}, '보상'), h('dd', {}, e.reward)),
+    h('div', { class: 'row' }, on ? btn('행사 멈추기', () => run({ type: 'event_stop' }, '행사를 멈추고 오늘로 돌아왔다'), { id: 'evstop' }) : btn('시험 마을에서 열기', () => run({ type: 'event_open', id: e.id }, `${e.name}을 열었다`), { id: 'evopen', class: 'main' })),
+    h('h3', {}, '앞당겨 보기'), h('ul', { id: 'steps' }, e.steps.map((s) => { const c = checks[s.id], now = on && gm.event.step === s.id; return h('li', { class: 'step' + (now ? ' now' : ''), 'data-step': s.id }, h('span', {}, h('b', {}, s.name), h('small', {}, ` ${day(s.day + 'T12:00')}`)), btn(now ? '보는 중' : '그날로', () => run({ type: 'event_step', step: s.id }, `${s.name}의 모습이다`), { disabled: !on || now }), h('div', {}, c ? c.rows.map((r) => h('div', { class: r.ok ? 'ok' : 'no' }, `${r.ok ? '✓' : '✗'} ${r.name}`)) : h('span', { class: 'wait' }, '아직 보지 않았다'))); })),
+    h('p', { class: 'dim' }, '점검은 게임이 그날 스스로 내놓은 것을 견준다. 모습이 보기 좋은지는 사람이 본다.')];
+}
+function drawGm() {
+  const l = gm?.look; $('gundo').disabled = !gm?.canUndo; $('gredo').disabled = !gm?.canRedo; $('gundo').title = gm?.canUndo ? `되돌릴 것: ${gm.canUndo}` : ''; $('place').textContent = l?.dated ? `시험 마을 · ${day(l.now)}로 보는 중` : '시험 마을'; $('place').classList.toggle('dated', !!l?.dated); $('frame').classList.toggle('dated', !!l?.dated);
+  // 답하지 않은 카드는 마을을 가린다. 어느 판에서든 바로 치울 수 있게 맨 위에 둔다
+  $('waiting')?.remove(); if (l?.cards.length && tab === 'game') $('panel').prepend(h('div', { id: 'waiting', class: 'row' }, h('span', {}, `게임이 답을 기다린다 (카드 ${l.cards.length})`), btn('묻는 창 치우기', () => run({ type: 'clear' }, '묻는 창을 치웠다'), { id: 'clear' })));
+  if (l && $('day') && !$('day').value) $('day').value = iso(l.now);
+  if (l && $('now')) { $('now').textContent = `${l.year}년째 ${SEASON[l.season]}, ${WEATHER[l.wx] ?? l.wx}. ${ERA[l.era - 1]}. 식구 ${l.people}명`; document.querySelectorAll('[data-wx]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.wx === l.wx)); document.querySelectorAll('[data-sn]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.sn === l.season)); }
+  if (gm && $('gmlog')) { $('gmlog').replaceChildren(...gm.log.slice(-15).reverse().map((x) => h('li', { class: x.ok ? '' : 'no' }, `${x.who} · ${x.what}`))); $('snaps').replaceChildren(...gm.snaps.map((s) => h('li', { class: 'row' }, h('span', { style: 'flex:1' }, s.name), btn('이 마을로', () => run({ type: 'back', id: s.id }, `${s.name}(으)로 왔다`))))); }
+  if ($('eventbox')) $('eventbox').replaceChildren(...eventPanel());
+  drawBelow();
+}
+// ── 아래 ──
+const DAYS = Array.from({ length: 28 }, (_, i) => iso(new Date(2026, 11, 16 + i, 12)));
+function drawBelow() {
+  if (tab === 'team') { const l = team.events.filter((e) => e.type === 'started').slice(-30).reverse(), end = (r) => team.events.find((e) => e.run === r && ['finished', 'failed'].includes(e.type)); return $('below').replaceChildren(h('h2', {}, '일한 기록'), h('small', {}, l.length ? '' : '아직 한 일이 없다'), h('div', { class: 'runs' }, l.map((e) => { const x = end(e.run); return h('div', {}, h('b', {}, TEAM.find((a) => a.id === e.agent).name), h('span', { class: !x ? 'working' : x.type === 'failed' ? 'failed' : 'done' }, !x ? '일하는 중' : x.type === 'failed' ? '못 함' : '끝'), h('span', {}, `${e.task}${x ? ` (${Math.round((x.at - e.at) / 1000)}초)` : ''}`)); }))); }
+  const now = gm?.look ? iso(gm.look.now) : null, open = (e) => { shownEvent = e.id; if (panel !== 'event') setPanel('event'); else drawGm(); };
+  $('below').replaceChildren(h('h2', {}, '행사 달력'), h('small', {}, '날을 누르면 게임이 그날의 모습으로 바뀐다'), h('div', { class: 'cal' }, h('div', { class: 'days' }, DAYS.map((d) => btn(d.endsWith('-01') || d === DAYS[0] ? `${+d.slice(5, 7)}.${+d.slice(8)}` : `${+d.slice(8)}`, () => run({ type: 'date', day: d }, `${day(d + 'T12:00')}의 모습이다`), { 'data-day': d, 'aria-label': day(d + 'T12:00'), 'aria-current': d === now ? 'date' : null }))), h('div', { class: 'bars' }, EVENTS.map((e) => btn(e.name, () => open(e), { class: e.id, style: `grid-column:${DAYS.indexOf(e.start) + 1}/${DAYS.indexOf(e.end) + 2}` })))));
+}
+// ── 운영팀 ──
+const SPOT = { lead: [0, 160], event: [400, 0], balance: [400, 160], news: [400, 320] }, STATE = { idle: '쉬는 중', working: '일하는 중', waiting: '허락 기다림', done: '끝', failed: '못 함' };
+function drawTeam() {
+  const s = stateOf(team.events), line = (id) => { const [x, y] = SPOT[id]; return `M260 215C330 215 330 ${y + 55} ${x} ${y + 55}`; };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const id of ['event', 'balance', 'news']) { const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', line(id)); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'var(--line)'); p.setAttribute('stroke-width', 2); svg.append(p); }
+  $('teamtab').replaceChildren(h('div', { id: 'nodes' }, svg, TEAM.map((a) => { const x = s[a.id] ?? { state: 'idle' }; return btn('', () => { to = a.id; setPanel(panel); drawTeam(); }, { class: 'node', 'data-agent': a.id, 'aria-pressed': String(to === a.id), style: `left:${SPOT[a.id][0]}px;top:${SPOT[a.id][1]}px` }); })));
+  for (const a of TEAM) { const x = s[a.id] ?? { state: 'idle' }; document.querySelector(`[data-agent=${a.id}]`).append(h('strong', { class: 'c-' + a.id }, a.name, h('small', {}, 'Claude')), h('span', {}, x.task ?? a.job), h('span', { class: x.state }, STATE[x.state] + (x.tool ? ` · ${TOOLS[x.tool].name}` : ''))); }
+  const near = $('talk').scrollHeight - $('talk').scrollTop - $('talk').clientHeight < 60, note = team.engine ? null : h('p', { class: 'dim', id: 'noengine' }, '이 컴퓨터에서 Claude Code를 찾지 못했다. 설치하고 로그인한 뒤 작업대를 다시 켜면 여기서 이야기할 수 있다. GM 판은 그대로 쓸 수 있다.');
+  const hint = !note && !team.chat.length ? h('p', { class: 'dim' }, '하고 싶은 일을 말하면 담당이 시험 마을에서 바로 보여 준다.') : null;
+  $('talk').replaceChildren(...[note, hint, ...team.chat.map((m) => (m.from === 'person' ? h('p', { class: 'me' }, m.text) : h('p', { class: m.bad ? 'bad' : '' }, h('b', {}, TEAM.find((a) => a.id === m.from)?.name ?? ''), m.text)))].filter(Boolean)); if (near) $('talk').scrollTop = 1e6;
+  $('to').value = to; $('stop').hidden = !team.working; $('sendtext').disabled = team.working || !team.engine; if (tab === 'team') drawBelow();
+}
+$('to').append(...TEAM.map((a) => h('option', { value: a.id }, a.name))); $('to').onchange = () => { to = $('to').value; if (tab === 'team') setPanel(panel); drawTeam(); };
+$('form').onsubmit = async (e) => { e.preventDefault(); const t = $('text').value.trim(); if (!t || team.working) return; try { await api('/api/say', { to, text: t }); $('text').value = ''; } catch (x) { say(x.message); } };
+$('text').onkeydown = (e) => { if (e.code === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) $('form').requestSubmit(); }; $('stop').onclick = () => api('/api/stop', {}).catch((e) => say(e.message));
+// ── 카메라 초안 ──
+function draw() {
+  if (!st) return; $('where').textContent = `게임 ${st.ref} · ${st.commit.slice(0, 7)}`; document.querySelectorAll('[data-size]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.size === size)); document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.panel === panel));
+  if (!$('values')) return; $('undo').disabled = !st.canUndo; $('redo').disabled = !st.canRedo; $('send').disabled = !st.changed;
+  if (!$('values').children.length) for (const v of st.values) {
+    const o = h('output'), i = h('input', { type: 'range', min: v.min, max: v.max, step: v.step, 'data-id': v.id }); $('values').append(h('label', {}, h('b', {}, v.name), o, i, h('small', {}, `${v.hint} (${v.min}~${v.max}, ${v.from})`)));
+    i.addEventListener('input', () => { o.textContent = i.value; if (v.view && v.view !== size) setSize(v.view); if (v.live) tell(v.id, +i.value); }); i.addEventListener('change', () => draft({ type: 'set', id: v.id, value: +i.value }, v.live));
+  }
+  for (const v of st.values) { const i = document.querySelector(`[data-id="${v.id}"]`), l = i.parentNode; i.value = v.value; l.querySelector('output').textContent = v.value === v.base ? v.value : `${v.base} → ${v.value}`; l.classList.toggle('on', v.value !== v.base); }
+  $('log').replaceChildren(...st.log.slice().reverse().map((x) => h('li', {}, `${x.who} · ${x.what}`)));
+}
+async function draft(cmd, isLive) { try { st = await api('/api/command', cmd); draw(); if (!isLive) reload(); } catch (e) { say(e.message); draw(); reload(); } }
+async function preview() { try { seen = await api('/api/issue'); $('title').textContent = seen.title; $('body').textContent = seen.body; $('yes').disabled = false; $('ask').showModal(); } catch (e) { say(e.message); } }
 $('no').onclick = () => $('ask').close();
 $('yes').onclick = async () => { $('yes').disabled = true; try { st = await api('/api/issue', { seen: seen.body }); draw(); say(`이슈 #${st.sent.number}로 보냈다`); } catch (e) { say(e.message); } $('ask').close(); };
-addEventListener('resize', fit);
-api('/api/state').then((x) => { st = x; draw(); reload(); }, (e) => say(e.message));
+// ── 틀 ──
+function setTab(k) { tab = k; $('teamtab').hidden = k !== 'team'; $('gametab').style.visibility = k === 'game' ? '' : 'hidden'; $('tools').hidden = k !== 'game'; document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k)); setPanel(panel); drawTeam(); fit(); }
+document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); }); document.querySelectorAll('[data-panel]').forEach((b) => { b.onclick = () => setPanel(b.dataset.panel); }); document.querySelectorAll('[data-size]').forEach((b) => { b.onclick = () => setSize(b.dataset.size); });
+$('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다'); $('gredo').onclick = () => run({ type: 'redo' }, '다시 했다');
+const hide = () => { document.body.classList.toggle('bare'); $('hide').textContent = document.body.classList.contains('bare') ? '보이기' : '숨기기'; fit(); }; $('hide').onclick = hide;
+addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && tab === 'game' && !e.target.closest('input,textarea,select,dialog')) hide(); });
+const paper = (light) => { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }; paper(localStorage.getItem('light') === '1'); $('theme').onclick = () => { const l = !document.documentElement.classList.contains('light'); localStorage.setItem('light', l ? '1' : '0'); paper(l); };
+new ResizeObserver(fit).observe($('bench'));
+api('/api/state').then((x) => { st = x; setTab('game'); reload(); }, (e) => say(e.message));

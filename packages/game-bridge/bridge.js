@@ -1,5 +1,5 @@
 // 운영툴이 띄운 게임에만 끼우는 다리. 게임과 같은 묶음 안에서 돌아 CAMERA, stage, prefs를 그대로 본다.
-// 게임 저장소와 공개판에는 들어가지 않는다. 밑줄로 싸인 두 자리는 서버(inject.mjs)가 채운다.
+// 게임 저장소와 공개판에는 들어가지 않는다. 밑줄로 싸인 자리는 서버(inject.mjs)가 채운다.
 (() => {
   const STUDIO = __STUDIO__;
   const { TAG, forGame } = __PROTOCOL__;
@@ -19,11 +19,16 @@
     else if (kind === 'start') stage.zoomTo(stage.start, ...mid());
     else throw new Error('다시 지어야 보이는 값');
   }
+  __GM__
+  // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
+  let keepT = 0; const store = save; save = (...a) => { store(...a); clearTimeout(keepT); keepT = setTimeout(() => { if (S && !visit) say('kept', { world: world(), look: look() }); }, 400); };
   addEventListener('message', (e) => {
     if (e.origin !== STUDIO || e.source !== parent || !forGame(e.data)) return;
-    const { id, value } = e.data;
+    const { id, value, n } = e.data;
+    if (e.data.type !== 'set') { try { say('did', { n, ...(e.data.type === 'gm' ? gm(e.data.cmd) : load(e.data.world)) }); } catch (x) { say('no', { n, why: String(x.message).slice(0, 200) }); } return; }
     try { set(id, value); say('applied', { id, value, zoom: stage.zoom }); } catch (x) { say('failed', { id, why: String(x.message).slice(0, 200) }); }
   });
   addEventListener('error', (e) => say('error', { why: String(e.message).slice(0, 200) }));
-  say('ready');
+  if (wx || clock.off) { redraw(); render(); }
+  say('ready', { look: look() });
 })();

@@ -1,7 +1,12 @@
 // 작업대와 게임이 주고받는 말. 여기에 없는 말은 버린다. 화면과 다리가 이 파일 하나를 함께 쓴다.
-export const TAG = 'clan-ops/1';
-const num = (x) => typeof x === 'number' && Number.isFinite(x), text = (x) => typeof x === 'string' && x.length < 500;
-const TO_GAME = { set: (m) => /^CAMERA(\.\w+)+$/.test(m.id) && num(m.value) };
-const TO_STUDIO = { ready: () => true, applied: (m) => text(m.id) && num(m.value) && num(m.zoom), failed: (m) => text(m.id) && text(m.why), error: (m) => text(m.why) };
+export const TAG = 'clan-ops/2';
+const num = (x) => typeof x === 'number' && Number.isFinite(x), text = (x) => typeof x === 'string' && x.length < 500, obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+// 마을 한 벌: save는 저장본, off는 바꾼 날짜의 차이(밀리초), wx는 바꾼 날씨와 그 계절
+export const isWorld = (w) => obj(w) && obj(w.save) && w.save.v === 2 && Array.isArray(w.save.people) && num(w.off) && (w.wx === null || (obj(w.wx) && text(w.wx.to) && num(w.wx.turn)));
+const TO_GAME = { set: (m) => /^CAMERA(\.\w+)+$/.test(m.id) && num(m.value), gm: (m) => num(m.n) && obj(m.cmd) && text(m.cmd.type), load: (m) => num(m.n) && isWorld(m.world) };
+const TO_STUDIO = {
+  ready: (m) => obj(m.look), applied: (m) => text(m.id) && num(m.value) && num(m.zoom), failed: (m) => text(m.id) && text(m.why), error: (m) => text(m.why),
+  did: (m) => num(m.n) && isWorld(m.before) && isWorld(m.after) && obj(m.look), no: (m) => num(m.n) && text(m.why), kept: (m) => isWorld(m.world) && obj(m.look),
+};
 const ok = (table) => (m) => !!m && typeof m === 'object' && m.tag === TAG && Object.hasOwn(table, m.type) && !!table[m.type](m);
 export const forGame = ok(TO_GAME), forStudio = ok(TO_STUDIO);

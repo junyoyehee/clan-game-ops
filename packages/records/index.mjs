@@ -1,4 +1,4 @@
-// 여럿이 함께 보는 운영 기록: 문의, 이벤트, 공지, 제안서. 담는 자리(store)는 갈아 끼운다. 지금은 이 컴퓨터의 파일이다.
+// 운영 기록: 이벤트, 공지, 제안서. 고객의 문의와 자료는 담지 않는다(고객센터의 일이다). 담는 자리(store)는 갈아 끼운다. 지금은 이 컴퓨터의 파일이다.
 // 모든 바뀜에 누가 시켰고(person), 어느 담당과 엔진이 했는지(agent, engine) 남긴다.
 import { randomUUID } from 'node:crypto';
 export class Refused extends Error {}
@@ -6,7 +6,6 @@ export class Conflict extends Error { constructor(now) { super('다른 사람이
 const no = (why) => { throw new Refused(why); }, text = (n) => (x) => typeof x === 'string' && x.length <= n, time = (x) => x === null || (typeof x === 'string' && Number.isFinite(Date.parse(x)));
 // open: 초안일 때 고칠 수 있는 칸. first/last: 처음과 마지막 상태. 마지막으로 가려면 언제나 사람의 허락이 있어야 한다
 export const KINDS = {
-  inquiry: { open: { group: text(60), topic: (x) => ['버그', '물음', '바람', '제재', '보상', '계정', '개인정보', '그 밖'].includes(x), answer: text(4000) }, keep: { body: text(8000) }, last: 'answered', needs: ['answer'] },
   event: { open: { title: text(40), start: time, end: time, map: text(40), reward: text(200) }, last: 'opened', needs: ['title', 'start', 'end', 'reward'], checks: ['start', 'reward', 'end'] },
   notice: { open: { title: text(40), body: text(4000), at: time }, last: 'sent', needs: ['title', 'body', 'at'] },
   proposal: { open: { title: text(80), body: text(20000) }, last: 'handed', needs: ['title', 'body'] },
@@ -15,7 +14,7 @@ const actorOf = (a) => { if (!a || !text(40)(a.person) || !a.person.trim()) no('
 const same = (a, b) => (a.agent ?? `person:${a.person}`) === (b.agent ?? `person:${b.person}`);
 export function openRecords(store, { now = () => new Date().toISOString(), id = randomUUID } = {}) {
   const get = async (key) => (await store.get(key)) ?? no('없는 기록');
-  const fields = (kind, data, more = {}) => { const ok = { ...KINDS[kind].open, ...more }; for (const [k, v] of Object.entries(data ?? {})) if (!Object.hasOwn(ok, k) || !ok[k](v)) no(`넣을 수 없는 값: ${k}`); return { ...data }; };
+  const fields = (kind, data) => { const ok = KINDS[kind].open; for (const [k, v] of Object.entries(data ?? {})) if (!Object.hasOwn(ok, k) || !ok[k](v)) no(`넣을 수 없는 값: ${k}`); return { ...data }; };
   // version은 화면이 보고 있던 판. 그 사이에 바뀌었으면 덮어쓰지 않는다
   async function change(key, version, actor, what, edit) {
     const by = actorOf(actor), old = await get(key); if (old.version !== version) throw new Conflict(old);
@@ -27,7 +26,7 @@ export function openRecords(store, { now = () => new Date().toISOString(), id = 
     get, list: (kind) => store.list(kind),
     async create(kind, data, actor) {
       if (!Object.hasOwn(KINDS, kind)) no('모르는 기록'); const by = actorOf(actor);
-      const r = { id: `${kind}-${id()}`, kind, version: 1, state: 'new', data: fields(kind, data, KINDS[kind].keep), by, checks: {}, approved: null, log: [{ at: now(), ...by, what: '만들기' }] };
+      const r = { id: `${kind}-${id()}`, kind, version: 1, state: 'new', data: fields(kind, data), by, checks: {}, approved: null, log: [{ at: now(), ...by, what: '만들기' }] };
       if (!(await store.put(r, 0))) no('이미 있는 기록'); return r;
     },
     // 고치면 앞서 받은 점검과 허락은 사라진다. 본 것과 다른 것이 나가지 않게 한다

@@ -6,8 +6,8 @@ export const config = (env = process.env) => {
   return {
     work,
     game: resolve(env.OPS_GAME_DIR ?? resolve(work, 'game')), // 받아 둔 게임 저장소. 읽기만 한다
-    // data/camera.js가 main에 들어가면 origin/main으로 바꾼다
-    ref: env.OPS_GAME_REF ?? 'origin/claude/52-view',
+    ref: env.OPS_GAME_REF ?? 'origin/main',
+    claude: env.OPS_CLAUDE ?? 'claude', // 이 컴퓨터에 설치된 정식 Claude Code. 자리에 앉은 사람이 직접 로그인해 둔다
     repo: env.OPS_GAME_REPO ?? 'junyoyehee/clan-game',
     port: +(env.OPS_PORT ?? 5170), gamePort: +(env.OPS_GAME_PORT ?? 5171),
   };
