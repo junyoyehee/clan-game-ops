@@ -5,6 +5,7 @@ import { drawGm } from './look.js';
 import { forgetMap, heardSpot } from './map.js';
 import { setPanel } from './panels.js';
 import { S } from './store.js';
+import { told } from './homes.js';
 import { drawTeam } from './team.js';
 import { draw } from './values.js';
 
@@ -83,7 +84,8 @@ addEventListener('message', (e) => {
     }
     // 놓을 그림은 화면에서만 쓰므로 서버에는 이름만 보낸다
     inGame({ ...m, maps: slim(m.maps), kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } });
-  } else if (m.type === 'mapspot') heardSpot(m);
+  } else if (m.type === 'told') told(m);
+  else if (m.type === 'mapspot') heardSpot(m);
   else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
   else if (m.type === 'applied') {
     if (!m.id.startsWith('CAMERA.')) {

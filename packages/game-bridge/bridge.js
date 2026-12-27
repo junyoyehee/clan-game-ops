@@ -55,6 +55,7 @@
   __GM__;
   __GIFT__;
   __MAP__;
+  __READ__;
   // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
   let keepT = 0;
   const store = save;
@@ -70,6 +71,15 @@
     const { id, value, n } = e.data;
     if (e.data.type === 'mapping') {
       setMapping(e.data.on, e.data.tool);
+      return;
+    }
+    // 이용자의 마을을 읽기만 한다. 답은 작업대의 화면에만 가고 시험 마을에는 닿지 않는다
+    if (e.data.type === 'read') {
+      try {
+        say('told', { n, sheet: readSave(e.data.save) });
+      } catch (x) {
+        say('told', { n, sheet: null });
+      }
       return;
     }
     if (e.data.type !== 'set') {

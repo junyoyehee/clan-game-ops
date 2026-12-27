@@ -184,6 +184,8 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
         send: () => service.send(m ?? {}),
         history: () => service.history(m?.before),
         revoke: () => service.revoke(m ?? {}),
+        village: () => service.village(m ?? {}),
+        past: () => service.past(m ?? {}),
       }[path.slice(13)];
       return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
     }

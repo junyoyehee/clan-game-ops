@@ -1,0 +1,142 @@
+/* 「이용자」 탭: 왼쪽에서 찾고 오른쪽에서 본다 */
+#htab {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--pan);
+  border: 1px solid var(--line);
+  border-radius: var(--r-big);
+  box-shadow: var(--sh-pan);
+}
+#hside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--pan2);
+}
+#hside h2,
+#htab p {
+  margin: 0;
+}
+#htab .realnote {
+  padding: 6px 8px;
+  border: 2px solid var(--bad);
+  border-radius: var(--r-pan);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+#hform {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+#hform select {
+  grid-column: 1/3;
+}
+#hform input {
+  min-width: 0;
+}
+#hlist {
+  display: grid;
+  gap: 6px;
+}
+#hlist .hit {
+  display: grid;
+  gap: 2px;
+  height: auto;
+  padding: 7px 10px;
+  text-align: left;
+}
+#hlist .hit[aria-pressed='true'] {
+  background: var(--pick);
+  border-color: var(--hit);
+}
+#hmain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px 16px;
+  overflow: hidden;
+}
+#hmain .head h1 {
+  margin: 0;
+}
+#hmain .head .dim {
+  flex: 1;
+}
+#hmain [role='tablist'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#hbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+#hbody .sent {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+#hbody dl {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px;
+  margin: 0;
+}
+#hbody dt {
+  color: var(--dim);
+}
+#hbody dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#hbody table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#hbody :is(th, td) {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+#hbody th {
+  color: var(--dim);
+  font-weight: 600;
+}
+#hbody .tick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#hrows > p {
+  margin: 8px 0;
+}
+@media (max-width: 760px) {
+  #htab {
+    grid-template: max-content max-content / minmax(0, 1fr);
+    align-content: start;
+    overflow: auto;
+  }
+  #hside {
+    max-height: 300px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #hmain,
+  #hbody {
+    overflow: visible;
+  }
+  #hbody table {
+    table-layout: fixed;
+  }
+}

@@ -70,6 +70,26 @@ export async function openFake({ count = 250 } = {}) {
       g.revoked = Date.now();
       return give(200, { id: m.id });
     }
+    // 마을 보기. 서버와의 약속은 아직 제안이다
+    const [, who, what] = path.match(/^village\/([a-f0-9]{32})(?:\/(\w+))?$/) ?? [],
+      home = homes.find((h) => h.id === who);
+    if (!home || q.method !== 'GET' || !st.save) return give(404, null);
+    if (!what)
+      return give(200, {
+        ...home,
+        email: 'someone@example.com',
+        rev: 7,
+        saved: Date.now() - 60000,
+        online: true,
+        limits: [{ id: 'r1', level: 'warn', why: '지은 까닭', memo: '지은 메모', by: '지은 운영자', from: Date.now() }],
+        save: { ...st.save, authToken: 'abc', memo9: 'someone@example.com' },
+      });
+    if (what === 'gifts')
+      return give(
+        200,
+        gifts.filter((g) => g.doc.to.all || g.doc.to.id === who).map((g) => ({ ...g, took: null })),
+      );
+    if (what === 'edits' && st.edits) return give(200, st.edits);
     give(404, null);
   });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok));

@@ -119,6 +119,24 @@ test('마지막 날은 한국 시간으로 센다', () => {
   assert.equal(refuseDay('2026-12-28', late), null);
   assert.match(refuseDay('2027-02-29', late), /다시 고른다/);
 });
+test('마을을 보되 전자우편과 로그인 자료는 버린다', async (t) => {
+  const [f, s] = await open(t);
+  await assert.rejects(s.village({ id: id(3) }), /아직 열지 않았다/);
+  await assert.rejects(s.village({ id: '../gifts' }), /번호가 다르다/);
+  f.save = { v: 2, people: [], food: 3 };
+  const v = await s.village({ id: id(3) });
+  assert.equal(v.save.food, 3);
+  assert.equal(v.tribe, '지은 부족 2');
+  assert.equal(v.limits[0].level, 'warn');
+  assert.ok(!/example\.com|abc/.test(JSON.stringify(v)));
+  const p = await s.past({ id: id(3) });
+  assert.match(p.edits.why, /아직/);
+  assert.deepEqual(p.gifts, { list: [], why: '' });
+  f.edits = [
+    { id: 'e1', at: 1, by: '지은 운영자', why: '까닭', changes: [{ path: ['food'], from: 1, to: 3 }], answer: 'odd' },
+  ];
+  assert.deepEqual((await s.past({ id: id(3) })).edits.list[0].changes, [{ path: ['food'], from: 1, to: 3 }]);
+});
 test('담당에게는 선물을 보내는 도구가 없다', () => {
   for (const a of TEAM)
     assert.deepEqual(

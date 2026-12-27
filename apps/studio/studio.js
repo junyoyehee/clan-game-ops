@@ -6,20 +6,24 @@ import { setPanel } from './panels.js';
 import { S } from './store.js';
 import { drawTeam } from './team.js';
 import { face, placeTools } from './tools.js';
+import { openHomes } from './homes.js';
 import { skies, tune } from './values.js';
 
 function setTab(k) {
   S.tab = k;
   $('teamtab').hidden = k !== 'team';
   $('ttab').hidden = k !== 'tune';
-  for (const e of ['bench', 'dock', 'below']) $(e).inert = k === 'tune';
-  $('gundo').hidden = $('gredo').hidden = k === 'tune';
+  $('htab').hidden = k !== 'homes';
+  const over = k === 'tune' || k === 'homes'; // 게임을 덮는 큰 판
+  for (const e of ['bench', 'dock', 'below']) $(e).inert = over;
+  $('gundo').hidden = $('gredo').hidden = over;
   $('gametab').style.visibility = k === 'game' ? '' : 'hidden';
   $('tools').hidden = k !== 'game';
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k));
   setPanel(S.panel);
   drawTeam();
   placeTools();
+  if (k === 'homes') openHomes();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => {
   b.onclick = () => setTab(b.dataset.tab);
@@ -64,6 +68,7 @@ api('/api/state').then(
   (x) => {
     S.st = x;
     learnWeather(S.st.weather);
+    document.querySelector('[data-tab=homes]').hidden = !!S.st.page;
     document.querySelector('[data-panel=sky]').hidden = !skies().length;
     placeTools();
     setTab('game');

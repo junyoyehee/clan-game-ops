@@ -1,4 +1,4 @@
-// 「진짜 게임」에 선물을 보내는 화면을 진짜 브라우저로 끝까지 돈다. 닿는 곳은 이 컴퓨터의 흉내 서버뿐이다: npm run test:gift
+// 「진짜 게임」에 닿는 화면(선물 보내기, 이용자의 마을 보기)을 진짜 브라우저로 끝까지 돈다. 닿는 곳은 이 컴퓨터의 흉내 서버뿐이다: npm run test:gift
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -163,6 +163,64 @@ check(
   '게임과 다른 프로그램은 이 길을 쓰지 못한다',
   (await raw({})) === 403 && (await raw({ origin: s.play })) === 403 && f.calls.length === n,
 );
+// ── 이용자의 마을 보기 ──
+{
+  const bare = () => JSON.stringify({ ...s.gm.world().save, savedAt: 0 }), // 저장한 때는 저절로 바뀐다
+    mine = bare(),
+    man = s.gm.world().save.people.find((x) => x.died == null && !x.left),
+    part = (k) => p.click(`[data-part=${k}]`),
+    text = () => p.textContent('#hbody');
+  f.save = { ...structuredClone(s.gm.world().save), food: 4321, tribe: '<img src=x onerror=boom()>' };
+  await p.click('[data-tab=homes]');
+  check(
+    '진짜 게임의 자료라고 말한다',
+    (await p.textContent('#hside')).includes('진짜 게임의 자료다') &&
+      (await p.textContent('#place')) === '진짜 게임의 자료',
+  );
+  await p.fill('#hname', '솔방울');
+  await p.press('#hname', 'Enter');
+  await says('2곳을 찾았다');
+  await p.click(`[data-home="${id(250)}"]`);
+  await says('마을을 열었다');
+  const sum = await text();
+  check(
+    '한눈에: 이름, 때, 사람 수, 접속, 제한',
+    /솔방울 부족[\s\S]*년 [봄여름가을겨]+[\s\S]*명[\s\S]*접속해 있다[\s\S]*경고/.test(sum),
+    sum,
+  );
+  await shot(p, 'h1-sum');
+  await part('town');
+  check(
+    '살림과 건물: 게임의 이름으로 나온다',
+    /먹을거리4321/.test(await text()) && /벌목터/.test(await text()),
+    await text(),
+  );
+  await shot(p, 'h2-town');
+  await part('folk');
+  await p.fill('#hq', man.name);
+  check('주민을 이름으로 찾는다', (await p.textContent('#hrows')).includes(man.name));
+  await shot(p, 'h3-folk');
+  await part('news');
+  await p.waitForFunction(() => document.getElementById('hbody').textContent.includes('먹을거리 × 50'));
+  check('보낸 선물과 기록이 나온다', (await p.locator('#hbody tbody tr').count()) > 20);
+  await shot(p, 'h4-news');
+  await part('raw');
+  check('아직 열리지 않은 이력은 까닭을 말한다', (await text()).includes('아직 열지 않았다'));
+  await p.fill('#hq', 'food');
+  check('원본에서 칸을 찾는다', (await p.textContent('#hrows')).includes('4321'));
+  await p.fill('#hq', 'token');
+  check(
+    '로그인 자료는 가린다',
+    (await p.textContent('#hrows')).includes('가렸다') && !heard.join('').includes('someone@'),
+  );
+  await shot(p, 'h5-raw');
+  check('시험 마을은 그대로이다', bare() === mine);
+  check('보기만 한다', !f.calls.some((c) => c.path.startsWith('village') && c.method !== 'GET'));
+  const seen = f.calls.filter((c) => c.path === `village/${id(250)}`).length;
+  await p.click('[data-tab=game]');
+  await p.click('[data-tab=homes]');
+  check('탭을 오가도 저절로 다시 읽지 않는다', f.calls.filter((c) => c.path === `village/${id(250)}`).length === seen);
+}
 const files = [],
   walk = (d) =>
     readdirSync(d).forEach((x) => (statSync(join(d, x)).isDirectory() ? walk(join(d, x)) : files.push(join(d, x))));
@@ -177,6 +235,13 @@ check(
 const q = await open(s, { width: 390, height: 844 });
 await q.click('[data-real=yes]');
 await shot(q, 'g5-small');
+await q.click('[data-tab=homes]');
+await q.fill('#hname', id(1));
+await q.press('#hname', 'Enter');
+await q.waitForSelector('#hbody dl');
+check('휴대폰에서도 찾는 칸이 보인다', (await q.locator('#hside').boundingBox()).height > 150);
+await q.click('[data-part=folk]');
+await shot(q, 'h6-small');
 check('휴대폰에서 옆으로 넘치지 않는다', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 check('바깥으로 나간 요청이 없다', !out.length, out);
 check('화면 오류가 없다', !errs.length, errs);

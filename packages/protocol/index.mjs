@@ -19,6 +19,7 @@ const TO_GAME = {
   gm: (m) => num(m.n) && obj(m.cmd) && text(m.cmd.type),
   mapping: (m) => typeof m.on === 'boolean' && ['place', 'river', 'item', 'patch'].includes(m.tool),
   load: (m) => num(m.n) && isWorld(m.world),
+  read: (m) => num(m.n) && obj(m.save),
 };
 const TO_STUDIO = {
   ready: (m) =>
@@ -31,6 +32,7 @@ const TO_STUDIO = {
   error: (m) => text(m.why),
   did: (m) => num(m.n) && isWorld(m.before) && isWorld(m.after) && obj(m.look),
   mapspot: (m) => text(m.k) && (m.at === null || (Array.isArray(m.at) && m.at.length === 2 && m.at.every(num))),
+  told: (m) => num(m.n) && (m.sheet === null || obj(m.sheet)),
   no: (m) => num(m.n) && text(m.why),
   kept: (m) => isWorld(m.world) && obj(m.look),
 };

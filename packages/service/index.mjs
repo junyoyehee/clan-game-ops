@@ -10,6 +10,17 @@ const no = (t) => {
   ID = /^[\w-]{1,60}$/,
   PAGES = 300, // 한 번 찾을 때 넘겨 볼 묶음의 끝 (한 묶음에 100곳)
   HOLD = 15 * 60000; // 보기만 하고 둔 것은 이만큼 지나면 다시 본다
+// 저장본에 있으면 안 되는 것. 서버가 실수로 실어 보내도 화면에 나오지 않게 한다
+const SECRET = /e-?mail|password|token|session|secret|cookie/i,
+  MAILISH = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+export function hide(x, depth = 0) {
+  if (typeof x === 'string') return x.replace(MAILISH, '(가렸다)');
+  if (!x || typeof x !== 'object' || depth > 30) return x && typeof x === 'object' ? null : x;
+  if (Array.isArray(x)) return x.map((v) => hide(v, depth + 1));
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, SECRET.test(k) ? '(가렸다)' : hide(v, depth + 1)]));
+}
+export const LIMIT = { warn: '경고', alone: '함께 놀기 막기', out: '접속 막기', ever: '계속 막기' };
+const long = (x) => (typeof x === 'string' ? hide(x.slice(0, 500)) : '');
 const str = (x) => (typeof x === 'string' ? x.slice(0, 60) : '');
 /** 환경 변수에서 주소와 열쇠를 꺼내고 지운다. 이 뒤에 켜는 다른 프로그램에는 넘어가지 않는다 */
 export function takeKey(env = process.env) {
@@ -166,20 +177,78 @@ export function openService(
     if (before !== undefined && !(Number.isSafeInteger(before) && before > 0)) no('이력을 다시 연다');
     const l = await rows(before);
     return {
-      list: l.map((g) => ({
-        id: str(g.doc?.id),
-        to: g.doc?.to?.all === true ? null : { id: str(g.doc?.to?.id), ...seen.get(g.doc?.to?.id) },
-        from: str(g.doc?.from),
-        note: str(g.doc?.note),
-        items: Array.isArray(g.doc?.items) ? g.doc.items : [],
-        by: str(g.actor),
-        at: g.created,
-        until: g.deadline ? dayOf(g.deadline - 1) : '',
-        revoked: g.revoked ?? null,
-        got: g.received ?? 0,
-      })),
+      list: l.map(row),
       next: l.length === 20 ? l.at(-1).seq : null,
     };
+  }
+  const row = (g) => ({
+    id: str(g.doc?.id),
+    to: g.doc?.to?.all === true ? null : { id: str(g.doc?.to?.id), ...seen.get(g.doc?.to?.id) },
+    from: str(g.doc?.from),
+    note: str(g.doc?.note),
+    items: Array.isArray(g.doc?.items) ? g.doc.items : [],
+    by: str(g.actor),
+    at: g.created,
+    until: g.deadline ? dayOf(g.deadline - 1) : '',
+    revoked: g.revoked ?? null,
+    got: g.received ?? 0,
+  });
+  // ── 마을 보기 ── 서버와의 약속은 아직 제안이다. 정해지면 이 묶음만 고친다
+  const none = '이 번호의 마을이 없거나, 진짜 게임이 마을 보기를 아직 열지 않았다';
+  const player = (id) => (PLAYER.test(id ?? '') ? id : no('마을 번호가 다르다'));
+  /** 마을 하나. 아는 칸만 골라 싣는다. 서버가 더 준 것(전자우편, 로그인 자료)은 여기서 버린다 */
+  async function village({ id } = {}) {
+    const { code, x } = await call('village/' + player(id));
+    if (code === 404) no(none);
+    if (code !== 200 || !x?.save || typeof x.save !== 'object' || x.id !== id) sorry(code);
+    const home = { id, tribe: str(x.tribe), village: str(x.village), god: str(x.god) };
+    seen.set(id, home);
+    return {
+      ...home,
+      rev: Number.isSafeInteger(x.rev) ? x.rev : null,
+      saved: Number.isFinite(x.saved) ? x.saved : null,
+      online: x.online === true,
+      limits: (Array.isArray(x.limits) ? x.limits : []).map(limit),
+      save: hide(x.save),
+    };
+  }
+  const limit = (l) => ({
+    id: str(l?.id),
+    level: Object.hasOwn(LIMIT, l?.level) ? l.level : '',
+    why: long(l?.why),
+    memo: long(l?.memo),
+    by: str(l?.by),
+    from: Number.isFinite(l?.from) ? l.from : null,
+    until: Number.isFinite(l?.until) ? l.until : null,
+    lifted: Number.isFinite(l?.lifted) ? l.lifted : null,
+  });
+  /** 그 마을에 보낸 선물과 고친 이력. 아직 열리지 않은 서버면 까닭을 싣는다 */
+  async function past({ id } = {}) {
+    player(id);
+    const part = async (what, f) => {
+      const { code, x } = await call(`village/${id}/${what}`);
+      if (code === 404) return { list: [], why: '진짜 게임이 이 이력을 아직 열지 않았다' };
+      if (code !== 200 || !Array.isArray(x)) sorry(code);
+      return { list: x.map(f), why: '' };
+    };
+    const [gifts, edits] = await Promise.all([
+      part('gifts', (g) => ({ ...row(g), took: Number.isFinite(g.took) ? g.took : null })),
+      part('edits', (e) => ({
+        id: str(e?.id),
+        at: e?.at,
+        by: str(e?.by),
+        why: long(e?.why),
+        memo: long(e?.memo),
+        changes: (Array.isArray(e?.changes) ? e.changes : []).map((c) => ({
+          path: (Array.isArray(c?.path) ? c.path : []).map(String),
+          from: hide(c?.from ?? null),
+          to: hide(c?.to ?? null),
+        })),
+        read: Number.isFinite(e?.read) ? e.read : null,
+        answer: ['ok', 'odd'].includes(e?.answer) ? e.answer : '',
+      })),
+    ]);
+    return { gifts, edits };
   }
   async function revoke({ id } = {}) {
     if (!ID.test(id ?? '')) no('거둘 선물을 고른다');
@@ -188,5 +257,5 @@ export function openService(
     if (code !== 200) sorry(code);
     return { id };
   }
-  return { state: () => ({ on: !why, why, host }), find, ready, send, history, revoke };
+  return { state: () => ({ on: !why, why, host }), find, ready, send, history, revoke, village, past };
 }
