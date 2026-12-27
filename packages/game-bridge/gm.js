@@ -9,7 +9,7 @@ const canLive = typeof setLive === 'function', lightBase = canLive ? { ...DAYLIG
 function putLive(doc) { if (!canLive) { if (doc) deny('이 판의 게임에는 행사와 공지를 바꾸는 길이 아직 없다'); return; } const r = setLive(doc); if (!r.ok) deny(r.bad.slice(0, 3).join(' / ')); live = doc; Object.assign(DAYLIGHT, lightBase, doc?.daylight ?? {}); }
 const hush = () => { newsSeen.rung = Math.max(newsSeen.rung, TOP9()); }; // 이미 본 공지를 다시 축하하지 않는다
 const world = () => ({ save: JSON.parse(JSON.stringify(S)), off: clock.off, wx, live });
-const look = () => ({ tribe: S.tribe, names: { village: typeof mapOn === 'function' && mapInfo(mapOn(S))?.name || '처음의 땅', god: S.god, tribe: S.tribe }, turn: S.turn, year: year(S), season: season(S), era: eraOf(S), wx: dress ? skyOf(S) : weatherOf(S), people: here(S).length, now: Date.now(), dated: clock.off !== 0, ended: !!S.ended, cards: S.pending.map((c) => c.kind),
+const look = () => ({ tribe: S.tribe, names: { village: (typeof S.village === 'string' && S.village.trim().slice(0, 12)) || (typeof mapOn === 'function' && mapInfo(mapOn(S))?.name) || '처음의 땅', god: S.god, tribe: S.tribe }, turn: S.turn, year: year(S), season: season(S), era: eraOf(S), wx: dress ? skyOf(S) : weatherOf(S), people: here(S).length, now: Date.now(), dated: clock.off !== 0, ended: !!S.ended, cards: S.pending.map((c) => c.kind),
   goods: Object.fromEntries(['food', 'meds', 'bone', 'wood', 'stone', 'iron', 'faith', 'bond'].map((k) => [k, Math.floor(S[k] ?? 0)])), saw: { tree: !!document.querySelector('#scene [data-a=xmas]'), guest: skyGuest(), ...(canLive ? { open: EVENTS.filter((e) => eventOn(e.id)).map((e) => e.id) } : {}) } });
 const adults = () => here(S).filter((p) => age(S, p) >= 16 && age(S, p) < 58 && !p.giant);
 const deny = (why) => { throw new Error(why); };
@@ -44,6 +44,7 @@ const GM = {
     S.signs = to >= 5 ? [0, 1, 2] : []; S.isles = to >= 6 ? S.isles ?? [] : []; if (to >= 4) S.iron = Math.max(S.iron ?? 0, TUNING.ironStart); S.pending = S.pending.filter((c) => !['build', 'flood', 'doubt', 'pup'].includes(c.kind));
   },
   crowd({ n }) { if (here(S).length + n > 250) deny('모두 250명을 넘을 수 없다'); for (let i = 0; i < n; i++) welcome(S, { sex: i % 2 ? 'M' : 'F', born: S.turn - (17 + ((i * 7) % 35)) * 4, from: '시험 이웃' }); },
+  village({ name }) { S.village = name.trim(); },
   clear() { S.pending = []; },
 };
 const free = () => { if (!S || askLoad) deny('마을이 아직 열리지 않았다'); if (busy || visit) deny('놀이나 마실을 마친 뒤에 한다'); if (S.ended) deny('이 마을은 불이 꺼졌다. 되돌리거나 처음 마을로 연다'); };

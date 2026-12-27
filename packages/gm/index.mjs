@@ -25,11 +25,12 @@ export const COMMANDS = {
   give: { name: '자원 넣기', hint: '살림에 더한다. 게임의 한도를 넘지 않는다', args: { what: one(GOODS), n: whole(1, 500) }, say: (c) => `${GOODS[c.what]} ${c.n}` },
   era: { name: '시대 건너뛰기', hint: '그 시대까지의 지식과 건물을 갖춘다. 1 불 ~ 6 바다', args: { to: whole(1, 6) }, say: (c) => `${ERA[c.to - 1]}로` },
   crowd: { name: '사람 늘리기', hint: '어른을 들인다. 북적일 때의 모습과 느려짐을 본다. 모두 250명까지', args: { n: whole(1, 150) }, say: (c) => `사람 ${c.n}명` },
+  village: { name: '마을 이름 짓기', hint: '시험 마을에 이름을 붙인다. 열두 자까지. 선물을 보낼 곳을 이 이름으로 찾는다', args: { name: { type: 'string', minLength: 1, maxLength: 12, description: '마을 이름' } }, say: (c) => `마을 이름을 「${c.name.trim()}」(으)로` },
   clear: { name: '묻는 창 치우기', hint: '아직 답하지 않은 카드를 모두 치운다. 불러 놓은 괴물도 돌아간다', args: {}, say: () => '묻는 창 치우기' },
 };
 // 아직 없어서 할 수 없는 것. 화면에 까닭과 함께 보이고 담당에게도 알린다
 export const MISSING = [{ name: '이용자에게 선물 보내기', why: '받을 이용자를 찾고 한 번만 받게 할 서버가 아직 없다. 시험 마을에서만 보내 본다' }, { name: '행사와 공지를 이용자에게 내보내기', why: '자료를 나누어 줄 서버가 아직 없다. 시험 마을에서 미리보기만 된다' }];
-const fits = (r, v) => (r.type === 'integer' ? Number.isInteger(v) && v >= r.minimum && v <= r.maximum : typeof v === 'string' && (r.enum ? r.enum.includes(v) : new RegExp(r.pattern).test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v));
+const fits = (r, v) => (r.type === 'integer' ? Number.isInteger(v) && v >= r.minimum && v <= r.maximum : typeof v === 'string' && (r.maxLength ? v.trim().length > 0 && v.trim().length <= r.maxLength && !/[\u0000-\u001f<>]/.test(v) : r.enum ? r.enum.includes(v) : new RegExp(r.pattern).test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v));
 // 고칠 것이 없으면 null, 아니면 까닭
 export function refuseGm(c) {
   if (!c || typeof c !== 'object' || !Object.hasOwn(COMMANDS, c.type)) return '모르는 GM 명령이다';
