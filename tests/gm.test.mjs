@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { COMMANDS, refuseGm, sayGm } from '../packages/gm/index.mjs'; import { EVENTS, judge } from '../packages/events/index.mjs'; import { openCustomers } from '../packages/customers/index.mjs'; import { openGm } from '../apps/server/gm.mjs'; import { openTeam } from '../apps/server/team.mjs'; import { claudeArgs, openClaude } from '../packages/agents/claude.mjs';
+import { COMMANDS, refuseGm, sayGm } from '../packages/gm/index.mjs'; import { EVENTS, judge } from '../packages/events/index.mjs'; import { openCustomers } from '../packages/customers/index.mjs'; import { openGm } from '../apps/server/gm.mjs'; import { openTeam } from '../apps/server/team.mjs'; import { claudeArgs, findClaude, openClaude, sayError } from '../packages/agents/claude.mjs';
 const tmp = (t) => { const d = mkdtempSync(join(tmpdir(), 'gm-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
 // 게임을 흉내 내는 자리. 진짜 게임은 test:ui가 본다
 const world = (food = 1) => ({ save: { v: 2, people: [], food, savedAt: Date.now() }, off: 0, wx: null }), LOOK = { year: 1, saw: { tree: true, guest: 'santa' } };
@@ -37,4 +37,12 @@ test('Claude Code는 원래 도구 없이, 열쇠와 환경을 넘기지 않고 
   const e = openClaude({ command: bin, dir: join(d, 'run'), env: { PATH: process.env.PATH, HOME: d, ANTHROPIC_API_KEY: 'x', GH_TOKEN: 'y' } }), got = [], o = { system: 'S', tools: ['look'], url: 'http://127.0.0.1:1/mcp', key: 'abcdef0123456789', onText: (x) => got.push(x) };
   assert.deepEqual(await e.ask({ ...o, text: '--help 부탁' }), { session: 's9' }); assert.deepEqual(got, ['안녕']); const saw = JSON.parse(readFileSync(out, 'utf8')); assert.equal(saw.text, '--help 부탁'); assert.ok(!saw.env.includes('ANTHROPIC_API_KEY') && !saw.env.includes('GH_TOKEN')); assert.ok(!JSON.stringify(saw.args).includes(o.key)); assert.equal(saw.args[saw.args.indexOf('--tools') + 1], ''); assert.ok(saw.args.includes('--strict-mcp-config')); assert.deepEqual(readdirSync(join(d, 'run')), []);
   await assert.rejects(e.ask({ ...o, text: '실패' }), /로그인/); await assert.rejects(openClaude({ command: join(d, 'none'), dir: join(d, 'run') }).ask({ ...o, text: 'x' }), /찾지 못했다/); assert.equal(await openClaude({ command: join(d, 'none'), dir: join(d, 'run') }).installed(), null); assert.ok(claudeArgs({ ...o, mcp: 'm', resume: 's9' }).includes('--resume'));
+});
+
+test('윈도우에서 Claude Code를 찾는다', () => {
+  const look = (files, more = {}) => findClaude('claude', { platform: 'win32', env: { USERPROFILE: 'C:\\U', PATH: 'C:\\a;C:\\npm' }, has: (f) => f in files, read: (f) => files[f], ...more });
+  assert.deepEqual(look({ 'C:\\U\\.local\\bin\\claude.exe': '' }), ['C:\\U\\.local\\bin\\claude.exe']); assert.deepEqual(look({}), ['claude']); assert.deepEqual(look({}, { platform: 'linux' }), ['claude']);
+  assert.deepEqual(look({ 'C:\\npm\\claude.cmd': '@ECHO off\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*' }), ['C:\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe']);
+  assert.deepEqual(look({ 'C:\\npm\\claude.cmd': 'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\x\\cli.js" %*' }), [process.execPath, 'C:\\npm\\node_modules\\x\\cli.js']);
+  assert.match(sayError('Not logged in · Please run /login'), /로그인해야/); assert.equal(sayError('다른 까닭'), '다른 까닭');
 });

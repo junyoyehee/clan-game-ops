@@ -65,4 +65,4 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
   });
   return { studio, play, draft, game, gm, team, close: () => (engine.close?.(), team.stop(), gm.idle()).then(() => Promise.all(servers.map((s) => new Promise((ok) => { s.close(ok); s.closeAllConnections(); })))) };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start().then((s) => console.log(`작업대: ${s.studio}  (게임 ${s.game.ref} ${s.game.commit.slice(0, 7)})`), (e) => { console.error('열지 못했다:', e.message); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start().then((s) => console.log(`작업대: ${s.studio}  (게임 ${s.game.ref} ${s.game.commit.slice(0, 7)})`), (e) => { console.error('열지 못했다:', e.code === 'EADDRINUSE' ? `포트 ${e.port}을 이미 쓰고 있다. 다른 창에 켜 둔 작업대가 있는지 본다` : e.message); process.exit(1); });

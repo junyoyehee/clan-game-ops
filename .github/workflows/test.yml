@@ -1,0 +1,15 @@
+# 규칙 검사를 윈도우와 리눅스에서 돌린다. 비공개인 게임 저장소는 받지 않고 열쇠도 쓰지 않는다
+name: 검사
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: npm test

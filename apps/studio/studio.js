@@ -40,19 +40,22 @@ live.onerror = () => say('서버와 끊겼다. 다시 잇는 중이다');
 // ── 오른쪽 위 ──
 const day = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; }, iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, btn = (text, f, more = {}) => h('button', { type: 'button', onclick: f, ...more }, text);
 const pick = (id, names) => h('select', { id, 'aria-label': id }, Object.entries(names).map(([v, t]) => h('option', { value: v }, t))), count = (id, value, max, label) => h('input', { id, type: 'number', min: 1, max, value, 'aria-label': label });
+// 자주 쓰는 것은 늘 보이고 나머지는 접어 둔다. 편 것은 판을 바꿔도 펴 있다
+const opened = new Set(), fold = (name, ...kids) => { const d = h('details', { 'data-fold': name }, h('summary', {}, name), kids); d.open = opened.has(name); d.ontoggle = () => (d.open ? opened.add(name) : opened.delete(name)); return d; };
 // 판은 한 번 그리고 눌린 표시와 기록만 바꾼다. 고르던 값이 지워지지 않게 한다
 const PANEL = {
   gm: () => [h('h2', {}, 'GM 판'), h('p', { class: 'dim', id: 'now' }),
     h('h3', {}, '날씨 (이번 계절)'), h('div', { class: 'chips' }, Object.entries(WEATHER).map(([k, n]) => btn(n, () => run({ type: 'weather', to: k }, `날씨: ${n}`), { 'data-wx': k }))),
-    h('h3', {}, '철과 날짜'), h('div', { class: 'chips' }, SEASON.map((n, i) => btn(n, () => run({ type: 'season', to: i }, `철: ${n}`), { 'data-sn': i }))),
-    h('div', { class: 'row', style: 'margin-top:6px' }, h('input', { type: 'date', id: 'day', 'aria-label': '게임이 읽을 날짜', min: '2026-01-01', max: '2099-12-31' }), btn('이 날로', () => run({ type: 'date', day: $('day').value }, `${day($('day').value + 'T12:00')}의 모습이다`)), btn('오늘로', () => run({ type: 'today' }, '진짜 오늘로 돌아왔다')), btn('한 계절 보내기', () => run({ type: 'step' }, '한 계절을 보냈다'))),
     h('h3', {}, '부르기'), h('div', { class: 'row' }, pick('beast', BEAST), count('beastn', 1, 5, '마릿수'), btn('괴물 부르기', () => run({ type: 'beast', kind: $('beast').value, n: +$('beastn').value }, '괴물이 왔다'), { id: 'callbeast' })),
     h('div', { class: 'chips', style: 'margin-top:6px' }, btn('스승', () => run({ type: 'teacher' }, '손님 스승이 왔다')), btn('거인', () => run({ type: 'giant' }, '거인 손님이 왔다')), btn('혼례', () => run({ type: 'wedding' }, '혼례 날이다')), btn('별 조각', () => run({ type: 'stars' }, '별 조각이 떨어졌다'))),
-    h('h3', {}, '살림'), h('div', { class: 'row' }, pick('goods', GOODS), count('goodsn', 50, 500, '넣을 양'), btn('넣기', () => run({ type: 'give', what: $('goods').value, n: +$('goodsn').value }, '넣었다'))),
+    h('h3', {}, '행사'), h('div', { class: 'chips', id: 'quick' }, EVENTS.map((e) => btn(e.name, () => run({ type: 'event_open', id: e.id }, `${e.name}을 열었다`), { 'data-ev': e.id })), btn('멈추기', () => run({ type: 'event_stop' }, '행사를 멈추고 오늘로 돌아왔다'), { id: 'quickstop' })),
+    h('h3', {}, '철'), h('div', { class: 'chips' }, SEASON.map((n, i) => btn(n, () => run({ type: 'season', to: i }, `철: ${n}`), { 'data-sn': i }))),
+    fold('날짜와 때', h('div', { class: 'row', style: 'margin-top:6px' }, h('input', { type: 'date', id: 'day', 'aria-label': '게임이 읽을 날짜', min: '2026-01-01', max: '2099-12-31' }), btn('이 날로', () => run({ type: 'date', day: $('day').value }, `${day($('day').value + 'T12:00')}의 모습이다`)), btn('오늘로', () => run({ type: 'today' }, '진짜 오늘로 돌아왔다')), btn('한 계절 보내기', () => run({ type: 'step' }, '한 계절을 보냈다')))),
+    fold('살림', h('div', { class: 'row' }, pick('goods', GOODS), count('goodsn', 50, 500, '넣을 양'), btn('넣기', () => run({ type: 'give', what: $('goods').value, n: +$('goodsn').value }, '넣었다'))),
     h('div', { class: 'row' }, pick('era', Object.fromEntries(ERA.map((n, i) => [i + 1, n]))), btn('이 시대로', () => run({ type: 'era', to: +$('era').value }, '시대를 건너뛰었다'))),
-    h('div', { class: 'row' }, h('span', { class: 'dim' }, '사람'), ...[10, 50, 100].map((n) => btn(`+${n}`, () => run({ type: 'crowd', n }, `${n}명을 들였다`), { 'data-crowd': n }))),
-    h('h3', {}, '찍어 둔 마을'), h('div', { class: 'row' }, h('input', { id: 'snapname', placeholder: '이름', maxLength: 30, 'aria-label': '찍어 둘 이름', style: 'flex:1;min-width:0' }), btn('찍어 두기', () => run({ type: 'snap', name: $('snapname').value }, '찍어 두었다')), btn('처음 마을로', () => run({ type: 'fresh' }, '처음 마을로 왔다'))), h('ul', { id: 'snaps' }),
-    h('h3', {}, '게임에 아직 없는 것'), h('ul', {}, MISSING.map((m) => h('li', { class: 'dim' }, `${m.name}: ${m.why}`))), h('h3', {}, '한 일'), h('ul', { id: 'gmlog' })],
+    h('div', { class: 'row' }, h('span', { class: 'dim' }, '사람'), ...[10, 50, 100].map((n) => btn(`+${n}`, () => run({ type: 'crowd', n }, `${n}명을 들였다`), { 'data-crowd': n })))),
+    fold('찍어 둔 마을', h('div', { class: 'row' }, h('input', { id: 'snapname', placeholder: '이름', maxLength: 30, 'aria-label': '찍어 둘 이름', style: 'flex:1;min-width:0' }), btn('찍어 두기', () => run({ type: 'snap', name: $('snapname').value }, '찍어 두었다')), btn('처음 마을로', () => run({ type: 'fresh' }, '처음 마을로 왔다'))), h('ul', { id: 'snaps' })),
+    fold('한 일', h('ul', { id: 'gmlog' })), fold('게임에 아직 없는 것', h('ul', {}, MISSING.map((m) => h('li', { class: 'dim' }, `${m.name}: ${m.why}`))))],
   event: () => [h('div', { id: 'eventbox' })],
   camera: () => [h('h2', {}, '카메라 값'), h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('이슈로 보내기', preview, { id: 'send' })), h('div', { id: 'values' }), h('h3', {}, '기록'), h('ul', { id: 'log' })],
 };
@@ -73,7 +76,8 @@ function drawGm() {
   $('waiting')?.remove(); if (l?.cards.length && tab === 'game') $('panel').prepend(h('div', { id: 'waiting', class: 'row' }, h('span', {}, `게임이 답을 기다린다 (카드 ${l.cards.length})`), btn('묻는 창 치우기', () => run({ type: 'clear' }, '묻는 창을 치웠다'), { id: 'clear' })));
   if (l && $('day') && !$('day').value) $('day').value = iso(l.now);
   if (l && $('now')) { $('now').textContent = `${l.year}년째 ${SEASON[l.season]}, ${WEATHER[l.wx] ?? l.wx}. ${ERA[l.era - 1]}. 식구 ${l.people}명`; document.querySelectorAll('[data-wx]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.wx === l.wx)); document.querySelectorAll('[data-sn]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.sn === l.season)); }
-  if (gm && $('gmlog')) { $('gmlog').replaceChildren(...gm.log.slice(-15).reverse().map((x) => h('li', { class: x.ok ? '' : 'no' }, `${x.who} · ${x.what}`))); $('snaps').replaceChildren(...gm.snaps.map((s) => h('li', { class: 'row' }, h('span', { style: 'flex:1' }, s.name), btn('이 마을로', () => run({ type: 'back', id: s.id }, `${s.name}(으)로 왔다`))))); }
+  if (gm && $('quick')) { document.querySelectorAll('[data-ev]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ev === gm.event?.id)); $('quickstop').disabled = !gm.event; }
+  if (gm && $('gmlog')) { $('gmlog').replaceChildren(...gm.log.slice(-15).reverse().map((x) => h('li', { class: x.ok ? '' : 'no' }, `${x.who} · ${x.what}`))); $('snaps')?.replaceChildren(...gm.snaps.map((s) => h('li', { class: 'row' }, h('span', { style: 'flex:1' }, s.name), btn('이 마을로', () => run({ type: 'back', id: s.id }, `${s.name}(으)로 왔다`))))); }
   if ($('eventbox')) $('eventbox').replaceChildren(...eventPanel());
   drawBelow();
 }
