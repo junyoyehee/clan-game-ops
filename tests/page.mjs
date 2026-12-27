@@ -1,0 +1,17 @@
+// 서버 없이 여는 GM 판을 진짜 브라우저로 눌러 본다. 먼저 npm run page 로 짓는다
+import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { createRequire } from 'node:module'; import { join } from 'node:path'; import { config } from '../apps/server/config.mjs';
+let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
+const dir = join(config().work, 'page'), type = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const s = createServer(async (q, r) => { const f = q.url === '/' ? 'index.html' : q.url.slice(1); try { const b = await readFile(join(dir, f)); r.writeHead(200, { 'content-type': type[f.split('.').pop()] + '; charset=utf-8' }); r.end(b); } catch { r.writeHead(404); r.end(); } }); await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); const url = `http://127.0.0.1:${s.address().port}/`;
+const b = await pw.chromium.launch(), errs = [], out = []; let bad = 0; const check = (n, ok, x) => { console.log(ok ? '합격  ' : '불합격', n, ok ? '' : JSON.stringify(x) ?? ''); if (!ok) bad++; };
+const cx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await cx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await cx.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => { if (!/fonts\.g/.test(r.request().url())) out.push(r.request().url()); r.abort(); });
+const says = (t) => p.waitForFunction((x) => document.getElementById('say').textContent.includes(x), t, { timeout: 15000 }), game = () => p.frames().find((f) => f.url().endsWith('game.html')), now = () => p.textContent('#now'), shot = async (k) => { if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, k + '.png') }); };
+await p.goto(url); await says('게임이 떴다'); await p.waitForTimeout(400); check('게임과 GM 판이 뜬다', /년째/.test(await now()));
+await p.click('[data-wx=snow]'); await says('날씨: 눈'); check('날씨가 바뀐다', (await game().evaluate(() => document.getElementById('sky').dataset.w)) === 'snow');
+await p.click('#callbeast'); await says('괴물이 왔다'); check('괴물이 온다', await game().locator('#veil').isVisible()); await p.click('#clear'); await says('치웠다');
+await p.click('[data-ev=yule]'); await says('성탄절을 열었다'); check('행사를 연다', (await game().locator('#scene [data-a=xmas]').count()) === 1); await shot('p1-yule'); await p.click('#quickstop'); await says('멈추고'); await p.click('#gundo'); await says('되돌렸다'); check('되돌린다', (await p.textContent('#place')).includes('보는 중')); await p.click('#quickstop'); await says('멈추고');
+await p.click('[data-fold="살림"] summary'); await p.click('[data-crowd="50"]'); await says('50명'); const people = await now();
+await p.click('[data-size=tall]'); await says('게임이 떴다'); await p.waitForTimeout(500); check('크기를 바꿔도 놀던 마을이다', (await now()) === people, [people, await now()]);
+await p.reload(); await says('게임이 떴다'); await p.waitForTimeout(500); check('다시 열어도 놀던 마을이다', (await now()) === people && !(await p.isDisabled('#gundo')), await now());
+await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); check('좁은 화면에서 옆으로 넘치지 않는다', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot('p2-phone'); await p.setViewportSize({ width: 720, height: 900 }); await p.click('[data-size=wide]'); await says('게임이 떴다'); await p.waitForTimeout(500); await shot('p3-pane');
+check('바깥으로 나간 요청이 없다', !out.length, out); check('화면 오류가 없다', !errs.length, errs); await b.close(); s.close(); process.exit(bad ? 1 : 0);

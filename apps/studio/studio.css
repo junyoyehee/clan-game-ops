@@ -32,3 +32,5 @@ details{border-top:1px solid var(--line);margin-top:10px}details+details{margin-
 body.bare #tools button:not(#hide),body.bare #tools hr,body.bare #below,body.bare #dock{display:none}body.bare main{grid-template-columns:minmax(0,1fr) 0}
 dialog{max-width:720px;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:6px}dialog::backdrop{background:#0008}pre{white-space:pre-wrap;max-height:55vh;overflow:auto;border:1px solid var(--line);padding:8px}dialog .row{justify-content:end}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) 320px}}
+body.alone #chat{display:none}
+@media(max-width:760px){main{display:flex;flex-direction:column}#bench{flex:0 0 56%}#gametab{inset:58px 8px 8px}#tools{left:8px;right:8px;top:8px;width:auto;flex-direction:row;overflow-x:auto}#tools button{padding:6px 10px;white-space:nowrap}#tools hr{display:none}#dock{flex:1;border-left:0;border-top:1px solid var(--line)}#below{display:none}.brand{display:none}header{gap:6px;padding:0 8px}.safe{padding:4px 7px;font-size:12px}button,select{min-height:40px}body.bare #bench{flex:1}}

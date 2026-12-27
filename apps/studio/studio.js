@@ -5,7 +5,7 @@ import { EVENTS, findEvent } from '/events.mjs';
 const $ = (id) => document.getElementById(id), SIZE = { wide: [1280, 800], tall: [390, 844] };
 // 글은 모두 글자로만 넣는다(textContent). 에이전트와 게임이 준 말이 화면의 코드가 되지 않게 한다
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null)); return e; };
-let st = null, gm = null, team = { chat: [], events: [], engine: null, working: false }, size = 'wide', tab = 'game', panel = 'gm', ready = false, seen = null, to = 'lead', shownEvent = 'yule';
+let st = null, gm = null, team = { chat: [], events: [], engine: null, working: false }, size = innerWidth < 760 ? 'tall' : 'wide', tab = 'game', panel = 'gm', ready = false, seen = null, to = 'lead', shownEvent = 'yule';
 const say = (t) => { $('say').textContent = t; };
 async function api(path, data) {
   const r = await fetch(path, data === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), x = await r.json();
@@ -13,8 +13,8 @@ async function api(path, data) {
 }
 // ── 게임 ──
 function fit() { const [w, hh] = SIZE[size], b = $('gametab'), k = Math.min(1, b.clientWidth / w, b.clientHeight / hh); if (k <= 0) return; Object.assign($('game').style, { width: w + 'px', height: hh + 'px', transform: `scale(${k})` }); Object.assign($('frame').style, { width: w * k + 'px', height: hh * k + 'px' }); }
-function reload() { ready = false; fit(); $('game').src = `${st.game}/?t=${Date.now()}`; }
-const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, st.game), tell = (id, value) => { if (ready) toGame({ type: 'set', id, value }); };
+function reload() { ready = false; fit(); $('game').src = st.page ?? `${st.game}/?t=${Date.now()}`; }
+const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, st.page ? '*' : st.game), tell = (id, value) => { if (ready) toGame({ type: 'set', id, value }); };
 function setSize(k) { if (k === size) return; size = k; draw(); reload(); }
 // GM 명령. 사람의 단추도 에이전트와 같은 길로 서버를 거쳐 게임에 간다
 async function run(cmd, done) { try { gm = await api('/api/gm', cmd); say(done ?? '했다'); drawGm(); } catch (e) { say(e.message); } }
@@ -124,6 +124,6 @@ document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => setTa
 $('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다'); $('gredo').onclick = () => run({ type: 'redo' }, '다시 했다');
 const hide = () => { document.body.classList.toggle('bare'); $('hide').textContent = document.body.classList.contains('bare') ? '보이기' : '숨기기'; fit(); }; $('hide').onclick = hide;
 addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && tab === 'game' && !e.target.closest('input,textarea,select,dialog')) hide(); });
-const paper = (light) => { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }; paper(localStorage.getItem('light') === '1'); $('theme').onclick = () => { const l = !document.documentElement.classList.contains('light'); localStorage.setItem('light', l ? '1' : '0'); paper(l); };
+const paper = (light) => { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }; const kept = (f) => { try { return f(localStorage); } catch { return null; } }; paper(kept((l) => l.getItem('light')) === '1'); $('theme').onclick = () => { const l = !document.documentElement.classList.contains('light'); kept((s) => s.setItem('light', l ? '1' : '0')); paper(l); };
 new ResizeObserver(fit).observe($('bench'));
 api('/api/state').then((x) => { st = x; setTab('game'); reload(); }, (e) => say(e.message));
