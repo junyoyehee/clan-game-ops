@@ -1,3 +1,4 @@
+import { giftDoc, matches, refuseGift, sayItem } from '../packages/gifts/index.mjs';
 import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { openHelp, readOut, sheet, snap, within } from '../packages/schema/sheet.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict';
@@ -61,4 +62,10 @@ test('여러 값을 한 번에: 하나라도 안 되면 모두 넣지 않고, �
   const o = await openDraft({ ref: 'r', commit: 'c'.repeat(40), source: async () => s }, join(d, 'x.json'), catalog(V, [(get) => (get('T.a') < get('T.b') ? null : '「a」는 「b」보다 작아야 한다')])), now = (x) => x.values.map((v) => v.value);
   assert.deepEqual(now(await o.run({ type: 'many', set: { 'T.a': 5, 'T.b': 6 } })), [5, 6]); await assert.rejects(o.run({ type: 'many', set: { 'T.a': 1, 'T.b': 99 } }), /b: 0부터 9까지만/); await assert.rejects(o.run({ type: 'many', set: { 'T.a': 7 } }), /작아야/); await assert.rejects(o.run({ type: 'many', set: { 'T.z': 7 } }), /목록에 없다/); assert.deepEqual(now(o.state()), [5, 6]);
   const n = o.state().log.length; await o.run({ type: 'many', set: null }); assert.equal(o.state().log.length, n); assert.deepEqual(now(await o.run({ type: 'undo' })), [1, 2]);
+});
+test('선물: 이름의 일부나 첫소리로 찾고, 모양이 다르면 막는다', () => {
+  const v = { village: '솔숲', god: '새벽 별', tribe: '물가 부족' }; assert.ok(matches(v, 'tribe', '물가부')); assert.ok(matches(v, 'god', 'ㅅㅂㅂ')); assert.ok(matches(v, 'any', '솔')); assert.ok(!matches(v, 'god', '물가')); assert.ok(!matches(v, 'any', ' '));
+  const g = { to: { by: 'god', name: ' 새벽 ' }, from: '하늘', note: '', items: [{ kind: 'goods', id: 'food', n: 3 }] }; assert.equal(refuseGift(g), null);
+  for (const [bad, why] of [[{ to: { by: 'mail', name: 'ㄱ' } }, /받을 곳/], [{ to: { by: 'god', name: ' ' } }, /받을 곳/], [{ items: [] }, /하나는/], [{ items: Array(21).fill(g.items[0]) }, /20가지/], [{ note: '<b>' }, /한마디/], [{ from: '' }, /보내는 이/], [{ items: [{ kind: 'goods', id: 'food', n: 0 }] }, /모양/], [{ items: [{ kind: 'goods', id: 'food', n: 1, x: 1 }] }, /모양/], [{ x: 1 }, /모양/]]) assert.match(refuseGift({ ...g, ...bad }) ?? '', why);
+  assert.deepEqual(giftDoc(g, 'g1').to, { by: 'god', name: '새벽' }); assert.equal(sayItem({ kind: 'c', id: '1', n: 2, el: 0, lv: 1 }, [{ kind: 'c', most: 5, items: [{ id: '1', name: '옷' }], pick: { el: [{ id: 0, name: '불' }], lv: [{ id: 1, name: '1단계' }] } }]), '불 옷 1단계 × 2');
 });

@@ -2,12 +2,13 @@ import { TAG, forStudio } from '/protocol.mjs';
 import { TEAM, TOOLS, stateOf } from '/agents.mjs';
 import { BEAST, ERA, GOODS, LIGHT, MISSING, SEASON, WEATHER, learnWeather } from '/gm.mjs';
 import { openTune } from '/tune.js';
+import { openGift } from '/gift.js';
 import { GUEST, spanOf } from '/events.mjs';
 const $ = (id) => document.getElementById(id), SIZE = { wide: [1280, 800], tall: [390, 844] };
 // 글은 모두 글자로만 넣는다(textContent). 에이전트와 게임이 준 말이 화면의 코드가 되지 않게 한다
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null)); return e; };
 const kept = (f) => { try { return f(localStorage); } catch { return null; } }; // 이 브라우저에만 적어 두는 것
-let st = null, gm = null, team = { chat: [], events: [], engine: null, working: false }, size = innerWidth < 760 ? 'tall' : 'wide', tab = 'game', panel = 'gm', ready = false, seen = null, to = 'lead', shownEvent = 'yule', shownNews = 0, kit = null;
+let st = null, gm = null, team = { chat: [], events: [], engine: null, working: false }, size = innerWidth < 760 ? 'tall' : 'wide', tab = 'game', panel = 'gm', ready = false, seen = null, to = 'lead', shownEvent = 'yule', shownNews = 0, kit = null, giftKit = [];
 const events = () => gm?.events ?? [], notices = () => gm?.live?.news ?? [];
 const say = (t) => { $('say').textContent = t; }, eul = (w) => { const c = w.charCodeAt(w.length - 1) - 44032; return w + (c >= 0 && c < 11172 && c % 28 === 0 ? '를' : '을'); };
 async function api(path, data) {
@@ -26,7 +27,7 @@ async function run(cmd, done) { try { gm = await api('/api/gm', cmd); say(done ?
 const inGame = async (m) => { try { await api('/api/game', m); } catch (e) { say(e.message); } };
 addEventListener('message', (e) => {
   if (e.origin !== st?.game || e.source !== $('game').contentWindow || !forStudio(e.data)) return; const m = e.data;
-  if (m.type === 'ready') { ready = true; if (JSON.stringify(m.kit) !== JSON.stringify(kit)) { kit = m.kit; drawGm(); } say('게임이 떴다'); if (st.page) { asked = null; for (const v of st.values) if (v.value !== v.base) put(v, v.value); } inGame({ ...m, kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } }); }
+  if (m.type === 'ready') { ready = true; if (JSON.stringify(m.gifts) !== JSON.stringify(giftKit)) { giftKit = m.gifts ?? []; if (panel === 'gift') setPanel(panel); } if (JSON.stringify(m.kit) !== JSON.stringify(kit)) { kit = m.kit; drawGm(); } say('게임이 떴다'); if (st.page) { asked = null; for (const v of st.values) if (v.value !== v.base) put(v, v.value); } inGame({ ...m, kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } }); }
   else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
   else if (m.type === 'applied') {
     if (!m.id.startsWith('CAMERA.')) { if (m.id === asked) say(`${of(m.id).full}: 이제 ${m.value}`); return; }
@@ -66,11 +67,12 @@ const PANEL = {
     fold('한 일', h('ul', { id: 'gmlog' })), fold('게임에 아직 없는 것', h('ul', {}, MISSING.map((m) => h('li', { class: 'dim' }, `${m.name}: ${m.why}`))))],
   event: () => [h('div', { id: 'eventbox' }), h('div', { id: 'eventform' }), liveBar()],
   news: () => [h('div', { id: 'newsbox' }), h('div', { id: 'newsform' }), liveBar()],
+  gift: () => gift.panel(),
   sky: () => [h('h2', {}, '하늘'), h('p', { class: 'dim' }, '고르면 시험 마을의 날씨가 바뀐다. 막대를 끌면 바로 보인다.'), h('div', { class: 'chips six', id: 'skies' }, skies().map((k) => btn(SKYNAME[k] ?? WEATHER[k] ?? k, () => showSky(k), { 'data-sky': k }))), h('div', { id: 'skymore' }),
     h('div', { class: 'row', style: 'margin-top:8px' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('모두 원래대로', () => draft({ type: 'reset', file: 'data/sky.js' }), { id: 'reset' }), btn(st.page ? '넘길 글' : '넘기기', preview, { id: 'send', title: '바꾼 값을 개발팀에 넘긴다' })), h('div', { id: 'values' }), h('ul', { id: 'log', hidden: true })],
   camera: () => [h('h2', {}, '카메라 값'), h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('이슈로 보내기', preview, { id: 'send' })), h('div', { id: 'values' }), h('h3', {}, '기록'), h('ul', { id: 'log' })],
 };
-function setPanel(k) { panel = k; $('dock').classList.toggle('long', k !== 'camera' && tab === 'game'); $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } draw(); drawGm(); }
+function setPanel(k) { panel = k; $('dock').classList.toggle('long', k !== 'camera' && tab === 'game'); $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } if (k === 'gift') gift.draw(); draw(); drawGm(); }
 function agentPanel() {
   const a = TEAM.find((x) => x.id === to); return [h('h2', {}, a.name), h('p', {}, a.job), h('h3', {}, '쓸 수 있는 도구'), h('ul', {}, a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, TOOLS[t].name))), h('h3', {}, '아직 만들지 않은 도구'), h('ul', {}, a.tools.filter((t) => TOOLS[t].soon).map((t) => h('li', { class: 'dim' }, TOOLS[t].name + (TOOLS[t].ask ? ' (사람이 허락)' : ''))))];
 }
@@ -132,6 +134,7 @@ function drawGm() {
   if ($('eventbox') && gm) { if (shownEvent && !events().some((e) => e.id === shownEvent)) shownEvent = events()[0]?.id ?? ''; $('eventbox').replaceChildren(...eventPanel()); const e = events().find((x) => x.id === shownEvent); if (kit) once('eventform', JSON.stringify(e ? [e.id, e.name, e.from, e.to, e.guest, e.gifts, e.more] : 'new'), eventForm); }
   if ($('newsbox') && gm) { $('newsbox').replaceChildren(...newsPanel()); once('newsform', kit ? JSON.stringify(notices().find((n) => n.id === shownNews) ?? 'new') : 'none', newsForm); }
   if ($('livebar')) { $('livebar').hidden = !kit; $('livesave').disabled = $('liveclear').disabled = !gm?.live; }
+  if (panel === 'gift' && tab === 'game') gift.place();
   drawBelow();
 }
 // ── 아래 ──
@@ -159,6 +162,8 @@ function drawTeam() {
 $('to').append(...TEAM.map((a) => h('option', { value: a.id }, a.name))); $('to').onchange = () => { to = $('to').value; if (tab === 'team') setPanel(panel); drawTeam(); };
 $('form').onsubmit = async (e) => { e.preventDefault(); const t = $('text').value.trim(); if (!t || team.working) return; try { await api('/api/say', { to, text: t }); $('text').value = ''; } catch (x) { say(x.message); } };
 $('text').onkeydown = (e) => { if (e.code === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) $('form').requestSubmit(); }; $('stop').onclick = () => api('/api/stop', {}).catch((e) => say(e.message));
+// ── 선물 ──
+const gift = openGift({ h, btn, $, run, say, names: () => gm?.look?.names, groups: () => giftKit, page: () => !!st.page });
 // ── 설정값 ──
 const isSky = (v) => v.file === 'data/sky.js', tunes = () => st.values.filter((v) => !isSky(v) && !v.id.startsWith('CAMERA.'));
 const tune = openTune({ h, btn, $, kept, draft, preview, state: () => st, values: tunes });
@@ -191,6 +196,7 @@ $('yes').onclick = async () => { if (st.page) { try { await navigator.clipboard.
 // ── 도구 막대 ──
 const ICON = {
   gm: 'M13 2 5 13.500h6L10 22l8-12h-6z', event: 'M4 6h16v14H4zM4 10.500h16M8 3v5M16 3v5M9 15.500l2 2 4-4', news: 'M4 10v5h3l9 4.500v-14L7 10zM7.500 15l1.500 5h2.500L10 16M19 10q1.500 2.500 0 5', tune: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h8M16 18h4M15 4v4M9 10v4M14 16v4', sky: 'M7 14a4 4 0 0 1 .5-7.900A5 5 0 0 1 17 7.500a3.300 3.300 0 0 1 0 6.500zM8 17.500 7 20M12.500 17.500l-1 2.500M17 17.500 16 20',
+  gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7Q7 7 7 4.500T9.500 3 12 7Q12 3 14.500 3T17 4.500 12 7',
   camera: 'M3 8h4l2-3h6l2 3h4v11H3zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', wide: 'M3 5h18v11H3zM9 20h6M12 16v4', tall: 'M7.500 2.500h9v19h-9zM11 18.500h2', hide: 'M2.500 12Q12 1.500 21.500 12 12 22.500 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M4 20 20 4', show: 'M2.500 12Q12 1.500 21.500 12 12 22.500 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
 };
 // 단추에 적힌 글은 이름이 되고 그림이 앞에 선다. 좁은 화면에서는 이름도 작게 보인다

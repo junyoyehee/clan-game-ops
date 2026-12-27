@@ -24,6 +24,7 @@
     else throw new Error('다시 지어야 보이는 값');
   }
   __GM__
+  __GIFT__
   // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
   let keepT = 0; const store = save; save = (...a) => { store(...a); clearTimeout(keepT); keepT = setTimeout(() => { if (S && !visit) say('kept', { world: world(), look: look() }); }, 400); };
   addEventListener('message', (e) => {
@@ -36,5 +37,5 @@
   if (live) { const doc = live; live = null; try { putLive(doc); hush(); } catch (x) { say('error', { why: String(x.message).slice(0, 200) }); } }
   if (wx || clock.off || live) { redraw(); render(); }
   // 공지에 쓸 수 있는 그림과 갈 곳. 게임이 가진 것만 고르게 한다
-  say('ready', { look: look(), kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null });
+  say('ready', { look: look(), kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null, gifts: giftKit() });
 })();

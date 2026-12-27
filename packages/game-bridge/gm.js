@@ -9,7 +9,7 @@ const canLive = typeof setLive === 'function', lightBase = canLive ? { ...DAYLIG
 function putLive(doc) { if (!canLive) { if (doc) deny('이 판의 게임에는 행사와 공지를 바꾸는 길이 아직 없다'); return; } const r = setLive(doc); if (!r.ok) deny(r.bad.slice(0, 3).join(' / ')); live = doc; Object.assign(DAYLIGHT, lightBase, doc?.daylight ?? {}); }
 const hush = () => { newsSeen.rung = Math.max(newsSeen.rung, TOP9()); }; // 이미 본 공지를 다시 축하하지 않는다
 const world = () => ({ save: JSON.parse(JSON.stringify(S)), off: clock.off, wx, live });
-const look = () => ({ tribe: S.tribe, turn: S.turn, year: year(S), season: season(S), era: eraOf(S), wx: dress ? skyOf(S) : weatherOf(S), people: here(S).length, now: Date.now(), dated: clock.off !== 0, ended: !!S.ended, cards: S.pending.map((c) => c.kind),
+const look = () => ({ tribe: S.tribe, names: { village: typeof mapOn === 'function' && mapInfo(mapOn(S))?.name || '처음의 땅', god: S.god, tribe: S.tribe }, turn: S.turn, year: year(S), season: season(S), era: eraOf(S), wx: dress ? skyOf(S) : weatherOf(S), people: here(S).length, now: Date.now(), dated: clock.off !== 0, ended: !!S.ended, cards: S.pending.map((c) => c.kind),
   goods: Object.fromEntries(['food', 'meds', 'bone', 'wood', 'stone', 'iron', 'faith', 'bond'].map((k) => [k, Math.floor(S[k] ?? 0)])), saw: { tree: !!document.querySelector('#scene [data-a=xmas]'), guest: skyGuest(), ...(canLive ? { open: EVENTS.filter((e) => eventOn(e.id)).map((e) => e.id) } : {}) } });
 const adults = () => here(S).filter((p) => age(S, p) >= 16 && age(S, p) < 58 && !p.giant);
 const deny = (why) => { throw new Error(why); };

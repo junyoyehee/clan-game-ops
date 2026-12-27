@@ -3,13 +3,14 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { COMMANDS, refuseGm, sayGm } from '../../packages/gm/index.mjs';
 import { LIVE, OLD, changeLive, judge, planOf, sayBad, sayLive } from '../../packages/events/index.mjs';
+import { matches, refuseGift, sayItem, sayTo } from '../../packages/gifts/index.mjs';
 import { isWorld } from '../../packages/protocol/index.mjs';
 import { Refused } from './draft.mjs';
 const KEEP = 20, LOG = 200, SNAPS = 12;
 // 날짜만 바꿀 때 저장이 그대로인지 본다. 저장한 때와 화면이 스스로 적는 표시는 뺀다
 const bare = (w) => { const { savedAt, medals, bornSeen, ...s } = w.save; return JSON.stringify(s); };
 export async function openGm(first, commit, path, { send, wait = 8000, events: own = null, now = () => new Date() }) {
-  own ??= OLD; let kit = null;
+  own ??= OLD; let kit = null, gifts = [];
   let d = { commit, world: first(), past: [], next: [], snaps: [], log: [], event: null, rev: 0 }, look = null, seq = 0, turn = Promise.resolve(), busy = null;
   try { const old = JSON.parse(await readFile(path, 'utf8')); if (old.commit === commit && isWorld(old.world)) d = old; else await rename(path, `${path}.${String(old.commit).slice(0, 12)}`); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   d.rev ??= 0; const list = () => planOf(d.world.live?.events ?? own, now()), findEvent = (id) => list().find((e) => e.id === id), mine = (w) => JSON.stringify(w.live ?? null);
@@ -46,6 +47,9 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     } else if (LIVE.includes(t)) {
       const old = d.world.live ?? null; let to; try { to = changeLive(old, cmd, own); } catch (e) { throw new Refused(e.message); }
       const what = sayLive(cmd, old), r = await ask({ type: 'gm', cmd: { type: 'live', data: to, loud: t === 'news_save' } }).catch((e) => { throw new Refused(sayBad(e.message, to)); }); if (t === 'live_open') d.rev = Math.max(d.rev, cmd.doc.rev || 0); push(what, r, event); took(r); note(who, what);
+    } else if (t === 'gift') {
+      const g = cmd.gift, no = refuseGift(g); if (no) throw new Refused(no); if (!g.to.all && !(look?.names && matches(look.names, g.to.by, g.to.name))) throw new Refused(`${sayTo(g.to)}: 시험 마을에 이런 이름이 없다`);
+      const what = `선물 보내기 (${sayTo(g.to)}): ${sayItem(g.items[0], gifts)}${g.items.length > 1 ? ` 외 ${g.items.length - 1}가지` : ''}`, r = await ask({ type: 'gm', cmd: { type: 'gift', no: `ops-${now().getTime().toString(36)}-${seq}`, gift: { from: g.from.trim(), note: g.note.trim(), items: g.items } } }); push(what, r, event); took(r); note(who, what);
     } else {
       const no = refuseGm(cmd); if (no) throw new Refused(no); const r = await ask({ type: 'gm', cmd }); if (!COMMANDS[t].show) push(sayGm(cmd), r, event); took(r); if (t === 'date' || t === 'today') d.event = null; note(who, sayGm(cmd));
     }
@@ -56,7 +60,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
   // 화면이 전해 주는 게임의 답
   function heard(m) {
     if (m.type === 'did' || m.type === 'no') { if (!busy || busy.n !== m.n) return; if (m.type === 'no') busy.no(m.why); else busy.ok(m); }
-    else if (m.type === 'ready') { look = m.look; if (m.kit) kit = { arts: m.kit.arts, icons: Object.keys(m.kit.icons ?? {}), tabs: m.kit.tabs }; }
+    else if (m.type === 'ready') { look = m.look; gifts = m.gifts ?? []; if (m.kit) kit = { arts: m.kit.arts, icons: Object.keys(m.kit.icons ?? {}), tabs: m.kit.tabs }; }
     else if (m.type === 'kept' && !busy) { d.world = m.world; look = m.look; keep(); }
   }
   return { run, state, heard, world: () => d.world, kit: () => kit, idle: () => Promise.all([turn.catch(() => {}), writing]) };

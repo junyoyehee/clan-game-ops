@@ -28,7 +28,7 @@ export const COMMANDS = {
   clear: { name: '묻는 창 치우기', hint: '아직 답하지 않은 카드를 모두 치운다. 불러 놓은 괴물도 돌아간다', args: {}, say: () => '묻는 창 치우기' },
 };
 // 아직 없어서 할 수 없는 것. 화면에 까닭과 함께 보이고 담당에게도 알린다
-export const MISSING = [{ name: '행사와 공지를 이용자에게 내보내기', why: '자료를 나누어 줄 서버가 아직 없다. 시험 마을에서 미리보기만 된다' }];
+export const MISSING = [{ name: '이용자에게 선물 보내기', why: '받을 이용자를 찾고 한 번만 받게 할 서버가 아직 없다. 시험 마을에서만 보내 본다' }, { name: '행사와 공지를 이용자에게 내보내기', why: '자료를 나누어 줄 서버가 아직 없다. 시험 마을에서 미리보기만 된다' }];
 const fits = (r, v) => (r.type === 'integer' ? Number.isInteger(v) && v >= r.minimum && v <= r.maximum : typeof v === 'string' && (r.enum ? r.enum.includes(v) : new RegExp(r.pattern).test(v) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v));
 // 고칠 것이 없으면 null, 아니면 까닭
 export function refuseGm(c) {
