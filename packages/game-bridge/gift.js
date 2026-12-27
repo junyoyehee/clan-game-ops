@@ -28,6 +28,6 @@ GM.gift = ({ gift, no }) => {
   const kit = giftKit(), said = [], from = gift.from; if (typeof post !== 'function') deny('이 판의 게임에는 우편함이 없다');
   for (const x of gift.items) { const g = byId3(kit.map((k) => ({ ...k, id: k.kind })), x.kind), it = g && byId3(g.items, x.id); if (!it) deny('게임에 없는 선물이다'); if (x.n > g.most) deny(`${g.name}: 한 번에 ${g.most}까지 보낸다`); for (const k of Object.keys(g.pick ?? {})) if (!byId3(g.pick[k], x[k])) deny(`${it.name}: 고르지 않은 것이 있다`);
     GIFTS[x.kind].put(x, it.name, { from, no: `${no}-${said.length}` }); said.push(g.most === 1 ? it.name : `${it.name} ${x.n}`); }
-  const text = gift.note ? `${gift.note} (선물: ${said.join(', ')})` : `선물: ${said.join(', ')}`; post(S, { id: no, from: '', tribe: from, type: 'gift', text, at: Date.now() }); say9(`${from}에서 선물이 왔다. ${said.join(', ')}`);
+  const text = gift.note ? `${gift.note} (선물: ${said.join(', ')})` : `선물: ${said.join(', ')}`; post(S, { id: no, from: '', tribe: from, type: 'gift', text, at: Date.now() }); say9(`${from}의 선물이 왔다. ${said.join(', ')}`);
 };
 const say9 = (t) => { S.log.push({ turn: S.turn, text: t }); if (S.log.length > 160) S.log.shift(); };

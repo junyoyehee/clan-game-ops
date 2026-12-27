@@ -1,7 +1,7 @@
 // 선물 보내기 판. 받을 곳을 고르고, 보낼 것을 담고, 시험 마을에 보내 본다. 보낼 수 있는 것의 목록은 게임이 내놓는다
 import { BY, MOST, giftDoc, matches, sayItem } from '/gifts.mjs';
 export function openGift({ h, btn, $, run, say, names, groups, page }) {
-  const g = { to: { all: true, by: 'any', name: '' }, from: '하늘 마을', note: '', items: [] }; let kind = 'goods', find = '';
+  const g = { to: { all: true, by: 'any', name: '' }, from: '큰 하늘 신', note: '', items: [] }; let kind = 'goods', find = '';
   const label = (text, ...kids) => h('label', { class: 'field' }, h('span', {}, text), ...kids), opts = (l, v) => l.map((o) => h('option', { value: o.id, selected: String(o.id) === String(v) }, o.name)), group = () => groups().find((x) => x.kind === kind) ?? groups()[0];
   const same = (a, b) => ['kind', 'id', 'el', 'lv', 'dye'].every((k) => a[k] === b[k]), ready = () => g.items.length > 0 && (g.to.all || (names() && matches(names(), g.to.by, g.to.name)));
   const send = () => ({ to: g.to.all ? { all: true } : { by: g.to.by, name: g.to.name }, from: g.from, note: g.note, items: g.items });
