@@ -63,7 +63,7 @@
     if (e.origin !== STUDIO || e.source !== parent || !forGame(e.data)) return;
     const { id, value, n } = e.data;
     if (e.data.type === 'mapping') {
-      setMapping(e.data.on);
+      setMapping(e.data.on, e.data.tool);
       return;
     }
     if (e.data.type !== 'set') {

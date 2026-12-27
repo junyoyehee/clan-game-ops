@@ -3,7 +3,22 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { atOf, checkMap, flowOf, handMap, moveTo, paintRoof, refuseMap, startMap } from '../packages/maps/index.mjs';
+import {
+  MOST,
+  addItem,
+  addPatch,
+  atOf,
+  checkMap,
+  freeAt,
+  moveBit,
+  scatter,
+  flowOf,
+  handMap,
+  moveTo,
+  paintRoof,
+  refuseMap,
+  startMap,
+} from '../packages/maps/index.mjs';
 import { openGm } from '../apps/server/gm.mjs';
 // 지어낸 땅. 게임의 맵 자료가 아니다
 const c = '#101010',
@@ -97,6 +112,39 @@ test('물, 가운데, 겹침, 땅 끝을 찾는다', () => {
   assert.ok(at([0.9, 0.5]).includes('집 1 자리와 겹친다'));
   assert.ok(at([0, 0.2]).includes('땅 끝을 넘었다'));
   assert.ok(Math.abs(flowOf(BASE, KIT.ground.thick).x(0.5) - 0.7) < 1e-9);
+});
+test('물건을 놓고 흩뿌리고 땅을 칠한다', () => {
+  const d = startMap(BASE),
+    old = structuredClone(d);
+  delete old.items;
+  delete old.patches;
+  assert.equal(refuseMap(old), null);
+  const one = addItem(old, { k: 'tree', at: [0.3, 5] });
+  assert.deepEqual(one.items, [{ k: 'tree', at: [0.3, 1] }]);
+  assert.deepEqual(moveBit(one, 'item', 0, [0.1, 0.1]).items[0].at, [0.1, 0.1]);
+  const p = addPatch(d, { shape: 'pond', at: [0.3, 0.3], color: [c, c, c, c] });
+  assert.equal(refuseMap(p), null);
+  let x = 1;
+  const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647,
+    many = scatter(d, KIT, { k: 'tree', at: [0.6, 0.3], n: 20, spread: 0.3, rnd });
+  assert.ok(many.items.length > 10 && many.items.every((q) => freeAt(d, KIT, q.at)));
+  assert.equal(refuseMap(many), null);
+  assert.equal(
+    scatter(many, KIT, { k: 'tree', at: [0.6, 0.3], n: 9, spread: 0.3, most: 5 }).items.length,
+    many.items.length,
+  );
+  assert.deepEqual(why(addItem(d, { k: 'tree', at: [0.7, 0.3] })), ['물 위에 있다']);
+  assert.deepEqual(why(addItem(d, { k: 'duck', at: [0.7, 0.3] })), []);
+  const item = { k: 'tree', at: [0.3, 0.3] };
+  for (const more of [
+    { items: Array(MOST.items + 1).fill(item) },
+    { items: [{ ...item, z: 9 }] },
+    { items: [{ ...item, k: '<svg>' }] },
+    { items: [{ ...item, say: 'x' }] },
+    { patches: [{ ...p.patches[0], r: [0, 1] }] },
+    { patches: [{ ...p.patches[0], color: ['url(x)', c, c, c] }] },
+  ])
+    assert.ok(refuseMap({ ...d, ...more }), JSON.stringify(more).slice(0, 60));
 });
 test('넘길 글에는 다른 칸만 적는다', () => {
   const home = startMap(BASE),

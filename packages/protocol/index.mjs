@@ -16,7 +16,7 @@ export const isWorld = (w) =>
 const TO_GAME = {
   set: (m) => /^[A-Z][A-Z_]+(\.\w+)+$/.test(m.id) && num(m.value),
   gm: (m) => num(m.n) && obj(m.cmd) && text(m.cmd.type),
-  mapping: (m) => typeof m.on === 'boolean',
+  mapping: (m) => typeof m.on === 'boolean' && ['place', 'river', 'item', 'patch'].includes(m.tool),
   load: (m) => num(m.n) && isWorld(m.world),
 };
 const TO_STUDIO = {

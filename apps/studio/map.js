@@ -1,6 +1,7 @@
 // 맵 제작기. 옆 판에서 색감, 나무, 지붕을 고치고, 위에서 본 전체 그림에서 건물과 물길을 끌어 옮긴다. 두 곳과 게임은 같은 맵 파일을 본다
 import { SEASON } from '/gm.mjs';
-import { PLAZA, POND, TREE, atOf, checkMap, flowOf, handMap, moveTo, paintRoof, startMap } from '/maps.mjs';
+import { PLAZA, POND, TREE, atOf, checkMap, flowOf, handMap, moveBit, moveTo, paintRoof, startMap } from '/maps.mjs';
+import { able, bits, dropBit, forgetPics, itemBox, patchBox, picOf, pickBit, putAt, thing } from './map-bits.js';
 import { $, btn, field, fold, h, options, say } from './dom.js';
 import { fit, run, toGame } from './game.js';
 import { S } from './store.js';
@@ -14,22 +15,22 @@ let tool = 'place',
   later = 0,
   shown = '',
   told = null;
-const kit = () => S.maps,
-  doc = () => hold ?? S.gm?.map ?? null,
-  home = () => kit().bases.find((b) => b.id === doc().base),
+export const kit = () => S.maps,
+  doc = () => hold ?? S.gm?.map ?? null;
+const home = () => kit().bases.find((b) => b.id === doc().base),
   place = (k) => kit().places.find((p) => p.k === k),
   bad = () => checkMap(doc(), kit(), startMap(home())),
   copy = (x) => JSON.parse(JSON.stringify(x)),
   r3 = (x) => Math.round(x * 1000) / 1000;
 export const mapOpen = () => S.tab === 'game' && S.panel === 'map' && !!S.gm?.map && !!kit();
-async function edit(map, done) {
+export async function edit(map, done) {
   clearTimeout(later);
   hold = map;
   if (JSON.stringify(map) !== JSON.stringify(S.gm.map)) await run({ type: 'map_edit', map }, done);
   if (hold === map) hold = null;
   drawMap(true);
 }
-const change = (f, done) => {
+export const change = (f, done) => {
   const d = copy(doc());
   edit(f(d) ?? d, done);
 };
@@ -42,7 +43,15 @@ export function pickPlace(k) {
 }
 /** 게임 화면에서 건물을 잡아 끌었을 때 */
 export function heardSpot({ k, at }) {
-  if (!mapOpen() || !place(k)) return;
+  if (!mapOpen()) return;
+  const [kind, i] = k.split(':');
+  if (tool === 'item' || tool === 'patch') {
+    if (!k) return putAt(tool, at);
+    if (kind !== tool || !doc()[`${tool === 'item' ? 'items' : 'patches'}`]?.[+i]) return;
+    bits.sel = +i;
+    return at ? edit(moveBit(doc(), tool, +i, at), '옮겼다') : drawMap(true);
+  }
+  if (!place(k)) return;
   picked = k;
   tool = 'place';
   if (at) moveIt(k, at);
@@ -129,7 +138,7 @@ function startPanel() {
     opener(),
   ];
 }
-const pickColor = (id, label, value, f) =>
+export const pickColor = (id, label, value, f) =>
   h(
     'label',
     { class: 'swatch' },
@@ -241,7 +250,7 @@ function placeBox(d) {
       : null,
   ];
 }
-const slider = (id, label, value, min, max, step, f) => {
+export const slider = (id, label, value, min, max, step, f) => {
   const o = h('output', {}, String(value));
   return h(
     'label',
@@ -371,35 +380,57 @@ function editPanel() {
       ? h(
           'ul',
           { id: 'mapbad' },
-          l.map((x) =>
+          l.slice(0, 8).map((x) =>
             h(
               'li',
               { class: 'row' },
               h('span', { class: 'no', style: 'flex:1' }, `${x.name}: ${x.why}`),
-              btn('보기', () => pickPlace(x.k)),
+              btn('보기', () => {
+                if (!x.k.startsWith('item:')) return pickPlace(x.k);
+                tool = 'item';
+                pickBit(+x.k.slice(5));
+              }),
             ),
           ),
         )
-      : h('p', { class: 'ok', id: 'mapok' }, '✓ 겹치거나 벗어난 건물이 없다'),
-    h('h3', {}, '옮기기'),
+      : h('p', { class: 'ok', id: 'mapok' }, '✓ 겹치거나 벗어난 것이 없다'),
+    l.length > 8 ? h('p', { class: 'dim' }, `그 밖에 ${l.length - 8}곳`) : null,
+    h('h3', {}, '만들기'),
     h(
       'div',
       { class: 'chips two' },
       [
         ['place', '건물'],
         ['river', '물길'],
+        ['item', '물건'],
+        ['patch', '땅 칠하기'],
       ].map(([k, n]) =>
         btn(
           n,
           () => {
             tool = k;
+            bits.sel = null;
             drawMap(true);
           },
           { 'aria-pressed': String(tool === k), 'data-maptool': k },
         ),
       ),
     ),
-    ...(tool === 'place' ? placeBox(d) : riverBox(d)),
+    ...(tool === 'place'
+      ? placeBox(d)
+      : tool === 'river'
+        ? riverBox(d)
+        : !able()
+          ? [
+              h(
+                'p',
+                { class: 'dim', id: 'bitno' },
+                '지금 게임은 물건과 칠한 땅을 아직 그리지 못한다. 게임의 새 판이 들어오면 저절로 열린다.',
+              ),
+            ]
+          : tool === 'item'
+            ? itemBox()
+            : patchBox()),
     colors(d),
     trees(d),
     roofs(d),
@@ -485,6 +516,57 @@ function picture() {
         opacity: 0.6,
       }),
   ].filter(Boolean);
+  const under = (d.patches ?? []).map((p, i) => {
+    const props = {
+      fill: p.color[q],
+      class: `mbit${tool === 'patch' ? '' : ' off'}${tool === 'patch' && bits.sel === i ? ' on' : ''}`,
+      'data-patch': i,
+      ...(tool === 'patch'
+        ? { tabindex: 0, role: 'button', 'aria-label': `${able()?.patches[p.shape] ?? '칠한 땅'} ${i + 1}` }
+        : {}),
+    };
+    return p.shape === 'field'
+      ? svg('rect', {
+          x: px(d, p.at[0]) - p.r[0] * WIDE,
+          y: (p.at[1] - p.r[1]) * FAR,
+          width: p.r[0] * WIDE * 2,
+          height: p.r[1] * FAR * 2,
+          rx: 2,
+          ...props,
+        })
+      : round(p.at, p.r, props);
+  });
+  g.splice(5, 0, ...under);
+  if (able())
+    (d.items ?? [])
+      .map((it, i) => ({ it, i }))
+      .sort((a, b) => a.it.at[1] - b.it.at[1])
+      .forEach(({ it, i }) => {
+        const x = thing(it.k);
+        if (!x) return;
+        const n = x.box * WIDE * (it.z ?? 1),
+          on = tool === 'item' && bits.sel === i;
+        g.push(
+          svg(
+            'g',
+            {
+              transform: `translate(${px(d, it.at[0]).toFixed(1)} ${(it.at[1] * FAR).toFixed(1)})`,
+              class: `mbit${tool === 'item' ? '' : ' off'}${on ? ' on' : ''}`,
+              'data-item': i,
+              ...(tool === 'item' ? { tabindex: 0, role: 'button', 'aria-label': `${x.name} ${i + 1}` } : {}),
+            },
+            on ? svg('ellipse', { rx: n * 0.45, ry: 2.5 }) : null,
+            svg('image', {
+              href: picOf(it.k),
+              x: -n / 2,
+              y: -n * 0.92,
+              width: n,
+              height: n,
+              transform: !!it.flip !== !!d.flip ? 'scale(-1 1)' : null,
+            }),
+          ),
+        );
+      });
   if (tool === 'river')
     d.river.course.forEach(([x, v], i) => {
       if (v < -1.34 || v > 1.04) return;
@@ -512,9 +594,9 @@ function picture() {
         'g',
         {
           transform: `translate(${Math.max(n / 2, Math.min(WIDE - n / 2, px(d, x))).toFixed(1)} ${(v * FAR).toFixed(1)})`,
-          class: `mplace${p.k === picked ? ' on' : ''}${faulty.has(p.k) ? ' bad' : ''}${tool === 'river' ? ' off' : ''}`,
+          class: `mplace${p.k === picked ? ' on' : ''}${faulty.has(p.k) ? ' bad' : ''}${tool === 'place' ? '' : ' off'}`,
           'data-place': p.k,
-          tabindex: tool === 'river' ? null : 0,
+          tabindex: tool === 'place' ? 0 : null,
           role: 'button',
           'aria-label': `${p.name}${faulty.has(p.k) ? ', 살필 것 있음' : ''}`,
         },
@@ -525,20 +607,26 @@ function picture() {
   }
   return g;
 }
+const pin = (w) => {
+  const k = ['place', 'river', 'item', 'patch'].find((x) => w[x] != null);
+  return k && `[data-${k}="${w[k]}"]`;
+};
 // 새로 그려도 고른 이름표의 초점은 지킨다
 function draws() {
   const s = $('mapsvg');
   if (!s) return;
-  const { place: p, river: i } = (s.contains(document.activeElement) && document.activeElement.dataset) || {};
+  const had = s.contains(document.activeElement) && pin(document.activeElement.dataset);
   s.replaceChildren(
     svg('clipPath', { id: 'mapclip' }, svg('rect', { x: 0, y: -1.34 * FAR, width: WIDE, height: 2.38 * FAR })),
     svg('g', { 'clip-path': 'url(#mapclip)' }, ...picture()),
   );
-  if (p || i) s.querySelector(p ? `[data-place="${p}"]` : `[data-river="${i}"]`)?.focus();
+  if (had) s.querySelector(had)?.focus();
 }
 /** 끌거나 화살표를 눌러 옮긴 맵 */
 function shifted(d, what, to) {
   if (what.place) return moveTo(d, place(what.place), to);
+  if (what.item) return moveBit(d, 'item', +what.item, to);
+  if (what.patch) return moveBit(d, 'patch', +what.patch, to);
   const x = copy(d),
     l = x.river.course,
     i = +what.river,
@@ -557,18 +645,34 @@ function sheet() {
     'aria-label': '위에서 본 맵',
   });
   let drag = null;
-  const what = (e) => e.target.closest('[data-place],[data-river]')?.dataset,
-    whereIs = (d, w) => (w.place ? atOf(d, place(w.place)) : d.river.course[+w.river]);
+  const what = (e) => e.target.closest('[data-place],[data-river],[data-item],[data-patch]')?.dataset,
+    whereIs = (d, w) =>
+      w.place
+        ? atOf(d, place(w.place))
+        : w.item
+          ? d.items[+w.item].at
+          : w.patch
+            ? d.patches[+w.patch].at
+            : d.river.course[+w.river],
+    choose = (w) => {
+      if (w.place) picked = w.place;
+      else if (w.item || w.patch) bits.sel = +(w.item ?? w.patch);
+    };
   s.onpointerdown = (e) => {
     const w = what(e);
-    if (!w || e.button || (tool === 'river' && w.place)) return;
+    if (!w && !e.button && able() && (tool === 'item' || tool === 'patch')) {
+      const at = spotOf(doc(), e);
+      if (at[0] >= 0 && at[0] <= 1 && at[1] >= -1.3 && at[1] <= 1) putAt(tool, at);
+      return;
+    }
+    if (!w || e.button) return;
     e.preventDefault();
     s.setPointerCapture(e.pointerId);
     const d = doc(),
       p = spotOf(d, e),
       at = whereIs(d, w);
     drag = { w: { ...w }, d, off: [at[0] - p[0], at[1] - p[1]], x: e.clientX, y: e.clientY, far: false };
-    if (w.place) picked = w.place;
+    choose(w);
     draws();
   };
   s.onpointermove = (e) => {
@@ -584,7 +688,7 @@ function sheet() {
     const { far, w } = drag,
       to = hold;
     drag = null;
-    if (far && to) edit(to, w.place ? `${place(w.place).name} 자리를 옮겼다` : '물길을 굽혔다');
+    if (far && to) edit(to, w.place ? `${place(w.place).name} 자리를 옮겼다` : w.river ? '물길을 굽혔다' : '옮겼다');
     else drawMap(true);
   };
   s.onpointercancel = () => {
@@ -596,13 +700,19 @@ function sheet() {
       to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!w) return;
     if (e.key === 'Enter' && w.place) return pickPlace(w.place);
+    if (e.key === 'Enter' && (w.item || w.patch)) return pickBit(+(w.item ?? w.patch));
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (w.item || w.patch)) {
+      e.preventDefault();
+      choose(w);
+      return dropBit(tool);
+    }
     if (!to) return;
     e.preventDefault();
     const d = doc(),
       at = whereIs(d, w),
       n = e.shiftKey ? 0.03 : 0.006;
-    if (w.place) picked = w.place;
-    const k = w.place ? `[data-place="${w.place}"]` : `[data-river="${w.river}"]`;
+    choose(w);
+    const k = pin(w);
     hold = shifted(d, w, [at[0] + to[0] * n * (d.flip ? -1 : 1), at[1] + to[1] * n]);
     draws();
     s.querySelector(k)?.focus();
@@ -617,9 +727,10 @@ export function drawMap(force) {
   const open = mapOpen(),
     small = innerWidth <= 760;
   document.body.classList.toggle('mapping', open && !small);
-  if (S.ready && told !== open) {
-    told = open;
-    toGame({ type: 'mapping', on: open });
+  const mode = `${open}${tool}`;
+  if (S.ready && told !== mode) {
+    told = mode;
+    toGame({ type: 'mapping', on: open, tool });
   }
   if (!open) $('mapview')?.remove();
   const box = $('mapbox');
@@ -631,6 +742,7 @@ export function drawMap(force) {
     return fit();
   }
   if (picked && !place(picked)) picked = null;
+  if (open && bits.sel != null && !doc()[tool === 'item' ? 'items' : 'patches']?.[bits.sel]) bits.sel = null;
   const key = JSON.stringify([S.gm?.map, S.gm?.maps, S.gm?.look?.season, open, small]);
   if (!force && key === shown && box.children.length) return fit();
   shown = key;
@@ -648,5 +760,6 @@ export function drawMap(force) {
 /** 게임이 새로 뜨면 끌기를 다시 켠다 */
 export const forgetMap = () => {
   told = null;
+  forgetPics();
 };
 addEventListener('resize', () => mapOpen() && drawMap());

@@ -449,6 +449,60 @@ await p.click('[data-panel=map]');
       (e) => e.message,
     );
   check('없는 건물이 적힌 맵은 받지 않는다', odd.includes('없는 건물'), odd);
+  await p.click('[data-maptool=item]');
+  if (await p.locator('#bitno').count()) console.log('건너뜀: 이 판의 게임은 물건과 칠한 땅을 아직 그리지 않는다');
+  else {
+    const near = async (x, v) => {
+        const [a, b] = await p.evaluate(
+          ([x, v]) => {
+            const q = new DOMPoint(x * 210, v * 125).matrixTransform(document.getElementById('mapsvg').getScreenCTM());
+            return [q.x, q.y];
+          },
+          [x, v],
+        );
+        await p.mouse.click(a, b);
+      },
+      n = () => G().map.items.length,
+      shown = (t) => game().evaluate((t) => document.getElementById('scene').innerHTML.includes(t), t);
+    await p.click('[data-thing=tree-cherry]');
+    await near(0.4, 0.45);
+    await says('벚나무 놓기');
+    check('누른 자리에 놓인다', Math.hypot(G().map.items[0].at[0] - 0.4, G().map.items[0].at[1] - 0.45) < 0.01);
+    await drag('[data-item="0"]', 40, 0);
+    await says('옮겼다');
+    check('놓은 물건을 끌어 옮긴다', G().map.items[0].at[0] > 0.42, G().map.items);
+    await p.click('#bitmany');
+    await near(0.33, 0.1);
+    await says('흩뿌렸다');
+    check('여러 개를 흩뿌린다', n() === 7, n());
+    await p.click('[data-thing=tree-pine]');
+    await p.click('.chips.two button:text-is("하나씩")');
+    const f = await p.locator('#frame').boundingBox();
+    await p.mouse.click(f.x + f.width * 0.62, f.y + f.height * 0.75);
+    await says('소나무 놓기');
+    check('게임 화면을 눌러도 놓인다', n() === 8, n());
+    await p.focus('[data-item="7"]');
+    await p.keyboard.press('Delete');
+    await says('치웠다');
+    check('지우기 열쇠로 치운다', n() === 7, n());
+    await p.click('[data-maptool=patch]');
+    await p.click('[data-shape=pond]');
+    await near(0.62, 0.85);
+    await says('못 칠하기');
+    for (let i = 0; i < 4; i++) {
+      await p.fill(`#bitc${i}`, '#7a4fb1');
+      await p.dispatchEvent(`#bitc${i}`, 'change');
+      await nap(300);
+    }
+    await nap(500);
+    check('칠한 땅이 게임에 보인다', await shown('#7a4fb1'));
+    const no = await s.gm.run({ type: 'map_edit', map: { ...G().map, items: [{ k: 'dragon', at: [0.5, 0.2] }] } }).then(
+      () => '',
+      (e) => e.message,
+    );
+    check('게임에 없는 물건은 받지 않는다', no.includes('맞지 않는다'), no);
+    await shot('l11-bits');
+  }
   await p.click('#mapclose');
   await says('맵을 닫고');
   await nap(600);

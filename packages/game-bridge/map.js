@@ -26,6 +26,25 @@ const NAMES = {
   elder: '큰 나무',
   pond: '연못',
 };
+// 놓을 그림과 칠할 땅. 게임이 그 칸을 읽는 판에만 있다. box는 그림이 차지하는 땅의 너비(비율)이다
+const canBits = canMap && typeof mapThings === 'function' && typeof checkBits === 'function';
+function bitKit(W) {
+  if (!canBits) return null;
+  const things = mapThings().map((x) => {
+    const pic = mapPic(x.k, 1);
+    return { ...x, pic, box: +/viewBox="\S+ \S+ (\S+)/.exec(pic)[1] / W };
+  });
+  return {
+    things,
+    tabs: MAPTABS,
+    patches: PATCH7,
+    colors: Object.fromEntries(Object.keys(PATCH7).map((k) => [k, patchColors(k)])),
+    most: MAPFIT,
+    defs: Object.fromEntries(
+      [...new Set(things.map((x) => x.land).filter(Boolean))].map((x) => [x, REGIONS[x].defs(1)]),
+    ),
+  };
+}
 // 작업대에 주는 것: 땅마다의 지금 모습, 옮길 수 있는 것과 처음 자리
 function mapKit() {
   if (!canMap) return null;
@@ -59,6 +78,7 @@ function mapKit() {
       field: [r3(g.at0.field[2] / g.W / 2), r3(g.at0.field[3] / g.L / 2)],
       thick: Array.from({ length: 44 }, (_, i) => r3(FLOW + i / 10)).map((v) => [v, river.wide([0, v * g.L]) / g.W]),
     },
+    bits: bitKit(g.W),
     movable: Object.keys(g.at0).filter((k) => k !== 'huts' && !Array.isArray(g.at0[k][0])),
     huts: g.at0.huts.length,
     roofs: typeof roofs === 'function' ? roofs(0, 1, 2, 3) : {},
@@ -79,6 +99,8 @@ function mapKit() {
         far: k.far ?? null,
         roof: { ...(k.skin ?? {}) },
         move: JSON.parse(JSON.stringify(k.move ?? {})),
+        patches: JSON.parse(JSON.stringify(k.patches ?? [])),
+        items: JSON.parse(JSON.stringify(k.items ?? [])),
       };
     }),
   };
@@ -108,6 +130,11 @@ function putMap(d) {
       Object.keys(d.move.huts ?? {}).some((i) => +i >= kit7.huts))
   )
     deny('이 판의 게임에 없는 건물이 맵에 있다');
+  if (d?.items?.length || d?.patches?.length) {
+    if (!canBits) deny('이 판의 게임은 놓은 물건과 칠한 땅을 아직 그리지 못한다');
+    const no = checkBits(d)[0];
+    if (no) deny(no);
+  }
   for (const [id, k] of Object.entries(scenery)) SCENERY[id] = k;
   map = d;
   if (!d) return;
@@ -128,6 +155,9 @@ function putMap(d) {
   if (diff('trees')) to.trees = d.trees;
   if (diff('far')) to.far = d.far;
   if (diff('roof')) to.skin = d.roof;
+  for (const k of ['patches', 'items'])
+    if (d[k]?.length) to[k] = d[k];
+    else delete to[k];
   to.flip = d.flip;
   to.move = d.move;
   SCENERY[d.base] = to;
@@ -141,7 +171,9 @@ GM.map = ({ map: d }) => {
 };
 // 휜 화면에서 건물을 잡아 끈다. 누른 자리는 게임이 셈해 준다(stage.deco.spot)
 let holding = null,
-  mapping = false;
+  tap = null,
+  mapping = false,
+  tool = 'place';
 const ghost = document.createElement('div');
 ghost.style.cssText =
   'position:fixed;z-index:9999;translate:-50% -135%;padding:3px 9px;border-radius:5px;background:#0a62c4;color:#fff;font:600 14px sans-serif;pointer-events:none;white-space:nowrap';
@@ -150,17 +182,35 @@ const spotAt = (e) => stage.deco.spot(e.clientX, e.clientY).map((v) => v / 1000)
     const i = /^huts(\d)$/.exec(p.k)?.[1];
     return (i ? map.move.huts?.[i] : map.move[p.k]) ?? p.at;
   };
-function setMapping(on) {
+function setMapping(on, to) {
+  tool = to ?? 'place';
   mapping = on && canMap && !!stage.deco?.spot;
   if (!mapping) drop();
 }
+// 끌 수 있는 것들. 물건과 칠한 땅은 차례로 부른다
+const grabs = () =>
+  tool === 'item' || tool === 'patch'
+    ? ((tool === 'item' ? map.items : map.patches) ?? []).map((q, i) => ({
+        k: `${tool}:${i}`,
+        name: tool === 'item' ? (kit7.bits?.things.find((x) => x.k === q.k)?.name ?? '') : PATCH7[q.shape],
+        at: q.at,
+        flat: tool === 'patch',
+        r: q.r,
+      }))
+    : tool === 'river'
+      ? []
+      : kit7.places.map((p) => ({ k: p.k, name: p.name, at: sits(p) }));
 function drop() {
-  holding = null;
+  holding = tap = null;
   ghost.remove();
 }
 const eat = (e) => {
   e.preventDefault();
   e.stopImmediatePropagation();
+};
+const hushClick = () => {
+  addEventListener('click', eat, { capture: true, once: true });
+  setTimeout(() => removeEventListener('click', eat, true), 50);
 };
 addEventListener(
   'pointerdown',
@@ -168,11 +218,19 @@ addEventListener(
     if (!mapping || !map || e.button || busy || visit || !e.target.closest?.('#scene')) return;
     const [x, v] = spotAt(e);
     // 그림은 자리에서 위로 솟으므로 누른 곳보다 앞에 선 것도 찾는다
-    const near = kit7.places
-      .map((p) => ({ p, at: sits(p) }))
-      .filter(({ at }) => Math.abs(at[0] - x) < 0.045 && at[1] - v > -0.03 && at[1] - v < 0.13)
+    const near = grabs()
+      .map((p) => ({ p, at: p.at }))
+      .filter(({ p, at }) =>
+        p.flat
+          ? Math.hypot((at[0] - x) / p.r[0], (at[1] - v) / p.r[1]) < 1
+          : Math.abs(at[0] - x) < (tool === 'item' ? 0.02 : 0.045) && at[1] - v > -0.03 && at[1] - v < 0.13,
+      )
       .sort((a, b) => Math.abs(a.at[0] - x) - Math.abs(b.at[0] - x))[0];
-    if (!near) return;
+    if (!near) {
+      // 빈 곳을 살짝 누르면 놓을 자리로 알리고, 끌면 게임의 화면이 움직인다
+      if (tool === 'item' || tool === 'patch') tap = { id: e.pointerId, x: e.clientX, y: e.clientY, at: [x, v] };
+      return;
+    }
     eat(e);
     holding = { p: near.p, at: near.at, from: [x, v], id: e.pointerId, far: false };
   },
@@ -195,13 +253,21 @@ addEventListener(
 addEventListener(
   'pointerup',
   (e) => {
+    if (tap && e.pointerId === tap.id) {
+      const { x, y, at } = tap;
+      tap = null;
+      if (Math.hypot(e.clientX - x, e.clientY - y) < 6) {
+        hushClick();
+        say('mapspot', { k: '', at: at.map((v) => Math.round(v * 1000) / 1000) });
+      }
+      return;
+    }
     if (!holding || e.pointerId !== holding.id) return;
     eat(e);
     const { p, at, from, far } = holding,
       now = spotAt(e);
     drop();
-    addEventListener('click', eat, { capture: true, once: true });
-    setTimeout(() => removeEventListener('click', eat, true), 50);
+    hushClick();
     say('mapspot', { k: p.k, at: far ? at.map((v, i) => Math.round((v + now[i] - from[i]) * 1000) / 1000) : null });
   },
   true,

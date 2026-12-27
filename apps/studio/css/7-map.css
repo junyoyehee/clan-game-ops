@@ -108,3 +108,51 @@
   padding: 2px;
   cursor: pointer;
 }
+/* 물건과 칠한 땅 */
+#bitpics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+#bitpics button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  height: auto;
+  padding: 4px 2px;
+  font-size: var(--fs-small);
+  line-height: 1.2;
+}
+#bitpics img {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r);
+  background: #a9c77b;
+}
+.mbit {
+  cursor: grab;
+  touch-action: none;
+}
+.mbit.off {
+  pointer-events: none;
+}
+.mbit ellipse {
+  fill: #0a62c4;
+  opacity: 0.55;
+}
+ellipse.mbit,
+rect.mbit {
+  stroke: #0000004d;
+  stroke-width: 0.5;
+}
+ellipse.mbit.on,
+rect.mbit.on {
+  stroke: #0a62c4;
+  stroke-width: 1.5;
+}
+#bitsel {
+  margin-bottom: 12px;
+}

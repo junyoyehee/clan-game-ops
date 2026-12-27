@@ -51,6 +51,8 @@ export async function run(cmd, done) {
     return false;
   }
 }
+const slim = (k) =>
+  k?.bits ? { ...k, bits: { ...k.bits, defs: {}, things: k.bits.things.map(({ pic: _, ...x }) => x) } } : (k ?? null);
 const inGame = async (m) => {
   try {
     await api('/api/game', m);
@@ -79,7 +81,8 @@ addEventListener('message', (e) => {
       S.asked = null;
       for (const v of S.st.values) if (v.value !== v.base) put(v, v.value);
     }
-    inGame({ ...m, kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } });
+    // 놓을 그림은 화면에서만 쓰므로 서버에는 이름만 보낸다
+    inGame({ ...m, maps: slim(m.maps), kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } });
   } else if (m.type === 'mapspot') heardSpot(m);
   else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
   else if (m.type === 'applied') {

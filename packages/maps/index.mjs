@@ -20,7 +20,23 @@ const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x),
   many = (x, n, f) => Array.isArray(x) && x.length === n && x.every(f),
   spot = (x) => many(x, 2, (v) => Number.isFinite(v)) && num(x[0], 0, 1) && num(x[1], -1.3, 1),
   key = (k) => /^[a-z][a-zA-Z0-9]*$/.test(k) && !['constructor', 'prototype'].includes(k);
-const CELLS = ['v', 'id', 'name', 'say', 'base', 'flip', 'season', 'river', 'trees', 'far', 'roof', 'move'];
+const CELLS = [
+  'v',
+  'id',
+  'name',
+  'say',
+  'base',
+  'flip',
+  'season',
+  'river',
+  'trees',
+  'far',
+  'roof',
+  'move',
+  'patches',
+  'items',
+];
+export const MOST = { items: 200, patches: 40 };
 /** 고칠 것이 없으면 null, 아니면 까닭 */
 export function refuseMap(d) {
   if (!obj(d) || d.v !== 1) return '맵 파일이 아니다';
@@ -69,6 +85,34 @@ export function refuseMap(d) {
       k === 'huts' ? obj(v) && Object.entries(v).every(([i, q]) => /^\d$/.test(i) && spot(q)) : key(k) && spot(v);
     if (!ok) return '건물의 자리가 땅을 벗어났다';
   }
+  // 두 칸은 뒤에 생겨 없는 맵도 있다. 게임에 있는 그림인지는 게임이 살핀다
+  const { patches: ps = [], items: is = [] } = d,
+    only = (q, l) => obj(q) && Object.keys(q).every((k) => l.includes(k));
+  if (!Array.isArray(ps) || ps.length > MOST.patches) return `칠한 땅은 ${MOST.patches}곳까지이다`;
+  if (!Array.isArray(is) || is.length > MOST.items) return `물건은 ${MOST.items}개까지이다`;
+  if (
+    !ps.every(
+      (q) =>
+        only(q, ['shape', 'at', 'r', 'color']) &&
+        /^[a-z]{1,12}$/.test(q.shape) &&
+        spot(q.at) &&
+        many(q.r, 2, (v) => num(v, 0.01, 0.6)) &&
+        many(q.color, 4, color),
+    )
+  )
+    return '칠한 땅이 맞지 않는다';
+  if (
+    !is.every(
+      (q) =>
+        only(q, ['k', 'at', 'z', 'flip']) &&
+        typeof q.k === 'string' &&
+        /^[a-z][a-zA-Z0-9-]{0,30}$/.test(q.k) &&
+        spot(q.at) &&
+        (q.z === undefined || num(q.z, 0.4, 2.5)) &&
+        (q.flip === undefined || typeof q.flip === 'boolean'),
+    )
+  )
+    return '놓은 물건이 맞지 않는다';
   return null;
 }
 const copy = (x) => JSON.parse(JSON.stringify(x)),
@@ -77,7 +121,7 @@ const copy = (x) => JSON.parse(JSON.stringify(x)),
 export function startMap(base, taken = []) {
   let n = 1;
   while (taken.includes(`map-${n}`)) n++;
-  const { season, river, trees, far, roof, move, flip } = copy(base);
+  const { season, river, trees, far, roof, move, flip, patches = [], items = [] } = copy(base);
   return {
     v: 1,
     id: `map-${n}`,
@@ -91,6 +135,8 @@ export function startMap(base, taken = []) {
     far,
     roof,
     move,
+    patches,
+    items,
   };
 }
 // ── 자리. 집은 huts0처럼 부른다 ──
@@ -119,6 +165,55 @@ export function moveTo(d, p, at) {
   for (const q of p.with ?? []) {
     const now = atOf(d, q);
     set(q.k, at && keep([now[0] + at[0] - was[0], now[1] + at[1] - was[1]]));
+  }
+  return to;
+}
+// ── 물건과 칠한 땅 ──
+const fit = ([x, v]) => [round(Math.max(0, Math.min(1, x))), round(Math.max(-1.3, Math.min(1, v)))];
+export const addItem = (d, { k, at, ...more }) => ({
+  ...copy(d),
+  items: [...copy(d.items ?? []), { k, at: fit(at), ...more }],
+});
+export const addPatch = (d, { shape, at, color }) => ({
+  ...copy(d),
+  patches: [...copy(d.patches ?? []), { shape, at: fit(at), r: [0.06, 0.07], color: [...color] }],
+});
+/** 놓인 물건(item)이나 칠한 땅(patch)을 옮긴 새 맵 */
+export function moveBit(d, tool, i, at) {
+  const to = copy(d);
+  (tool === 'item' ? to.items : to.patches)[i].at = fit(at);
+  return to;
+}
+/** 물건을 두어도 되는 빈 자리인지 */
+export function freeAt(d, { places, ground }, p) {
+  const f = flowOf(d, ground.thick),
+    of = (k) => places.find((x) => x.k === k),
+    field = of('field'),
+    pond = of('pond');
+  return !(
+    p[0] < 0.02 ||
+    p[0] > 0.98 ||
+    p[1] < -1.26 ||
+    p[1] > 0.98 ||
+    Math.abs(p[0] - f.x(p[1])) < f.wide(p[1]) / 2 + 0.03 ||
+    inside(p, ground.plaza, [PLAZA[0] + 0.02, PLAZA[1] + 0.03]) ||
+    (field && inside(p, atOf(d, field), ground.field, true)) ||
+    (pond && inside(p, atOf(d, pond), POND)) ||
+    places.some((q) => !q.flat && inside(p, atOf(d, q), [0.05, 0.07]))
+  );
+}
+/** 한 자리 둘레에 여러 개를 흩뿌린다. 빈 자리에만 서로 떨어뜨려 놓는다 */
+export function scatter(d, kit, { k, at, n, spread, most = MOST.items, rnd = Math.random }) {
+  const to = copy(d);
+  to.items ??= [];
+  let left = n;
+  for (let i = 0; i < n * 12 && left && to.items.length < most; i++) {
+    const a = rnd() * Math.PI * 2,
+      r = Math.sqrt(rnd()) * spread,
+      p = fit([at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r * 1.6]);
+    if (!freeAt(d, kit, p) || to.items.some((q) => inside(p, q.at, [0.014, 0.022]))) continue;
+    to.items.push({ k, at: p, z: Math.round((0.8 + rnd() * 0.4) * 20) / 20, flip: rnd() < 0.5 });
+    left--;
   }
   return to;
 }
@@ -169,7 +264,8 @@ const inside = (p, at, r, box) => {
     y = Math.abs(p[1] - at[1]) / r[1];
   return box ? x < 1 && y < 1 : Math.hypot(x, y) < 1;
 };
-function faults(d, { places, ground }) {
+const WET = ['duck', 'gull', 'bollard', 'light'];
+function faults(d, { places, ground, bits }) {
   const out = [],
     f = flowOf(d, ground.thick),
     l = places.map((p) => ({ ...p, now: atOf(d, p) })),
@@ -185,6 +281,14 @@ function faults(d, { places, ground }) {
     for (const q of l.slice(i + 1))
       if (!p.flat && !q.flat && Math.abs(x - q.now[0]) < 0.055 && Math.abs(v - q.now[1]) < 0.06)
         add(p, `${q.name} 자리와 겹친다`, q.k);
+  });
+  // 물건은 막지 않고 알리기만 한다. 물에 두어도 되는 것은 게임의 갈래가 아니라 이름으로 가린다
+  (d.items ?? []).forEach((q, i) => {
+    const p = { k: `item:${i}`, name: bits?.things.find((x) => x.k === q.k)?.name ?? '물건' };
+    if (inside(q.at, ground.plaza, PLAZA)) add(p, '비워 둘 가운데에 있다');
+    if (!WET.includes(q.k) && Math.abs(q.at[0] - f.x(q.at[1])) < f.wide(q.at[1]) / 2) add(p, '물 위에 있다');
+    const on = l.find((x) => !x.flat && inside(q.at, x.now, [0.03, 0.035]));
+    if (on) add(p, `${on.name} 자리와 겹친다`);
   });
   return out;
 }
@@ -221,6 +325,8 @@ export function sayMap(a, b, places = []) {
     !same('river') && '물길',
     (!same('trees') || !same('far')) && '나무',
     !same('roof') && '지붕 색',
+    !same('patches') && '땅 칠하기',
+    !same('items') && '물건',
     !same('flip') && '좌우 뒤집기',
     (!same('name') || !same('say')) && '이름과 소개',
   ].filter(Boolean);
@@ -229,7 +335,7 @@ export function sayMap(a, b, places = []) {
 /** 개발팀에 넘길 글. 처음 땅과 다른 칸만 적는다 */
 export function handMap(d, home, bad, commit) {
   const diff = { base: d.base, name: d.name, say: d.say };
-  for (const k of ['flip', 'season', 'river', 'trees', 'far', 'roof', 'move'])
+  for (const k of ['flip', 'season', 'river', 'trees', 'far', 'roof', 'move', 'patches', 'items'])
     if (JSON.stringify(d[k]) !== JSON.stringify(home[k])) diff[k] = d[k];
   return {
     title: `[운영툴] 맵 고치기: ${d.name}`,
