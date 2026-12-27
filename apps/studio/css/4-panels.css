@@ -449,3 +449,25 @@ button.danger {
   color: var(--bad);
   font-weight: 700;
 }
+/* 보따리 */
+#gshelf.bags {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.bag {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pan);
+}
+.bag small {
+  color: var(--dim);
+}
+#bname {
+  flex: 1;
+  min-width: 0;
+}
+#gbag {
+  margin-top: 8px;
+}

@@ -1,4 +1,4 @@
-import { giftDoc, matches, refuseGift, sayItem } from '../packages/gifts/index.mjs';
+import { giftDoc, matches, pour, refuseGift, sayItem, startBags } from '../packages/gifts/index.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -373,4 +373,20 @@ test('이름표 보태기: 같은 칸은 게임의 것이 이긴다', () => {
   });
   assert.equal(under(null, undefined), null);
   assert.deepEqual(under(null, { a: 1 }), { a: 1 });
+});
+
+test('보따리: 합을 보고, 넘치면 조금도 담지 않는다', () => {
+  const groups = [
+      { kind: 'goods', most: 500, items: [{ id: 'food', name: '먹을거리' }] },
+      { kind: 'cloth', most: 10, pick: { lv: [{ id: 1, name: '1단계' }] }, items: [{ id: '3', name: '두루마기' }] },
+    ],
+    bag = (n, id = 'food') => ({ name: '가', items: [{ kind: 'goods', id, n }] }),
+    had = [{ kind: 'goods', id: 'food', n: 300 }];
+  assert.equal(pour(had, bag(200), groups).items[0].n, 500);
+  assert.match(pour(had, bag(201), groups).why, /한도/);
+  assert.equal(had[0].n, 300);
+  assert.match(pour([], bag(1, 'gone'), groups).why, /없는 것/);
+  const l = startBags(groups);
+  assert.ok(l.every((b) => pour([], b, groups).items));
+  assert.deepEqual(l.find((b) => b.id === 'style').items, [{ kind: 'cloth', id: '3', n: 1, lv: 1 }]);
 });

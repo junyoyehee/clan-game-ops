@@ -111,3 +111,77 @@ export function refuseDay(day, now) {
   if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day) return '마지막 날을 다시 고른다';
   return day < dayOf(now) ? '마지막 날이 이미 지났다' : null;
 }
+// ── 선물 보따리 ── 자주 보내는 것을 이름 붙여 담아 둔 것이다. 보낼 때는 담은 것에 풀어 넣으므로, 보낸 뒤에 보따리를 고쳐도 보낸 선물은 그대로다
+export const BAGS = 60; // 모아 둘 수 있는 수
+const KEYS = ['kind', 'id', 'el', 'lv', 'dye'],
+  same = (a, b) => KEYS.every((k) => a[k] === b[k]);
+/** 담은 것에 보따리를 더한다. 하나라도 넘치면 조금도 넣지 않고 까닭을 말한다 */
+export function pour(items, bag, groups) {
+  const out = items.map((x) => ({ ...x }));
+  for (const x of bag.items) {
+    const g = groups.find((k) => k.kind === x.kind),
+      had = out.find((y) => same(x, y)),
+      n = (had?.n ?? 0) + x.n;
+    if (!g?.items.some((i) => i.id === x.id))
+      return { why: `${bag.name}: 지금 게임에 없는 것이 들어 있다. 고친 뒤 담는다` };
+    if (n > g.most) return { why: `${sayItem({ ...x, n }, groups)}: 합이 한도를 넘는다. 한 번에 ${g.most}까지 보낸다` };
+    if (had) had.n = n;
+    else out.push({ ...x });
+  }
+  return out.length > MOST ? { why: `모두 ${out.length}가지다. 한 번에 ${MOST}가지까지 담는다` } : { items: out };
+}
+/** 처음부터 넣어 두는 보따리. 게임에 있는 이름만 담는다. 수는 운영자가 고친다 */
+export function startBags(groups) {
+  const goods = (name, n) => {
+      const g = groups.find((k) => k.kind === 'goods'),
+        it = g?.items.find((i) => i.name === name);
+      return it ? [{ kind: 'goods', id: it.id, n: Math.min(n, g.most) }] : [];
+    },
+    first = (kind) => {
+      const g = groups.find((k) => k.kind === kind),
+        it = g?.items[0];
+      if (!it) return [];
+      const picks = Object.entries(g.pick ?? {}).map(([k, l]) => [k, l[0]?.id]);
+      return [{ kind, id: it.id, n: 1, ...Object.fromEntries(picks) }];
+    };
+  return [
+    [
+      'start',
+      '첫걸음 보따리',
+      '새로 온 마을에',
+      '만나서 반갑다',
+      [goods('먹을거리', 100), goods('나무', 50), goods('약', 3)],
+    ],
+    [
+      'care',
+      '보살핌 보따리',
+      '먹을거리와 약이 모자란 마을에',
+      '힘내라고 보낸다',
+      [goods('약', 3), goods('탕약', 1), goods('먹을거리', 100)],
+    ],
+    ['style', '멋 보따리', '행사에', '', [first('cloth'), first('arm'), first('deco')]],
+    [
+      'feast',
+      '명절 보따리',
+      '명절과 기념일에',
+      '즐거운 명절 보내라',
+      [goods('먹을거리', 100), goods('결속', 10), first('deco')],
+    ],
+    [
+      'sorry',
+      '미안한 보따리',
+      '점검이나 우리 실수에',
+      '불편하게 해서 미안하다',
+      [goods('먹을거리', 100), goods('믿음', 10), goods('약', 3)],
+    ],
+  ]
+    .map(([id, name, use, note, l]) => ({ id, name, use, note, items: l.flat() }))
+    .filter((b) => b.items.length);
+}
+/** 이 브라우저에 적어 둔 것이 보따리의 모양인가 */
+export const isBag = (b) =>
+  !!b &&
+  typeof b === 'object' &&
+  ['id', 'name', 'note'].every((k) => typeof b[k] === 'string') &&
+  Array.isArray(b.items) &&
+  b.items.every((x) => x && typeof x.kind === 'string' && typeof x.id === 'string' && Number.isInteger(x.n) && x.n > 0);

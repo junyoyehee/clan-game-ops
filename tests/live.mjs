@@ -335,7 +335,7 @@ check('되돌리기가 행사에도 듣는다', !G().live);
   await p.click('[data-tab=game]');
   await s.gm.run({ type: 'clear' });
   await p.click('[data-panel=gift]');
-  check('게임이 보낼 수 있는 것을 내놓는다', (await kinds()).length === 10, await kinds());
+  check('게임이 보낼 것 열 묶음을 내놓고 보따리가 함께 있다', (await kinds()).length === 11, await kinds());
   const f0 = save().food,
     c0 = (save().chest ?? []).length,
     tr = look().names;

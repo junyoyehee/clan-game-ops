@@ -286,6 +286,46 @@ await p.click('[data-item=food]');
 await p.click('#gsend');
 await says('우편함에 왔다');
 check('시험 마을에 보내면 진짜 게임에 닿지 않는다', f.calls.length === n);
+// ── 보따리 ──
+{
+  const bag = (name) => p.locator('.bag', { hasText: name }),
+    basket = () => p.textContent('#gbasket');
+  await p.click('[data-gift=bag]');
+  check('처음부터 다섯 보따리가 있다', (await p.locator('.bag').count()) === 5);
+  await bag('첫걸음').getByRole('button', { name: '담기' }).click();
+  await bag('미안한').getByRole('button', { name: '담기' }).click();
+  check('보따리 여럿을 담으면 같은 것은 합친다', (await basket()).includes('먹을거리 × 200'), await basket());
+  await shot(p, 'b1-bags');
+  for (let i = 0; i < 3; i++) await bag('첫걸음').getByRole('button', { name: '담기' }).click();
+  await bag('첫걸음').getByRole('button', { name: '담기' }).click();
+  await says('한도를 넘는다');
+  check('한도를 넘으면 조금도 담지 않는다', (await basket()).includes('먹을거리 × 500'), await basket());
+  const head = await p.textContent('#gbasket li');
+  await p.locator('#gbasket button', { hasText: '앞으로' }).first().click();
+  check('차례를 바꾼다', (await p.textContent('#gbasket li')) !== head);
+  while (await p.locator('#gbasket button', { hasText: '빼기' }).count())
+    await p.locator('#gbasket button', { hasText: '빼기' }).first().click();
+  await bag('첫걸음').getByRole('button', { name: '고치기' }).click();
+  await p.fill('#bname', '새 첫걸음');
+  await p.locator('#gbasket button', { hasText: '빼기' }).first().click();
+  await p.click('#bsave');
+  await says('적어 두었다');
+  check(
+    '고친 보따리가 남고 담은 것은 비워진다',
+    !(await bag('새 첫걸음').textContent()).includes('먹을거리 ×') && (await basket()).includes('아직 없다'),
+  );
+  await bag('새 첫걸음').getByRole('button', { name: '복사' }).click();
+  await bag('새 첫걸음 사본').getByRole('button', { name: '보관' }).click();
+  check(
+    '복사하고 보관한다',
+    (await p.locator('.bag').count()) === 5 && (await p.textContent('#gshelf')).includes('보관한 보따리 1개'),
+  );
+  await bag('보살핌').getByRole('button', { name: '담기' }).click();
+  await p.click('#gsend');
+  await says('우편함에 왔다');
+  check('보따리를 시험 마을에 보내 본다', (await basket()).includes('아직 없다'));
+  await p.click('[data-gift=goods]');
+}
 // 이 화면에서 온 것이 아니면 보내지 못한다
 const raw = (h) =>
   fetch(s.studio + '/api/service/history', {

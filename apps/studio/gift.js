@@ -1,4 +1,5 @@
 // 선물 보내기 판. 받을 곳을 고르고, 보낼 것을 담고, 시험 마을에 보내 본다. 보낼 수 있는 것의 목록은 게임이 내놓는다
+import { openBags } from './bags.js';
 import { openReal } from './gift-real.js';
 import { BY, MOST, giftDoc, matches, sayItem } from '/gifts.mjs';
 export function openGift({ h, btn, $, run, say, names, groups, homes, page, service, again }) {
@@ -30,6 +31,20 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
     opts,
     changed: () => basket(),
     again: () => again(),
+  });
+  const bags = openBags({
+    h,
+    btn,
+    $,
+    say,
+    g,
+    groups,
+    redraw: () => {
+      if ($('gnote')) $('gnote').value = g.note;
+      if (kind === 'bag') shelf();
+      $('gbag')?.replaceChildren(...bags.foot());
+      basket();
+    },
   });
   function put(x, n) {
     const top = groups().find((k) => k.kind === x.kind).most,
@@ -79,11 +94,22 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
     $('gcount').textContent = g.items.length ? `담은 것 ${g.items.length}가지` : '담은 것';
     $('gbasket').replaceChildren(
       ...(g.items.length
-        ? g.items.map((x) =>
+        ? g.items.map((x, i) =>
             h(
               'li',
               { class: 'row' },
               h('span', { style: 'flex:1' }, sayItem(x, groups())),
+              i
+                ? btn(
+                    '앞으로',
+                    () => {
+                      g.items = [...g.items];
+                      [g.items[i - 1], g.items[i]] = [g.items[i], g.items[i - 1]];
+                      basket();
+                    },
+                    { 'aria-label': `${sayItem(x, groups())} 앞으로` },
+                  )
+                : null,
               btn(
                 '빼기',
                 () => {
@@ -99,6 +125,14 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
     place();
   }
   function shelf() {
+    $('gshelf').classList.toggle('bags', kind === 'bag');
+    if (kind === 'bag') {
+      document
+        .querySelectorAll('[data-gift]')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gift === 'bag')));
+      $('gpick').replaceChildren();
+      return $('gshelf').replaceChildren(...bags.shelf(find.replace(/\s+/g, '')));
+    }
     const k = group(),
       q = find.replace(/\s+/g, ''),
       l = k.items.filter((x) => (x.name + x.note).replace(/\s+/g, '').includes(q)),
@@ -253,7 +287,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
           h(
             'div',
             { class: 'chips' },
-            groups().map((k) =>
+            [{ kind: 'bag', name: '보따리' }, ...groups()].map((k) =>
               btn(
                 k.name,
                 () => {
@@ -282,6 +316,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
           h('div', { id: 'gshelf' }),
           h('h3', { id: 'gcount' }),
           h('ul', { id: 'gbasket' }),
+          h('div', { id: 'gbag' }, bags.foot()),
           h('h3', {}, '3. 전하는 말'),
           label(
             '보내는 이',
