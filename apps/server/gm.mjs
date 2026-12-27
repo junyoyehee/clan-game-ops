@@ -34,7 +34,7 @@ export async function openGm(first, commit, path, { send, wait = 8000 }) {
       const s = t === 'back' && d.snaps.find((x) => x.id === cmd.id); if (t === 'back' && !s) throw new Refused('없는 마을이다');
       const what = s ? `찍어 둔 마을로: ${s.name}` : '처음 마을로', r = await ask({ type: 'load', world: s ? s.world : first() }); push(what, r, event); d.event = null; took(r); note(who, what);
     } else if (t === 'event_open' || t === 'event_step') {
-      const e = findEvent(t === 'event_open' ? cmd.id : d.event?.id); if (!e) throw new Refused(t === 'event_open' ? '게임에 없는 행사이다' : '먼저 행사를 연다');
+      const e = findEvent(cmd.id ?? (t === 'event_step' ? d.event?.id : null)); if (!e) throw new Refused(t === 'event_open' ? '게임에 없는 행사이다' : '어느 행사인지 고른다');
       const step = e.steps.find((s) => s.id === (t === 'event_open' ? 'start' : cmd.step)); if (!step) throw new Refused('모르는 때이다');
       const r = await ask({ type: 'gm', cmd: { type: 'date', day: step.day } }), what = `${e.name}: ${step.name}`; push(what, r, event); took(r);
       d.event = { id: e.id, step: step.id, checks: { ...(event?.id === e.id ? event.checks : {}) } }; d.event.checks[step.id] = judge(step, r.look.saw, bare(r.before) === bare(r.after)); note(who, `${what} (${step.day})`, d.event.checks[step.id].ok);

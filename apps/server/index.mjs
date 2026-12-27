@@ -24,7 +24,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
   const pages = []; const push = (r, type, x) => r.write(`event: ${type}\ndata: ${JSON.stringify(x)}\n\n`), tell = (type, x) => pages.forEach((r) => push(r, type, x));
   const gm = await openGm(() => ({ save: { ...game.save, savedAt: Date.now() }, off: 0, wx: null }), game.commit, join(c.work, 'village.json'), { send: (m) => { const r = pages.at(-1); if (!r) return false; push(r, 'game', m); return true; } });
   engine ??= openClaude({ command: c.claude, dir: join(c.work, 'agent') });
-  const talk = await engine.installed(), team = openTeam({ engine, gm, customers: openCustomers(), tell, url: () => studio + '/mcp' });
+  const talk = await engine.installed(), team = openTeam({ engine, gm, customers: openCustomers(undefined, { strict: c.strict }), tell, url: () => studio + '/mcp' });
   const whole = () => ({ gm: gm.state(), ...team.state(), engine: talk });
   const listen = (port, handler) => new Promise((ok, no) => { const s = createServer((q, r) => handler(q, r).catch((e) => { const soft = e instanceof Refused; if (!soft) console.error(e); json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' }); })); s.on('error', no); s.listen(port, HOST, () => { servers.push(s); ok(`http://${HOST}:${s.address().port}`); }); });
   const json = (r, code, x) => { if (r.headersSent) return r.end(); r.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); r.end(JSON.stringify(x)); };

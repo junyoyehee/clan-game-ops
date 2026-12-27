@@ -30,8 +30,10 @@ addEventListener('message', (e) => {
   } else say(m.why);
 });
 const live = new EventSource('/api/live'), hear = (type, f) => live.addEventListener(type, (e) => f(JSON.parse(e.data)));
-hear('whole', (x) => { gm = x.gm; team = { ...team, ...x }; drawGm(); drawTeam(); });
-hear('gm', (x) => { gm = x; drawGm(); });
+// 대화로 다른 행사를 열면 행사 판도 그것을 보여 준다
+const takeGm = (x) => { if (x?.event && x.event.id !== gm?.event?.id) shownEvent = x.event.id; gm = x; };
+hear('whole', (x) => { takeGm(x.gm); team = { ...team, ...x }; drawGm(); drawTeam(); });
+hear('gm', (x) => { takeGm(x); drawGm(); });
 hear('game', (m) => { if (ready) toGame(m); else inGame({ tag: TAG, type: 'no', n: m.n, why: '게임이 아직 뜨는 중이다. 잠시 뒤에 다시 한다' }); });
 hear('chat', (m) => { if (!team.chat.some((x) => x.id === m.id)) team.chat.push(m); drawTeam(); }); hear('event', (e) => { team.events.push(e); team.working = !['finished', 'failed'].includes(e.type) && (team.working || e.type === 'started'); drawTeam(); }); hear('idle', () => { team.working = false; drawTeam(); });
 live.onerror = () => say('서버와 끊겼다. 다시 잇는 중이다');
@@ -59,10 +61,10 @@ function agentPanel() {
   const a = TEAM.find((x) => x.id === to); return [h('h2', {}, a.name), h('p', {}, a.job), h('h3', {}, '쓸 수 있는 도구'), h('ul', {}, a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, TOOLS[t].name))), h('h3', {}, '아직 만들지 않은 도구'), h('ul', {}, a.tools.filter((t) => TOOLS[t].soon).map((t) => h('li', { class: 'dim' }, TOOLS[t].name + (TOOLS[t].ask ? ' (사람이 허락)' : ''))))];
 }
 function eventPanel() {
-  const e = findEvent(gm?.event?.id ?? shownEvent), on = gm?.event?.id === e.id, checks = on ? gm.event.checks : {};
-  return [h('div', { class: 'row' }, EVENTS.map((x) => btn(x.name, () => { shownEvent = x.id; drawGm(); }, { 'aria-pressed': String(x.id === e.id), disabled: !!gm?.event && x.id !== e.id }))), h('h2', { style: 'margin-top:12px' }, e.name), h('dl', { class: 'pairs' }, h('dt', {}, '기간'), h('dd', {}, `${day(e.start + 'T12:00')} ~ ${day(e.end + 'T12:00')}`), h('dt', {}, '맵'), h('dd', {}, e.place), h('dt', {}, '보상'), h('dd', {}, e.reward)),
+  const e = findEvent(shownEvent ?? gm?.event?.id ?? EVENTS[0].id), on = gm?.event?.id === e.id, checks = on ? gm.event.checks : {};
+  return [h('div', { class: 'row' }, EVENTS.map((x) => btn(x.name, () => { shownEvent = x.id; drawGm(); }, { 'aria-pressed': String(x.id === e.id) }))), h('h2', { style: 'margin-top:12px' }, e.name), h('dl', { class: 'pairs' }, h('dt', {}, '기간'), h('dd', {}, `${day(e.start + 'T12:00')} ~ ${day(e.end + 'T12:00')}`), h('dt', {}, '맵'), h('dd', {}, e.place), h('dt', {}, '보상'), h('dd', {}, e.reward)),
     h('div', { class: 'row' }, on ? btn('행사 멈추기', () => run({ type: 'event_stop' }, '행사를 멈추고 오늘로 돌아왔다'), { id: 'evstop' }) : btn('시험 마을에서 열기', () => run({ type: 'event_open', id: e.id }, `${e.name}을 열었다`), { id: 'evopen', class: 'main' })),
-    h('h3', {}, '앞당겨 보기'), h('ul', { id: 'steps' }, e.steps.map((s) => { const c = checks[s.id], now = on && gm.event.step === s.id; return h('li', { class: 'step' + (now ? ' now' : ''), 'data-step': s.id }, h('span', {}, h('b', {}, s.name), h('small', {}, ` ${day(s.day + 'T12:00')}`)), btn(now ? '보는 중' : '그날로', () => run({ type: 'event_step', step: s.id }, `${s.name}의 모습이다`), { disabled: !on || now }), h('div', {}, c ? c.rows.map((r) => h('div', { class: r.ok ? 'ok' : 'no' }, `${r.ok ? '✓' : '✗'} ${r.name}`)) : h('span', { class: 'wait' }, '아직 보지 않았다'))); })),
+    h('h3', {}, '앞당겨 보기'), h('ul', { id: 'steps' }, e.steps.map((s) => { const c = checks[s.id], now = on && gm.event.step === s.id; return h('li', { class: 'step' + (now ? ' now' : ''), 'data-step': s.id }, h('span', {}, h('b', {}, s.name), h('small', {}, ` ${day(s.day + 'T12:00')}`)), btn(now ? '보는 중' : '그날로', () => run({ type: 'event_step', id: e.id, step: s.id }, `${s.name}의 모습이다`), { disabled: now }), h('div', {}, c ? c.rows.map((r) => h('div', { class: r.ok ? 'ok' : 'no' }, `${r.ok ? '✓' : '✗'} ${r.name}`)) : h('span', { class: 'wait' }, '아직 보지 않았다'))); })),
     h('p', { class: 'dim' }, '점검은 게임이 그날 스스로 내놓은 것을 견준다. 모습이 보기 좋은지는 사람이 본다.')];
 }
 function drawGm() {

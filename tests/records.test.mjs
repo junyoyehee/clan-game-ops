@@ -19,4 +19,8 @@ test('이벤트: 만든 담당은 점검할 수 없고, 점검이 모두 되어�
   for (const c of ['start', 'reward', 'end']) e = await r.check(e.id, e.version, c, true, '', bot('lead')); e = await r.approve(e.id, e.version, kim); assert.ok(e.approved); e = await r.edit(e.id, e.version, { reward: '꽃' }, bot('event')); assert.deepEqual([e.checks, e.approved], [{}, null]);
   await assert.rejects(r.edit(e.id, e.version, { admin: 1 }, kim), /넣을 수 없는/);
 });
+test('개발 중에는 절차를 꺼도 기록은 남는다', async (t) => {
+  const d = mkdtempSync(join(tmpdir(), 'rec-')); t.after(() => rmSync(d, { recursive: true, force: true })); const r = openRecords(fileStore(d), { strict: false });
+  let e = await r.create('event', { title: '시험 잔치' }, bot('event')); await r.edit(e.id, 1, { reward: '등불' }, bot('event')); e = await r.check(e.id, 1, 'start', true, '', bot('event')); assert.ok(e.checks.start.ok); e = await r.finish(e.id, 1, bot('event')); assert.equal(e.state, 'opened'); assert.equal(e.log.length, 4);
+});
 test('넘기는 글에 원문과 연락처가 섞이면 막는다', () => { const b = ['저는 어제 저녁부터 배가 전혀 움직이지 않아요']; assert.equal(leaks('배를 눌러도 떠나지 않는다', b), null); assert.ok(leaks('이용자 말: 어제 저녁부터 배가 전혀 움직이지', b)); assert.ok(leaks('a@b.co', [])); assert.ok(leaks('010-1234-5678', [])); });

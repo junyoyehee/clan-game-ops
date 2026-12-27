@@ -12,7 +12,7 @@ export function toolsOf(agent, { gm, customers }) {
   for (const [k, c] of Object.entries(COMMANDS)) add('gm', 'gm_' + k, `${c.name}. ${c.hint}`, box(c.args), (a) => { const cmd = { ...a, type: k }, no = Object.hasOwn(a, 'type') ? '모르는 칸 type' : refuseGm(cmd); if (no) throw new Refused(no); return gm.run(cmd, who.name); });
   add('gm', 'undo', '마지막 GM 명령을 되돌린다', none, () => gm.run({ type: 'undo' }, who.name)); add('gm', 'snap', '지금 마을을 찍어 둔다', box({ name: { type: 'string', maxLength: 30 } }), (a) => gm.run({ type: 'snap', name: a.name }, who.name));
   add('rehearse', 'event_open', `행사를 시작하는 날로 옮겨 연다. ${EVENTS.map((e) => `${e.id}: ${e.name}`).join(', ')}`, box({ id: { type: 'string', enum: EVENTS.map((e) => e.id) } }), (a) => gm.run({ type: 'event_open', id: a.id }, who.name));
-  add('rehearse', 'event_step', '열린 행사의 다른 때로 간다. 그때의 점검 결과가 돌아온다', box({ step: { type: 'string', enum: EVENTS[0].steps.map((s) => s.id) } }), (a) => gm.run({ type: 'event_step', step: a.step }, who.name));
+  add('rehearse', 'event_step', '행사의 어느 때로 바로 간다. 열려 있지 않으면 연다. 그때의 점검 결과가 돌아온다', box({ id: { type: 'string', enum: EVENTS.map((e) => e.id) }, step: { type: 'string', enum: EVENTS[0].steps.map((s) => s.id) } }), (a) => gm.run({ type: 'event_step', id: a.id, step: a.step }, who.name));
   add('rehearse', 'event_stop', '행사를 멈추고 진짜 오늘로 돌아온다', none, () => gm.run({ type: 'event_stop' }, who.name));
   add('read_customers', 'read_customers', '분석하려고 고객의 글을 읽는다. 이름과 연락처는 가려져 있다. fake가 참이면 지어낸 시험 자료이다', none, () => customers.forAgent());
   return l;

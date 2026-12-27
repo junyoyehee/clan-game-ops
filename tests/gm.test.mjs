@@ -19,12 +19,12 @@ test('게임이 거절하거나 답이 없으면 마을과 기록을 그대로 �
   await assert.rejects((await fake(t, { off: true })).gm.run({ type: 'clear' }), /열려 있지/); await assert.rejects((await fake(t, { dumb: true })).gm.run({ type: 'clear' }), /답하지/);
 });
 test('행사는 열고, 때를 옮기고, 멈추고, 되돌릴 수 있다', async (t) => {
-  const { gm, heard } = await fake(t); await assert.rejects(gm.run({ type: 'event_step', step: 'last' }), /먼저/); await assert.rejects(gm.run({ type: 'event_open', id: 'halloween' }), /없는 행사/);
+  const { gm, heard } = await fake(t); await assert.rejects(gm.run({ type: 'event_step', step: 'last' }), /어느 행사/); await assert.rejects(gm.run({ type: 'event_open', id: 'halloween' }), /없는 행사/);
   let s = await gm.run({ type: 'event_open', id: 'yule' }); assert.equal(heard.at(-1).cmd.day, '2026-12-18'); assert.equal(s.event.checks.start.ok, true); s = await gm.run({ type: 'event_step', step: 'after' }); assert.equal(s.event.checks.after.ok, false); assert.equal(s.log.at(-1).ok, false);
-  s = await gm.run({ type: 'event_stop' }); assert.equal(s.event, null); s = await gm.run({ type: 'undo' }); assert.equal(s.event.step, 'after');
+  s = await gm.run({ type: 'event_step', id: 'dawn', step: 'middle' }); assert.deepEqual([s.event.id, s.event.step], ['dawn', 'middle']); s = await gm.run({ type: 'undo' }); assert.equal(s.event.id, 'yule'); s = await gm.run({ type: 'event_stop' }); assert.equal(s.event, null); s = await gm.run({ type: 'undo' }); assert.equal(s.event.step, 'after');
   assert.equal(judge(EVENTS[0].steps[1], LOOK.saw, false).ok, false); // 저장이 바뀌었으면 보상이 새어 들어온 것이다
 });
-test('고객 자료는 에이전트에게 가려서 준다', async () => { const c = openCustomers(), t = JSON.stringify(await c.forAgent()); assert.ok(!/@|010-|지어낸 이름/.test(t)); assert.ok((await c.forPerson())[0].name); assert.deepEqual(Object.keys(c).sort(), ['forAgent', 'forPerson']); });
+test('고객 자료는 에이전트에게 가려서 준다', async () => { const c = openCustomers(), t = JSON.stringify(await c.forAgent()); assert.ok(!/@|010-|지어낸 이름/.test(t)); assert.ok((await c.forPerson())[0].name); const real = { id: 'r', name: '시험', contact: '', topic: '', at: '', body: '시험 a@b.co' }, off = await openCustomers(async () => [real, { ...real, fake: true }], { strict: false }).forAgent(); assert.ok(!off[0].body.includes('@')); assert.ok(off[1].body.includes('@')); assert.deepEqual(Object.keys(c).sort(), ['forAgent', 'forPerson']); });
 test('담당은 부탁하는 동안만, 자기 도구만 쓴다', async (t) => {
   const { gm } = await fake(t), told = [], calls = []; let team, key;
   const engine = { ask: async (o) => { key = o.key; const mcp = (method, params, id = 1) => team.mcp(`Bearer ${o.key}`, { jsonrpc: '2.0', id, method, params }); calls.push(await mcp('initialize', {}), await mcp('tools/list'), await mcp('tools/call', { name: 'gm_give', arguments: { what: 'food', n: 7 } }), await mcp('tools/call', { name: 'gm_give', arguments: { what: 'food', n: 7, type: 'fresh' } }), await mcp('tools/call', { name: 'read_customers', arguments: {} })); o.onText('했다'); return { session: 's1' }; } };
