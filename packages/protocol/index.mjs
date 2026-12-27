@@ -3,7 +3,7 @@ export const TAG = 'clan-ops/2';
 const num = (x) => typeof x === 'number' && Number.isFinite(x),
   text = (x) => typeof x === 'string' && x.length < 500,
   obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-// 마을 한 벌: save는 저장본, off는 바꾼 날짜의 차이(밀리초), wx는 바꾼 날씨와 그 계절(skin은 날씨의 모습), live는 고친 행사와 공지(없으면 게임에 적힌 그대로)
+// 마을 한 벌: save는 저장본, off는 바꾼 날짜의 차이(밀리초), wx는 바꾼 날씨와 그 계절(skin은 날씨의 모습), live는 고친 행사와 공지(없으면 게임에 적힌 그대로), map은 입혀 둔 맵 파일
 export const isWorld = (w) =>
   obj(w) &&
   obj(w.save) &&
@@ -11,18 +11,25 @@ export const isWorld = (w) =>
   Array.isArray(w.save.people) &&
   num(w.off) &&
   (w.wx === null || (obj(w.wx) && text(w.wx.to) && num(w.wx.turn) && (w.wx.skin == null || text(w.wx.skin)))) &&
-  (w.live == null || obj(w.live));
+  (w.live == null || obj(w.live)) &&
+  (w.map == null || obj(w.map));
 const TO_GAME = {
   set: (m) => /^[A-Z][A-Z_]+(\.\w+)+$/.test(m.id) && num(m.value),
   gm: (m) => num(m.n) && obj(m.cmd) && text(m.cmd.type),
+  mapping: (m) => typeof m.on === 'boolean',
   load: (m) => num(m.n) && isWorld(m.world),
 };
 const TO_STUDIO = {
-  ready: (m) => obj(m.look) && (m.kit == null || obj(m.kit)) && (m.gifts == null || Array.isArray(m.gifts)),
+  ready: (m) =>
+    obj(m.look) &&
+    (m.kit == null || obj(m.kit)) &&
+    (m.gifts == null || Array.isArray(m.gifts)) &&
+    (m.maps == null || obj(m.maps)),
   applied: (m) => text(m.id) && num(m.value) && num(m.zoom),
   failed: (m) => text(m.id) && text(m.why),
   error: (m) => text(m.why),
   did: (m) => num(m.n) && isWorld(m.before) && isWorld(m.after) && obj(m.look),
+  mapspot: (m) => text(m.k) && (m.at === null || (Array.isArray(m.at) && m.at.length === 2 && m.at.every(num))),
   no: (m) => num(m.n) && text(m.why),
   kept: (m) => isWorld(m.world) && obj(m.look),
 };

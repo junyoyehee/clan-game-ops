@@ -15,6 +15,7 @@ export const SHARED = {
   gm: 'packages/gm/index.mjs',
   events: 'packages/events/index.mjs',
   gifts: 'packages/gifts/index.mjs',
+  maps: 'packages/maps/index.mjs',
   sheet: 'packages/schema/sheet.mjs',
 };
 const page = (list, type) => Object.fromEntries(list.map(([url, file]) => [url, [file, type]]));

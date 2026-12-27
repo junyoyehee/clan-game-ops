@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { COMMANDS, refuseGm, sayGm } from '../../packages/gm/index.mjs';
 import { LIVE, OLD, changeLive, judge, planOf, sayBad, sayLive } from '../../packages/events/index.mjs';
 import { matches, refuseGift, sayItem, sayTo } from '../../packages/gifts/index.mjs';
+import { MAPCMDS, OLDER, SHELF, refuseMap, sayMap, startMap } from '../../packages/maps/index.mjs';
 import { isWorld } from '../../packages/protocol/index.mjs';
 import { Refused } from './draft.mjs';
 const KEEP = 20,
@@ -17,7 +18,8 @@ const bare = (w) => {
 export async function openGm(first, commit, path, { send, wait = 8000, events: own = null, now = () => new Date() }) {
   own ??= OLD;
   let kit = null,
-    gifts = [];
+    gifts = [],
+    maps = null;
   let d = { commit, world: first(), past: [], next: [], snaps: [], log: [], event: null, rev: 0 },
     look = null,
     seq = 0,
@@ -31,6 +33,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     if (e.code !== 'ENOENT') throw e;
   }
   d.rev ??= 0;
+  d.maps ??= [];
   const list = () => planOf(d.world.live?.events ?? own, now()),
     findEvent = (id) => list().find((e) => e.id === id),
     mine = (w) => JSON.stringify(w.live ?? null);
@@ -51,6 +54,8 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     log: d.log.slice(-60),
     event: d.event && { id: d.event.id, step: d.event.step, checks: d.event.checks },
     events: list(),
+    map: d.world.map ?? null,
+    maps: d.maps.map(({ id, at, old, doc }) => ({ id, at, name: doc.name, base: doc.base, old: old.length })),
     live: d.world.live ? { ...d.world.live, rev: d.rev } : null,
   });
   const note = (who, what, ok = true) => {
@@ -118,7 +123,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
       d.snaps = d.snaps.slice(-SNAPS);
       note(who, `찍어 두기: ${name}`);
     } else if (t === 'back' || t === 'fresh') {
-      const hold = (w) => ({ ...w, live: d.world.live ?? null }),
+      const hold = (w) => ({ ...w, live: d.world.live ?? null, map: d.world.map ?? null }),
         s = t === 'back' && d.snaps.find((x) => x.id === cmd.id);
       if (t === 'back' && !s) throw new Refused('없는 마을이다');
       const what = s ? `찍어 둔 마을로: ${s.name}` : '처음 마을로',
@@ -163,6 +168,57 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
       push(what, r, event);
       took(r);
       note(who, what);
+    } else if (MAPCMDS.includes(t)) {
+      const now7 = d.world.map ?? null,
+        stamp = now().toISOString(),
+        kept = d.maps.find((x) => x.id === cmd.id),
+        wear = async (doc, what) => {
+          const no = doc && refuseMap(doc);
+          if (no) throw new Refused(no);
+          const r = await ask({ type: 'gm', cmd: { type: 'map', map: doc } });
+          push(what, r, event);
+          took(r);
+          note(who, what);
+        };
+      if (t === 'map_open') {
+        const base = maps?.bases.find((b) => b.id === cmd.base);
+        if (!base) throw new Refused('게임에 없는 땅이다');
+        const doc = startMap(
+          base,
+          d.maps.map((x) => x.id),
+        );
+        await wear(doc, `맵 열기: ${doc.name}`);
+      } else if (t === 'map_edit') {
+        if (!now7) throw new Refused('열린 맵이 없다');
+        const no = refuseMap(cmd.map);
+        if (no) throw new Refused(no);
+        if (cmd.map.id !== now7.id || cmd.map.base !== now7.base) throw new Refused('지금 열린 맵이 아니다');
+        await wear(cmd.map, sayMap(now7, cmd.map, maps?.places));
+      } else if (t === 'map_file')
+        await wear(cmd.map ?? {}, `맵 파일 열기: ${String(cmd.map?.name ?? '').slice(0, 12)}`);
+      else if (t === 'map_close') {
+        if (!now7) throw new Refused('열린 맵이 없다');
+        await wear(null, `맵 닫기: ${now7.name}`);
+      } else if (t === 'map_save') {
+        if (!now7) throw new Refused('열린 맵이 없다');
+        const had = d.maps.find((x) => x.id === now7.id);
+        if (!had && d.maps.length >= SHELF) throw new Refused(`맵은 ${SHELF}개까지 모아 둔다. 쓰지 않는 것을 지운다`);
+        if (had && JSON.stringify(had.doc) !== JSON.stringify(now7))
+          had.old = [{ at: had.at, doc: had.doc }, ...had.old].slice(0, OLDER);
+        if (had) Object.assign(had, { at: stamp, doc: now7 });
+        else d.maps.push({ id: now7.id, at: stamp, doc: now7, old: [] });
+        note(who, `맵 저장: ${now7.name}`);
+      } else {
+        if (!kept) throw new Refused('없는 맵이다');
+        if (t === 'map_load') {
+          const v = cmd.old == null ? kept : kept.old[cmd.old];
+          if (!v) throw new Refused('없는 판이다');
+          await wear(v.doc, `맵 열기: ${v.doc.name}${cmd.old == null ? '' : ` (${cmd.old + 1}번 앞의 판)`}`);
+        } else {
+          d.maps = d.maps.filter((x) => x !== kept);
+          note(who, `맵 지우기: ${kept.doc.name}`);
+        }
+      }
     } else if (t === 'gift') {
       const g = cmd.gift,
         no = refuseGift(g);
@@ -212,6 +268,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     } else if (m.type === 'ready') {
       look = m.look;
       gifts = m.gifts ?? [];
+      maps = m.maps ?? null;
       if (m.kit) kit = { arts: m.kit.arts, icons: Object.keys(m.kit.icons ?? {}), tabs: m.kit.tabs };
     } else if (m.type === 'kept' && !busy) {
       d.world = m.world;

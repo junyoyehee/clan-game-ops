@@ -1,0 +1,110 @@
+/* 맵 제작기: 게임 옆에 서는 전체 그림과 색 고르기 */
+.chips.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+#mapview {
+  overflow: hidden;
+  background: var(--pan);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pan);
+  box-shadow: var(--sh-pan);
+}
+#mapsvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.mapping {
+  --plan: min(37%, 420px);
+}
+.mapping #mapview {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  bottom: 0;
+  width: var(--plan);
+}
+.mapping #gametab {
+  right: calc(var(--plan) + 12px);
+}
+#mapbox #mapview {
+  margin: 8px 0;
+  aspect-ratio: 210/298;
+}
+#mapsvg text {
+  text-anchor: middle;
+  font-size: 5.8px;
+  font-weight: 600;
+  fill: #1c1d1f;
+  pointer-events: none;
+}
+#mapsvg .mnote {
+  font-size: 5px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.mplace {
+  cursor: grab;
+  touch-action: none;
+}
+.mplace rect {
+  fill: #fffdf5;
+  stroke: #4a4d52;
+  stroke-width: 0.5;
+}
+.mplace:hover rect {
+  stroke: #0a62c4;
+  stroke-width: 1;
+}
+.mplace.bad rect {
+  fill: #ffe1de;
+  stroke: #b3261e;
+  stroke-width: 1;
+}
+#mapsvg .mplace.bad text {
+  fill: #8f1d17;
+}
+.mplace.on rect {
+  fill: #0a62c4;
+  stroke: #fff;
+  stroke-width: 1;
+}
+#mapsvg .mplace.on text {
+  fill: #fff;
+}
+.mplace.off {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.mdot {
+  fill: #0a62c4;
+  stroke: #fff;
+  stroke-width: 1.2;
+  cursor: grab;
+  touch-action: none;
+}
+#mapsvg :focus-visible {
+  outline: 1.5px solid #0a62c4;
+  outline-offset: 1px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.swatch {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  font-size: var(--fs-small);
+  color: var(--dim);
+  text-align: center;
+  line-height: 1.25;
+}
+.swatch input {
+  width: 100%;
+  height: 30px;
+  padding: 2px;
+  cursor: pointer;
+}

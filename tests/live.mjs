@@ -401,6 +401,60 @@ check('되돌리기가 행사에도 듣는다', !G().live);
     !toolsOf('lead', { gm: s.gm, customers: null }).some((t) => /gift/.test(t.name)),
   );
 }
+// ── 맵 ──
+await p.click('[data-panel=map]');
+{
+  const game = () => p.frames().find((f) => f !== p.mainFrame()),
+    skin = () => game().evaluate(() => document.getElementById('scene').innerHTML.includes('#7a4fb0')),
+    drag = async (sel, dx, dy) => {
+      const r = await p.locator(sel).boundingBox();
+      await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(r.x + r.width / 2 + dx / 2, r.y + r.height / 2 + dy / 2);
+      await p.mouse.move(r.x + r.width / 2 + dx, r.y + r.height / 2 + dy);
+      await p.mouse.up();
+    };
+  await p.click('[data-base]:nth-child(2)');
+  await says('사본을 열었다');
+  const base = G().map;
+  await drag('[data-place=school]', -40, 40);
+  await says('자리를 옮겼다');
+  check('전체 그림에서 끌면 자리가 바뀐다', G().map.move.school?.[0] < 0.325, G().map.move);
+  await p.focus('[data-place=school]');
+  const x0 = G().map.move.school[0];
+  for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight');
+  await says('조금 옮겼다');
+  check('화살표를 여러 번 눌러도 다 옮겨진다', Math.abs(G().map.move.school[0] - x0 - 0.018) < 0.002, G().map.move);
+  await p.click('[data-maptool=river]');
+  await drag('[data-river="8"]', -40, 0);
+  await says('물길을 굽혔다');
+  check('물길의 점이 옮겨진다', G().map.river.course[8][0] < base.river.course[8][0]);
+  await p.click('[data-fold="지붕"] summary');
+  const was = await skin();
+  await p.fill('#croof', '#7a4fb0');
+  await p.dispatchEvent('#croof', 'change');
+  await says('지붕을 칠했다');
+  await nap(600);
+  check('지붕 색이 게임에 보인다', !was && (await skin()));
+  await p.click('#mapsave');
+  await says('저장했다');
+  check('모아 둔 맵에 남는다', G().maps.length === 1);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await nap(300);
+  await shot('l10-map');
+  const odd = await s.gm
+    .run({ type: 'map_edit', map: { ...G().map, move: { ...G().map.move, nowhere: [0.5, 0.5] } } })
+    .then(
+      () => '',
+      (e) => e.message,
+    );
+  check('없는 건물이 적힌 맵은 받지 않는다', odd.includes('없는 건물'), odd);
+  await p.click('#mapclose');
+  await says('맵을 닫고');
+  await nap(600);
+  check('닫으면 처음 모습이다', !G().map && !(await skin()));
+  check('마을의 저장에는 맵을 적지 않는다', !JSON.stringify(s.gm.world().save).includes('map-1'));
+}
 // ── 대화 ──
 for (const [to, text] of [
   ['news', '공지 하나 띄워 줘'],

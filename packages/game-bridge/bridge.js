@@ -48,6 +48,7 @@
   }
   __GM__;
   __GIFT__;
+  __MAP__;
   // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
   let keepT = 0;
   const store = save;
@@ -61,6 +62,10 @@
   addEventListener('message', (e) => {
     if (e.origin !== STUDIO || e.source !== parent || !forGame(e.data)) return;
     const { id, value, n } = e.data;
+    if (e.data.type === 'mapping') {
+      setMapping(e.data.on);
+      return;
+    }
     if (e.data.type !== 'set') {
       try {
         say('did', { n, ...(e.data.type === 'gm' ? gm(e.data.cmd) : load(e.data.world)) });
@@ -87,7 +92,16 @@
       say('error', { why: String(x.message).slice(0, 200) });
     }
   }
-  if (wx || clock.off || live) {
+  if (map) {
+    const d = map;
+    map = null;
+    try {
+      putMap(d);
+    } catch (x) {
+      say('error', { why: String(x.message).slice(0, 200) });
+    }
+  }
+  if (wx || clock.off || live || map) {
     redraw();
     render();
   }
@@ -96,5 +110,6 @@
     look: look(),
     kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null,
     gifts: giftKit(),
+    maps: kit7,
   });
 })();

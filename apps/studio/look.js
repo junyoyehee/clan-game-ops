@@ -5,6 +5,7 @@ import { $, btn, day, eul, h, iso, once } from './dom.js';
 import { eventForm, eventPanel } from './event-panel.js';
 import { run } from './game.js';
 import { newsForm, newsPanel } from './news-panel.js';
+import { drawMap } from './map.js';
 import { gift } from './panels.js';
 import { S, events, notices } from './store.js';
 
@@ -87,5 +88,6 @@ export function drawGm() {
     $('livesave').disabled = $('liveclear').disabled = !S.gm?.live;
   }
   if (S.panel === 'gift' && S.tab === 'game') gift.place();
+  drawMap();
   drawBelow();
 }

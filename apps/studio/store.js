@@ -13,6 +13,7 @@ export const S = {
   shownEvent: 'yule',
   shownNews: 0,
   kit: null, // 공지에 쓸 수 있는 그림과 가는 곳. 게임이 준다
+  maps: null, // 맵을 만들 땅과 옮길 수 있는 건물. 게임이 준다
   giftKit: [], // 보낼 수 있는 선물. 게임이 준다
 };
 export const events = () => S.gm?.events ?? [],

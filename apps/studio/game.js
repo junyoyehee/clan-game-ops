@@ -2,6 +2,7 @@
 import { TAG, forStudio } from '/protocol.mjs';
 import { $, api, say } from './dom.js';
 import { drawGm } from './look.js';
+import { forgetMap, heardSpot } from './map.js';
 import { setPanel } from './panels.js';
 import { S } from './store.js';
 import { drawTeam } from './team.js';
@@ -21,7 +22,7 @@ export function reload() {
   fit();
   $('game').src = S.st.page ?? `${S.st.game}/?t=${Date.now()}`;
 }
-const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, S.st.page ? '*' : S.st.game),
+export const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, S.st.page ? '*' : S.st.game),
   of = (id) => S.st.values.find((v) => v.id === id);
 export const put = (v, value) => {
     for (const id of [v.id, ...(v.also ?? [])]) toGame({ type: 'set', id, value });
@@ -62,6 +63,8 @@ addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'ready') {
     S.ready = true;
+    S.maps = m.maps ?? null;
+    forgetMap();
     if (JSON.stringify(m.gifts) !== JSON.stringify(S.giftKit)) {
       S.giftKit = m.gifts ?? [];
       if (S.panel === 'gift') setPanel(S.panel);
@@ -70,13 +73,15 @@ addEventListener('message', (e) => {
       S.kit = m.kit;
       drawGm();
     }
+    drawGm();
     say('게임이 떴다');
     if (S.st.page) {
       S.asked = null;
       for (const v of S.st.values) if (v.value !== v.base) put(v, v.value);
     }
     inGame({ ...m, kit: m.kit && { arts: m.kit.arts, tabs: m.kit.tabs, icons: m.kit.icons } });
-  } else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
+  } else if (m.type === 'mapspot') heardSpot(m);
+  else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
   else if (m.type === 'applied') {
     if (!m.id.startsWith('CAMERA.')) {
       if (m.id === S.asked) say(`${of(m.id).full}: 이제 ${m.value}`);

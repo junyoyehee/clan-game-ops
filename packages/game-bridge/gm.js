@@ -27,7 +27,7 @@ function putLive(doc) {
 const hush = () => {
   newsSeen.rung = Math.max(newsSeen.rung, TOP9());
 }; // 이미 본 공지를 다시 축하하지 않는다
-const world = () => ({ save: JSON.parse(JSON.stringify(S)), off: clock.off, wx, live });
+const world = () => ({ save: JSON.parse(JSON.stringify(S)), off: clock.off, wx, live, map });
 const look = () => ({
   tribe: S.tribe,
   names: {
@@ -236,6 +236,7 @@ function put(w) {
     putLive(w.live ?? null);
     hush();
   }
+  putMap(w.map ?? null);
   resumeSave(JSON.parse(JSON.stringify(w.save)));
   redraw();
   render();

@@ -7,6 +7,7 @@ import { run } from './game.js';
 import { openGift } from './gift.js';
 import { liveBar } from './live-bar.js';
 import { drawGm } from './look.js';
+import { mapPanel } from './map.js';
 import { S } from './store.js';
 import { SKYNAME, draft, draw, preview, showSky, skies } from './values.js';
 
@@ -146,6 +147,7 @@ const PANEL = {
   event: () => [h('div', { id: 'eventbox' }), h('div', { id: 'eventform' }), liveBar()],
   news: () => [h('div', { id: 'newsbox' }), h('div', { id: 'newsform' }), liveBar()],
   gift: () => gift.panel(),
+  map: mapPanel,
   sky: () => [
     h('h2', {}, '하늘'),
     h('p', { class: 'dim' }, '고르면 시험 마을의 날씨가 바뀐다. 막대를 끌면 바로 보인다.'),
