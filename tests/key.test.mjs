@@ -6,11 +6,20 @@ import { readFileSync } from 'node:fs';
 const blocks = [
     ...readFileSync(new URL('../docs/key.md', import.meta.url), 'utf8').matchAll(/```powershell\r?\n(.+?)\r?\n```/g),
   ].map((m) => m[1]),
-  run = (t) => execFileSync('powershell.exe', ['-NoProfile', '-Command', t], { encoding: 'utf8' }).trim();
+  // 새 PowerShell(pwsh) 안에서 옛것을 부르면 모듈 경로가 섞인다. 사람이 여는 창과 같게 비운다
+  env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath')),
+  run = (t) =>
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; ${t}`], {
+      encoding: 'utf8',
+      env,
+    }).trim();
 test('안내의 명령으로 열쇠를 만들고 넣는다', { skip: process.platform !== 'win32' && '윈도우가 아니다' }, () => {
-  const make = blocks.find((b) => b.includes('Set-Clipboard')).replace(/ \| Set-Clipboard$/, '');
+  const copy = blocks.find((b) => b.includes('Set-Clipboard')),
+    make = copy.replace(/ \| Set-Clipboard$/, '');
   assert.match(run(make), /^[0-9a-f]{64}$/);
   assert.notEqual(run(make), run(make));
+  // 사람의 컴퓨터에서는 복사해 둔 것을 덮어쓰지 않는다
+  if (process.env.CI) assert.match(run(`${copy}; Get-Clipboard`), /^[0-9a-f]{64}$/);
   const put = blocks.find((b) => b.includes('Read-Host')),
     ask = 'Read-Host "열쇠" -AsSecureString';
   assert.ok(put.includes(ask));
