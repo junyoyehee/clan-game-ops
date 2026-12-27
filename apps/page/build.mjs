@@ -3,18 +3,24 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { config, ROOT } from '../server/config.mjs';
 import { openGame } from '../server/game.mjs';
+import { openNames } from '../server/catalog.mjs';
+import { FILE, tuningValues } from '../../packages/schema/tuning.mjs';
 import { inject } from '../../packages/game-bridge/inject.mjs';
 const c = config(), out = join(c.work, 'page'), read = (f) => readFile(join(ROOT, f), 'utf8'), put = (f, t) => writeFile(join(out, f), t);
 const swap = (t, ...pairs) => pairs.reduce((s, [a, b]) => { if (!s.includes(a)) throw new Error(`바꿀 곳이 없다: ${a}`); return s.replaceAll(a, () => b); }, t);
 const game = await openGame({ ...c, work: join(c.work, 'page-build') });
+const names = await openNames(game, c.work), tuning = await game.source(FILE), roots = [...new Set(tuningValues(tuning, names).filter((v) => v.live).map((v) => v.id.split('.')[0]))];
+if (!names) console.log('이름표(names.json)가 없어 설정값이 영어 이름으로 보인다');
 await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true });
 // 게임은 따로 갇힌 칸(주소 없음)에서 돈다. 저장 칸이 없으므로 기억 속의 것을 끼우고, 주소 대신 창으로 상대를 알아본다
 const memory = `<script>(()=>{const m=new Map(),s={getItem:(k)=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:(k)=>{m.delete(k)},clear:()=>m.clear(),key:(i)=>[...m.keys()][i]??null,get length(){return m.size}};for(const k of['localStorage','sessionStorage'])Object.defineProperty(window,k,{value:s})})();</script>`;
-await put('game.html', swap(inject(await game.build({}), { studio: '*', world: { save: game.save } }), ['<head>', '<head>' + memory], ['e.origin !== STUDIO || ', '']));
-await put('seed.js', `export const SEED = ${JSON.stringify({ ref: game.ref, commit: game.commit, save: game.save })};\n`);
+await put('game.html', swap(inject(await game.build({}), { studio: '*', world: { save: game.save }, roots: ['CAMERA', ...roots] }), ['<head>', '<head>' + memory], ['e.origin !== STUDIO || ', '']));
+await put('seed.js', `export const SEED = ${JSON.stringify({ ref: game.ref, commit: game.commit, save: game.save, repo: c.repo, tuning, names })};\n`);
 await put('refused.js', 'export class Refused extends Error {}\n'); await put('disk.js', await read('apps/page/disk.js')); await put('server.js', await read('apps/page/server.js'));
 await put('village.js', swap(await read('apps/server/gm.mjs'), ['node:fs/promises', './disk.js'], ['node:path', './disk.js'], ['./draft.mjs', './refused.js'], ['../../packages/gm/index.mjs', './gm.js'], ['../../packages/events/index.mjs', './events.js'], ['../../packages/protocol/index.mjs', './protocol.js']));
-for (const [to, from] of [['protocol.js', 'packages/protocol/index.mjs'], ['agents.js', 'packages/protocol/agents.mjs'], ['gm.js', 'packages/gm/index.mjs'], ['events.js', 'packages/events/index.mjs'], ['studio.css', 'apps/studio/studio.css']]) await put(to, await read(from));
+await put('draft.js', swap(await read('apps/server/draft.mjs'), ['node:fs/promises', './disk.js'], ['node:path', './disk.js'], ['../../packages/schema/index.mjs', './schema.js'], ['../../packages/game-data/index.mjs', './data.js']));
+await put('schema.js', swap(await read('packages/schema/index.mjs'), ['./camera.mjs', './camera.js'])); await put('tuning.js', swap(await read('packages/schema/tuning.mjs'), ['../game-data/index.mjs', './data.js'])); await put('data.js', swap(await read('packages/game-data/index.mjs'), ["'acorn'", "'./acorn.js'"])); await put('issue.js', swap(await read('packages/github/issue.mjs'), ["import { spawn } from 'node:child_process';\n", '']));
+for (const [to, from] of [['camera.js', 'packages/schema/camera.mjs'], ['acorn.js', 'node_modules/acorn/dist/acorn.mjs'], ['protocol.js', 'packages/protocol/index.mjs'], ['agents.js', 'packages/protocol/agents.mjs'], ['gm.js', 'packages/gm/index.mjs'], ['events.js', 'packages/events/index.mjs'], ['studio.css', 'apps/studio/studio.css']]) await put(to, await read(from));
 await put('studio.js', swap(await read('apps/studio/studio.js'), ["'/protocol.mjs'", "'./protocol.js'"], ["'/agents.mjs'", "'./agents.js'"], ["'/gm.mjs'", "'./gm.js'"], ["'/events.mjs'", "'./events.js'"]));
 await put('index.html', swap(await read('apps/studio/index.html'), ['<title>부족의 신 운영툴</title>', '<title>부족의 신 GM 판</title><meta name="claude:search" content="마을 게임을 하면서 날씨, 철, 괴물, 손님, 행사를 바로 일으키고 되돌리는 GM 조작판. 왼쪽에 게임, 오른쪽에 단추, 아래에 행사 달력이 있다. game master panel, 시험 마을.">'],
   ['href="/studio.css"', 'href="studio.css"'], ['src="/studio.js"', 'src="server.js"'], ['sandbox="allow-scripts allow-same-origin"', 'sandbox="allow-scripts"'], ['<body>', '<body class="alone">'], ['<button role="tab" data-tab="team">운영팀</button>', ''], ['<button data-panel="camera">카메라</button>', '']));

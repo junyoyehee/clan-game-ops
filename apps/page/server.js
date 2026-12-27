@@ -1,15 +1,24 @@
-// 서버 없이 여는 GM 판. 서버가 하던 일 가운데 시험 마을의 것만 이 화면 안에서 한다. 대화와 이슈 보내기는 없다.
+// 서버 없이 여는 GM 판. 서버가 하던 일 가운데 시험 마을의 것만 이 화면 안에서 한다. 대화와 이슈 보내기는 없고, 넘길 글을 복사한다.
 // 작업대(studio.js)는 그대로 쓰고, 그것이 부르는 /api 만 여기서 받는다.
 import { openGm } from './village.js';
 import { Refused } from './refused.js';
+import { openDraft } from './draft.js';
+import { catalog } from './schema.js';
+import { tuningRules, tuningValues } from './tuning.js';
+import { draftIssue } from './issue.js';
 import { TAG } from './protocol.js';
 import { SEED } from './seed.js';
 const ears = new Set(), tell = (type, x) => ears.forEach((e) => e.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(x) })));
 const gm = await openGm(() => ({ save: { ...structuredClone(SEED.save), savedAt: Date.now() }, off: 0, wx: null }), SEED.commit, 'ops-village', { send: (m) => { tell('game', m); return true; } });
 globalThis.EventSource = class extends EventTarget { constructor() { super(); ears.add(this); setTimeout(() => this.dispatchEvent(new MessageEvent('whole', { data: JSON.stringify({ gm: gm.state(), team: [], chat: [], events: [], engine: null, working: false }) }))); } };
+// 이 화면은 게임을 다시 지을 수 없으므로, 켜져 있는 게임에 바로 넣을 수 있는 값만 보여 준다
+const all = tuningValues(SEED.tuning, SEED.names), values = all.filter((v) => v.live), draft = await openDraft({ ref: SEED.ref, commit: SEED.commit, source: async () => SEED.tuning }, 'ops-draft', catalog(values, tuningRules(values, SEED.names)));
 const BACK = -1; // 게임이 다시 뜰 때 놀던 마을을 돌려주는 말의 번호
+const HERE = { game: 'null', page: 'game.html' };
 async function serve(path, m) {
-  if (path === '/api/state') return { ref: SEED.ref, commit: SEED.commit, game: 'null', page: 'game.html', values: [], log: [] };
+  if (path === '/api/state') return { ...draft.state(), ...HERE };
+  if (path === '/api/command') return { ...(await draft.run(m)), ...HERE };
+  if (path === '/api/issue' && !m) { const rows = draft.rows(); if (!rows.length) throw new Refused('바뀐 값이 없다'); return draftIssue({ repo: SEED.repo, ref: SEED.ref, commit: SEED.commit, rows, diff: await draft.diff(), built: false }); }
   if (path === '/api/gm') { try { return await gm.run(m); } finally { tell('gm', gm.state()); } }
   if (path === '/api/game') {
     if (m.n === BACK) { if (m.type === 'did') gm.heard({ type: 'kept', world: m.after, look: m.look }); tell('gm', gm.state()); return {}; }

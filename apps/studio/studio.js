@@ -14,16 +14,19 @@ async function api(path, data) {
 // ── 게임 ──
 function fit() { const [w, hh] = SIZE[size], b = $('gametab'), k = Math.min(1, b.clientWidth / w, b.clientHeight / hh); if (k <= 0) return; Object.assign($('game').style, { width: w + 'px', height: hh + 'px', transform: `scale(${k})` }); Object.assign($('frame').style, { width: w * k + 'px', height: hh * k + 'px' }); }
 function reload() { ready = false; fit(); $('game').src = st.page ?? `${st.game}/?t=${Date.now()}`; }
-const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, st.page ? '*' : st.game), tell = (id, value) => { if (ready) toGame({ type: 'set', id, value }); };
+const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, st.page ? '*' : st.game), of = (id) => st.values.find((v) => v.id === id);
+let asked = null; // 방금 사람이 고친 값. 게임이 받았다고 하면 그것만 알린다
+const put = (v, value) => { for (const id of [v.id, ...(v.also ?? [])]) toGame({ type: 'set', id, value }); }, tell = (id, value) => { if (ready) { asked = id; put(of(id), value); } };
 function setSize(k) { if (k === size) return; size = k; draw(); reload(); }
 // GM 명령. 사람의 단추도 에이전트와 같은 길로 서버를 거쳐 게임에 간다
 async function run(cmd, done) { try { gm = await api('/api/gm', cmd); say(done ?? '했다'); drawGm(); } catch (e) { say(e.message); } }
 const inGame = async (m) => { try { await api('/api/game', m); } catch (e) { say(e.message); } };
 addEventListener('message', (e) => {
   if (e.origin !== st?.game || e.source !== $('game').contentWindow || !forStudio(e.data)) return; const m = e.data;
-  if (m.type === 'ready') { ready = true; say('게임이 떴다'); inGame(m); }
+  if (m.type === 'ready') { ready = true; say('게임이 떴다'); if (st.page) { asked = null; for (const v of st.values) if (v.value !== v.base) put(v, v.value); } inGame(m); }
   else if (['did', 'no', 'kept'].includes(m.type)) inGame(m);
   else if (m.type === 'applied') {
+    if (!m.id.startsWith('CAMERA.')) { if (m.id === asked) say(`${of(m.id).full}: 이제 ${m.value}`); return; }
     // 창이 넓으면 게임이 적은 값보다 큰 값을 쓴다. 고쳤는데 그대로인 까닭을 알려 준다
     const big = /\.(start|far|near)/.test(m.id), off = big && Math.abs(m.zoom - m.value) > 0.006;
     say(off ? `이 화면에서는 게임이 ${m.value} 대신 ${m.zoom.toFixed(2)}을(를) 쓴다` : `지금 화면의 크기 ${m.zoom.toFixed(2)}`);
@@ -57,9 +60,12 @@ const PANEL = {
     fold('찍어 둔 마을', h('div', { class: 'row' }, h('input', { id: 'snapname', placeholder: '이름', maxLength: 30, 'aria-label': '찍어 둘 이름', style: 'flex:1;min-width:0' }), btn('찍어 두기', () => run({ type: 'snap', name: $('snapname').value }, '찍어 두었다')), btn('처음 마을로', () => run({ type: 'fresh' }, '처음 마을로 왔다'))), h('ul', { id: 'snaps' })),
     fold('한 일', h('ul', { id: 'gmlog' })), fold('게임에 아직 없는 것', h('ul', {}, MISSING.map((m) => h('li', { class: 'dim' }, `${m.name}: ${m.why}`))))],
   event: () => [h('div', { id: 'eventbox' })],
+  tune: () => [h('h2', {}, '설정값'), h('p', { class: 'dim' }, '고치면 시험 마을에 바로 들어간다. 실제 게임의 값은 개발팀에 넘긴 뒤에 바뀐다.'),
+    h('div', { class: 'row' }, h('input', { id: 'find', type: 'search', placeholder: '이름으로 찾기', 'aria-label': '설정값 찾기', value: hunt, style: 'flex:1;min-width:0', oninput: (e) => { hunt = e.target.value; drawTune(); } }), h('select', { id: 'group', 'aria-label': '묶음', onchange: (e) => { group = e.target.value; hunt = ''; $('find').value = ''; $('panel').scrollTop = 0; drawTune(); } })),
+    h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('모두 원래대로', () => draft({ type: 'reset', file: tunes()[0].file }), { id: 'reset' }), btn(st.page ? '넘길 글' : '넘기기', preview, { id: 'send', title: '바꾼 값을 개발팀에 넘긴다' })), h('div', { id: 'tunes' }), h('ul', { id: 'log', hidden: true })],
   camera: () => [h('h2', {}, '카메라 값'), h('div', { class: 'row' }, btn('되돌리기', () => draft({ type: 'undo' }), { id: 'undo' }), btn('다시 하기', () => draft({ type: 'redo' }), { id: 'redo' }), btn('이슈로 보내기', preview, { id: 'send' })), h('div', { id: 'values' }), h('h3', {}, '기록'), h('ul', { id: 'log' })],
 };
-function setPanel(k) { panel = k; $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } draw(); drawGm(); }
+function setPanel(k) { panel = k; $('dock').classList.toggle('long', k === 'tune' && tab === 'game'); $('panel').replaceChildren(...(tab === 'team' ? agentPanel() : PANEL[k]())); if (gm?.look) { const d = $('day'); if (d) d.value = iso(gm.look.now); } draw(); drawGm(); }
 function agentPanel() {
   const a = TEAM.find((x) => x.id === to); return [h('h2', {}, a.name), h('p', {}, a.job), h('h3', {}, '쓸 수 있는 도구'), h('ul', {}, a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, TOOLS[t].name))), h('h3', {}, '아직 만들지 않은 도구'), h('ul', {}, a.tools.filter((t) => TOOLS[t].soon).map((t) => h('li', { class: 'dim' }, TOOLS[t].name + (TOOLS[t].ask ? ' (사람이 허락)' : ''))))];
 }
@@ -103,21 +109,44 @@ function drawTeam() {
 $('to').append(...TEAM.map((a) => h('option', { value: a.id }, a.name))); $('to').onchange = () => { to = $('to').value; if (tab === 'team') setPanel(panel); drawTeam(); };
 $('form').onsubmit = async (e) => { e.preventDefault(); const t = $('text').value.trim(); if (!t || team.working) return; try { await api('/api/say', { to, text: t }); $('text').value = ''; } catch (x) { say(x.message); } };
 $('text').onkeydown = (e) => { if (e.code === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) $('form').requestSubmit(); }; $('stop').onclick = () => api('/api/stop', {}).catch((e) => say(e.message));
+// ── 설정값 ──
+let hunt = '', group = null; const CHANGED = '바꾼 것', tunes = () => st.values.filter((v) => !v.id.startsWith('CAMERA.')), flat = (t) => t.toLowerCase().replace(/[\s·]/g, '');
+function drawTune() {
+  const all = tunes(), many = {}, on = all.filter((v) => v.value !== v.base); for (const v of all) many[v.group] = (many[v.group] ?? 0) + 1; group ??= all[0]?.group;
+  $('group').replaceChildren(...[[CHANGED, on.length], ...Object.entries(many)].map(([k, n]) => h('option', { value: k }, `${k} (${n})`))); $('reset').disabled = !on.length;
+  const q = hunt.trim().split(/\s+/).filter(Boolean).map(flat), hits = q.length ? all.filter((v) => { const t = flat(`${v.group} ${v.full} ${v.id}`); return q.every((x) => t.includes(x)); }) : group === CHANGED ? on : all.filter((v) => v.group === group), shown = hits.slice(0, 250);
+  if (q.length) $('group').prepend(h('option', { value: '' }, `찾은 것 (${hits.length})`)); $('group').value = q.length ? '' : group;
+  let part = null; const rows = [];
+  for (const v of shown) {
+    const head = q.length || group === CHANGED ? [v.group, v.part].filter(Boolean).join(' · ') : v.part; if (head && head !== part) rows.push(h('h3', {}, head)); part = head;
+    const set = (x) => { if (x === v.value) return; if (!Number.isFinite(x)) { say('숫자를 적는다'); return drawTune(); } draft({ type: 'set', id: v.id, value: x }); }, moved = v.value !== v.base;
+    rows.push(h('div', { class: 'tune' + (moved ? ' on' : ''), 'data-tune': v.id, title: `${v.min}~${v.max}  ${v.id}` }, h('label', { for: 't-' + v.id }, v.name), h('input', { id: 't-' + v.id, type: 'number', min: v.min, max: v.max, step: v.step, value: v.value, onchange: (e) => set(e.target.value === '' ? NaN : +e.target.value) }), moved ? btn('원래대로', () => set(v.base), { 'aria-label': `${v.full} 원래대로` }) : null, moved ? h('small', {}, `게임의 값 ${v.base} (${v.min}~${v.max})`, v.hint ? `. ${v.hint}` : '') : null));
+  }
+  if (hits.length > shown.length) rows.push(h('p', { class: 'dim' }, `${hits.length - shown.length}개가 더 있다. 이름으로 좁혀 찾는다`)); if (!hits.length) rows.push(h('p', { class: 'dim' }, q.length ? '그런 이름의 값이 없다' : '아직 바꾼 값이 없다'));
+  const held = document.activeElement?.id; $('tunes').replaceChildren(...rows); if (held?.startsWith('t-')) $(held)?.focus({ preventScroll: true });
+}
 // ── 카메라 초안 ──
 function draw() {
   if (!st) return; $('where').textContent = `게임 ${st.ref} · ${st.commit.slice(0, 7)}`; document.querySelectorAll('[data-size]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.size === size)); document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.panel === panel));
-  if (!$('values')) return; $('undo').disabled = !st.canUndo; $('redo').disabled = !st.canRedo; $('send').disabled = !st.changed;
-  if (!$('values').children.length) for (const v of st.values) {
+  if (!$('undo')) return; $('undo').disabled = !st.canUndo; $('redo').disabled = !st.canRedo; $('send').disabled = !st.changed; if ($('tunes')) return drawTune();
+  const cams = st.values.filter((v) => v.id.startsWith('CAMERA.'));
+  if (!$('values').children.length) for (const v of cams) {
     const o = h('output'), i = h('input', { type: 'range', min: v.min, max: v.max, step: v.step, 'data-id': v.id }); $('values').append(h('label', {}, h('b', {}, v.name), o, i, h('small', {}, `${v.hint} (${v.min}~${v.max}, ${v.from})`)));
     i.addEventListener('input', () => { o.textContent = i.value; if (v.view && v.view !== size) setSize(v.view); if (v.live) tell(v.id, +i.value); }); i.addEventListener('change', () => draft({ type: 'set', id: v.id, value: +i.value }, v.live));
   }
-  for (const v of st.values) { const i = document.querySelector(`[data-id="${v.id}"]`), l = i.parentNode; i.value = v.value; l.querySelector('output').textContent = v.value === v.base ? v.value : `${v.base} → ${v.value}`; l.classList.toggle('on', v.value !== v.base); }
+  for (const v of cams) { const i = document.querySelector(`[data-id="${v.id}"]`), l = i.parentNode; i.value = v.value; l.querySelector('output').textContent = v.value === v.base ? v.value : `${v.base} → ${v.value}`; l.classList.toggle('on', v.value !== v.base); }
   $('log').replaceChildren(...st.log.slice().reverse().map((x) => h('li', {}, `${x.who} · ${x.what}`)));
 }
-async function draft(cmd, isLive) { try { st = await api('/api/command', cmd); draw(); if (!isLive) reload(); } catch (e) { say(e.message); draw(); reload(); } }
-async function preview() { try { seen = await api('/api/issue'); $('title').textContent = seen.title; $('body').textContent = seen.body; $('yes').disabled = false; $('ask').showModal(); } catch (e) { say(e.message); } }
+// 설정값은 놀던 마을을 닫지 않고 바로 넣는다. 다시 지어야 하는 값이 섞였을 때만 게임을 다시 연다
+async function draft(cmd, isLive) {
+  const was = new Map(st.values.map((v) => [v.id, v.value]));
+  try { st = await api('/api/command', cmd); draw(); } catch (e) { say(e.message); draw(); if (!cmd.id || cmd.id.startsWith('CAMERA.')) reload(); return; }
+  if (isLive) return; const moved = st.values.filter((v) => v.value !== was.get(v.id));
+  if (moved.length && ready && moved.every((v) => v.live && !v.id.startsWith('CAMERA.'))) { for (const v of moved) put(v, v.value); asked = moved.length === 1 ? moved[0].id : null; if (moved.length > 1) say(`값 ${moved.length}개를 바꾸었다`); } else if (moved.length) reload();
+}
+async function preview() { try { seen = await api('/api/issue'); $('title').textContent = seen.title; $('body').textContent = seen.body; $('yes').disabled = false; if (st.page) { $('yes').textContent = '글 복사하기'; $('ask').querySelector('p').textContent = '아직 보내지 않았다. 이 글을 복사해 개발팀에 준다.'; } $('ask').showModal(); } catch (e) { say(e.message); } }
 $('no').onclick = () => $('ask').close();
-$('yes').onclick = async () => { $('yes').disabled = true; try { st = await api('/api/issue', { seen: seen.body }); draw(); say(`이슈 #${st.sent.number}로 보냈다`); } catch (e) { say(e.message); } $('ask').close(); };
+$('yes').onclick = async () => { if (st.page) { try { await navigator.clipboard.writeText(`${seen.title}\n\n${seen.body}`); say('글을 복사했다'); $('ask').close(); } catch { getSelection().selectAllChildren($('body')); $('ask').querySelector('p').textContent = '글을 모두 골라 두었다. Ctrl+C로 복사한다.'; } return; } $('yes').disabled = true; try { st = await api('/api/issue', { seen: seen.body }); draw(); say(`이슈 #${st.sent.number}로 보냈다`); } catch (e) { say(e.message); } $('ask').close(); };
 // ── 틀 ──
 function setTab(k) { tab = k; $('teamtab').hidden = k !== 'team'; $('gametab').style.visibility = k === 'game' ? '' : 'hidden'; $('tools').hidden = k !== 'game'; document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k)); setPanel(panel); drawTeam(); fit(); }
 document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); }); document.querySelectorAll('[data-panel]').forEach((b) => { b.onclick = () => setPanel(b.dataset.panel); }); document.querySelectorAll('[data-size]').forEach((b) => { b.onclick = () => setSize(b.dataset.size); });

@@ -1,6 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { readValue, writeValues } from '../packages/game-data/index.mjs';
+import { listNumbers, readValue, writeValues } from '../packages/game-data/index.mjs';
 import { refuse, RULES, VALUES } from '../packages/schema/index.mjs';
+import { catalog } from '../packages/schema/index.mjs'; import { tuningRules, tuningValues } from '../packages/schema/tuning.mjs'; import { openDraft } from '../apps/server/draft.mjs';
 import { draftIssue, sendIssue } from '../packages/github/issue.mjs';
 import { forGame, TAG } from '../packages/protocol/index.mjs';
 const src = `// 머리말\nexport const CAMERA = {\n  start: [0.5, 0.6], // 처음\n  far: 0.4, bend: [[2.1, 0.5], [1.4, -0.4]],\n  sum: 1 + 2, "near": .9,\n};\n`;
@@ -17,9 +19,25 @@ test('범위와 값 사이의 규칙', () => {
   assert.equal(new Set(VALUES.map((v) => v.id)).size, VALUES.length);
 });
 test('정해 둔 말만 게임에 닿는다', () => {
-  assert.ok(forGame({ tag: TAG, type: 'set', id: 'CAMERA.far', value: 1 })); for (const m of [null, 'x', { tag: TAG, type: 'toString' }, { tag: TAG, type: 'set', id: 'S.food', value: 1 }, { tag: TAG, type: 'set', id: 'CAMERA.far', value: '1' }]) assert.ok(!forGame(m));
+  assert.ok(forGame({ tag: TAG, type: 'set', id: 'CAMERA.far', value: 1 })); for (const m of [null, 'x', { tag: TAG, type: 'toString' }, { tag: TAG, type: 'set', id: 'S.food', value: 1 }, { tag: TAG, type: 'set', id: 'TUNING', value: 1 }, { tag: TAG, type: 'set', id: 'CAMERA.far', value: '1' }]) assert.ok(!forGame(m));
 });
 test('이슈 글과 보내는 모양', async () => {
   const i = draftIssue({ repo: 'a/b', ref: 'main', commit: 'abc', rows: [{ id: 'CAMERA.far', name: '가장 멀리', file: 'data/camera.js', from: 0.4, to: 0.35 }], diff: '-a\n+b' }); assert.match(i.title, /^\[운영툴\]/);
   let got; await sendIssue(i, { run: async (args, input) => { got = [args, JSON.parse(input)]; return {}; } }); assert.equal(got[0][3], 'repos/a/b/issues'); assert.equal(got[1].title, i.title); for (const repo of ['../x', 'a/..', 'a', 'a/b/c']) assert.throws(() => sendIssue({ ...i, repo }, { run: () => assert.fail('보내면 안 된다') }), /이상하다/);
+});
+const tun = `export const TUNING = { rain: 0.2, most: 5, half: 2 };\nconst made = (x) => x * 3;\nexport const FOES = [{ id: 'a', name: '곰', power: 3, el: 2, text: '힘이 3이다' }, { id: 'b', name: '범', power: 7, el: 1 }];\nexport const TRIP = { most: TUNING.most, lv: [4, 10], sum: 1 + 2, list: made(4) };\n`;
+const words = { groups: { 날: { rain: '비가 올 가망', most: '능력의 끝' } }, roots: { FOES: ['싸움', '괴물'], TRIP: ['길', '여행'] }, words: { power: '힘', lv: '단계' }, lists: {}, lock: ['*.el'], order: [['TRIP.lv.0', 'TRIP.lv.1']], max: { 'TUNING.most': 6 }, reload: [] };
+test('설정 파일의 숫자를 저절로 찾는다', () => {
+  assert.deepEqual(listNumbers(tun).map((x) => x.id), ['TUNING.rain', 'TUNING.most', 'TUNING.half', 'FOES.0.power', 'FOES.0.el', 'FOES.1.power', 'FOES.1.el', 'TRIP.lv.0', 'TRIP.lv.1']);
+  assert.deepEqual(listNumbers(tun).find((x) => x.id === 'TUNING.most').also, ['TRIP.most']); for (const x of listNumbers(tun)) assert.equal(readValue(tun, x.id), x.value);
+});
+test('이름표로 이름과 범위를 붙이고, 없으면 적힌 이름을 쓴다', () => {
+  const v = tuningValues(tun, words), at = (id) => v.find((x) => x.id === id); assert.equal(at('TUNING.rain').full, '비가 올 가망'); assert.deepEqual([at('TUNING.rain').min, at('TUNING.rain').max], [0, 1]); assert.equal(at('TUNING.most').max, 6); assert.equal(at('FOES.0.power').full, '괴물 · 곰 · 힘'); assert.match(at('FOES.0.power').hint, /설명 글/); assert.equal(at('FOES.0.el'), undefined);
+  for (const bad of [null, [], 'x', { lock: 3, words: [], groups: { a: null } }]) { const l = tuningValues(tun, bad); assert.equal(l.length, 9); assert.equal(l[0].full, 'rain'); }
+});
+test('설정값 초안: 막고, 되돌리고, 모두 원래대로', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ops-d-')), v = tuningValues(tun, words), game = { ref: 'main', commit: 'c'.repeat(40), source: async () => tun }, open = () => openDraft(game, join(dir, 'd.json'), catalog(v, tuningRules(v, words))), d = await open(), at = (id) => d.state().values.find((x) => x.id === id).value;
+  await d.run({ type: 'set', id: 'FOES.1.power', value: 9 }); await assert.rejects(d.run({ type: 'set', id: 'TRIP.lv.0', value: 10 }), /작아야/); await assert.rejects(d.run({ type: 'set', id: 'FOES.0.el', value: 1 }), /목록에 없다/); await assert.rejects(d.run({ type: 'set', id: 'FOES.0.power', value: 3.5 }), /씩만/);
+  assert.equal(readValue((await d.files())['data/tuning.js'], 'FOES.1.power'), 9); assert.equal(d.rows()[0].name, '괴물 · 범 · 힘'); assert.equal((await d.diff()).split('\n').length, 5);
+  await d.run({ type: 'reset', file: 'data/tuning.js' }); assert.equal(at('FOES.1.power'), 7); await d.run({ type: 'undo' }); assert.equal(at('FOES.1.power'), 9); const again = await open(); assert.equal(again.state().changed, 1); rmSync(dir, { recursive: true });
 });

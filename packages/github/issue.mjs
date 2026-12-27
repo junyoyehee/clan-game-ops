@@ -1,6 +1,6 @@
 // 초안을 게임 저장소의 이슈로 만든다. 글의 칸은 게임의 .github/ISSUE_TEMPLATE/work.md를 따른다.
 import { spawn } from 'node:child_process';
-export function draftIssue({ repo, ref, commit, rows, diff }) {
+export function draftIssue({ repo, ref, commit, rows, diff, built = true }) {
   const names = [...new Set(rows.map((r) => r.name))], files = [...new Set(rows.map((r) => r.file))];
   const title = `[운영툴] ${names[0]}${names.length > 1 ? ` 외 ${names.length - 1}가지` : ''} 고치기`;
   const body = `[운영툴] 작업대에서 눈으로 보며 고친 값이다. 반영해 주기를 부탁한다.
@@ -16,7 +16,7 @@ ${rows.map((r) => `| ${r.name} | \`${r.id}\` | ${r.from} | ${r.to} |`).join('\n'
 **바꿀 파일**: ${files.map((f) => `\`${f}\``).join(', ')}
 **저장·친구 자료에 미치는 영향**: 없음 (숫자만 바꾼다)
 **하지 않는 것**: 위에 적은 값 밖의 것
-**합격 기준**: 아래 차이대로 바뀌고 \`npm run build\`와 \`npm test\`가 통과한다. 운영툴은 이 값으로 게임을 지어 띄워 보았고, 게임의 검사는 돌리지 않았다.
+**합격 기준**: 아래 차이대로 바뀌고 \`npm run build\`와 \`npm test\`가 통과한다. ${built ? '운영툴은 이 값으로 게임을 지어 띄워 보았고' : '운영툴은 켜져 있는 시험 마을에 이 값을 넣어 보았고'}, 게임의 검사는 돌리지 않았다.
 **상대에게 묻는 것**: 없음
 
 \`\`\`diff

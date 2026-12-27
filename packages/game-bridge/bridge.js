@@ -1,16 +1,18 @@
 // 운영툴이 띄운 게임에만 끼우는 다리. 게임과 같은 묶음 안에서 돌아 CAMERA, stage, prefs를 그대로 본다.
-// 게임 저장소와 공개판에는 들어가지 않는다. 밑줄로 싸인 자리는 서버(inject.mjs)가 채운다.
+// 게임 저장소와 공개판에는 들어가지 않는다. 게임의 값은 켜져 있는 동안만 바꾼다. 밑줄로 싸인 자리는 서버(inject.mjs)가 채운다.
 (() => {
   const STUDIO = __STUDIO__;
   const { TAG, forGame } = __PROTOCOL__;
   const say = (type, more = {}) => parent.postMessage({ tag: TAG, type, ...more }, STUDIO);
   const mid = () => [innerWidth / 2, innerHeight / 2];
   function set(id, value) {
-    const path = id.split('.').slice(1), last = path.pop();
-    let box = CAMERA;
+    const [root, ...path] = id.split('.'), last = path.pop(), ROOTS = __ROOTS__; // 운영툴이 고치는 묶음만 들어 있다
+    if (!Object.hasOwn(ROOTS, root)) throw new Error('없는 값');
+    let box = ROOTS[root];
     for (const k of path) { if (!Object.hasOwn(box, k)) throw new Error('없는 값'); box = box[k]; }
     if (!Object.hasOwn(box, last) || typeof box[last] !== 'number') throw new Error('숫자 값이 아니다');
     box[last] = value;
+    if (root !== 'CAMERA') { if (S && !busy && !visit) render(); return; } // 놀이나 마실 중이면 끝난 뒤의 화면부터 보인다
     const kind = id.split('.')[1], turned = innerHeight > innerWidth ? 1 : 0;
     if (kind === 'bend') { prefs.bend = [...CAMERA.bend[turned]]; render(); }
     // 한계를 고칠 때는 그 한계까지 가서 보여 준다

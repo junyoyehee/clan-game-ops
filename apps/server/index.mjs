@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { config, ROOT } from './config.mjs';
 import { openGame } from './game.mjs';
 import { openDraft, Refused } from './draft.mjs';
+import { openCatalog } from './catalog.mjs';
 import { openGm } from './gm.mjs';
 import { openTeam } from './team.mjs';
 import { openClaude } from '../../packages/agents/claude.mjs';
@@ -16,7 +17,7 @@ import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
 const PAGES = { '/': ['apps/studio/index.html', 'text/html'], '/studio.js': ['apps/studio/studio.js', 'text/javascript'], '/studio.css': ['apps/studio/studio.css', 'text/css'], '/protocol.mjs': ['packages/protocol/index.mjs', 'text/javascript'], '/agents.mjs': ['packages/protocol/agents.mjs', 'text/javascript'], '/gm.mjs': ['packages/gm/index.mjs', 'text/javascript'], '/events.mjs': ['packages/events/index.mjs', 'text/javascript'] };
 const HOST = '127.0.0.1';
 export async function start(c = config(), { send = sendIssue, engine = null } = {}) {
-  const game = await openGame(c), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'));
+  const game = await openGame(c), draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), await openCatalog(game, c.work));
   let html = null, builtKey = null, sending = false;
   const built = async () => { const key = draft.key(); if (key !== builtKey) { html = await game.build(await draft.files()); builtKey = key; } return html; };
   const servers = []; let studio, play;
@@ -33,7 +34,7 @@ export async function start(c = config(), { send = sendIssue, engine = null } = 
   const issue = async () => { const rows = draft.rows(); if (!rows.length) throw new Refused('바뀐 값이 없다'); return draftIssue({ repo: c.repo, ref: c.ref, commit: game.commit, rows, diff: await draft.diff() }); };
   play = await listen(c.gamePort, async (q, r) => {
     if (!mine(q, play) || q.method !== 'GET' || new URL(q.url, play).pathname !== '/') return json(r, 404, { why: '없다' });
-    const page = inject(await built(), { studio, world: gm.world() });
+    const page = inject(await built(), { studio, world: gm.world(), roots: draft.roots });
     // 게임은 바깥과 이어지지 않는다. 실제 이용자의 자료에 닿을 길이 없다
     r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src 'none'; frame-ancestors ${studio}` }); r.end(page);
   });

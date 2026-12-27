@@ -18,7 +18,7 @@ npm start
 ```
 `game:fetch`에서 GitHub 로그인을 물으면 게임 저장소를 볼 수 있는 계정으로 로그인한다. 다 되면 http://127.0.0.1:5170 을 연다. 끄려면 그 창에서 Ctrl+C.
 
-게임 화면 옆의 GM 판에서 날씨, 괴물, 행사를 바로 일으킨다. 모두 이 컴퓨터 안의 시험 마을에서만 벌어진다.
+게임 화면 옆의 GM 판에서 날씨, 괴물, 행사를 바로 일으킨다. 모두 이 컴퓨터 안의 시험 마을에서만 벌어진다. 「설정값」 판에서는 밸런스 숫자를 이름으로 찾아 고쳐 보고, 마음에 들면 개발팀에 넘긴다.
 게임이 새로 바뀌면 `npm run game:fetch` 뒤에 다시 켠다. 시험 마을은 새 게임에 맞춰 처음부터 시작한다.
 
 ## 운영팀과 이야기하기
@@ -41,4 +41,4 @@ npm start
 | Claude Code를 찾지 못했다 | `node tests/find-claude.mjs`로 찾는지 본다. 새 창에서 `claude --version`이 되는지 보고 작업대를 다시 켠다. 그래도 안 되면 환경 변수 `OPS_CLAUDE`에 프로그램의 전체 경로를 넣는다 |
 | Claude Code에 로그인해야 한다 | 터미널에서 `claude`를 켜 로그인한다 |
 
-카메라 값을 이슈로 보낼 때만 [GitHub CLI](https://cli.github.com)의 `gh auth login`이 필요하다.
+고친 값을 이슈로 보낼 때만 [GitHub CLI](https://cli.github.com)의 `gh auth login`이 필요하다.
