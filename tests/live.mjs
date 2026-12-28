@@ -214,7 +214,7 @@ async function assert_no(cmd, name, why) {
 // ── 행사 고치기 ──
 await p.click('[data-panel=event]');
 await p.click('[data-event=yule]');
-await p.click('[data-fold="이 행사 고치기"] summary');
+await p.click('#evedit');
 await p.fill('#ftd', '29');
 await p.click('#evsave');
 await says('넣었다');
@@ -261,6 +261,7 @@ await p.click('#evstop');
 await says('멈추고');
 // ── 공지 ──
 await p.click('[data-panel=news]');
+await p.click('#nnew');
 await p.fill('#nname', '새해 인사');
 await p.fill('#nsay', '새해 복 많이 받으세요');
 await p.locator('.ntext').fill('새해 양이 찾아온다');

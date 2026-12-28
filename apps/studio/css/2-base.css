@@ -232,18 +232,6 @@ summary {
   }
 }
 
-dialog {
-  width: min(720px, calc(100vw - 48px));
-  padding: 16px;
-  background: var(--pan);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--r-big);
-  box-shadow: var(--sh-big);
-}
-dialog::backdrop {
-  background: #0008;
-}
 dialog pre {
   white-space: pre-wrap;
   max-height: 55vh;
@@ -252,7 +240,4 @@ dialog pre {
   border: 1px solid var(--edge);
   border-radius: var(--r);
   background: var(--pan2);
-}
-dialog .row {
-  justify-content: end;
 }

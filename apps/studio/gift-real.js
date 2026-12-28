@@ -3,6 +3,7 @@
 import { BY, giftKey, refuseDay, sayItem } from '/gifts.mjs';
 import { openCrowd } from './crowd.js';
 import { api } from './dom.js';
+import { badge } from './icons.js';
 import { openFix } from './gift-fix.js';
 const post = (what, x = {}) => api('/api/service/' + what, x),
   SHOW = 100; // 한 번에 보이는 곳의 수
@@ -424,14 +425,19 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
                 h('span', {}, x.items.map((i) => sayItem(i, groups())).join(', ')),
                 x.note ? h('span', {}, `「${x.note}」`) : null,
                 x.fix ? h('span', {}, `바로잡음: ${giftName(x.fix)}`) : null,
+                h('span', { class: 'dim' }, `${when(x.at)} · ${x.by} · ${x.until ? `${x.until}까지` : '끝없음'}`),
                 h(
                   'span',
-                  { class: 'dim' },
-                  `${when(x.at)} · ${x.by} · ${x.got}곳이 받음 · ${x.until ? `${x.until}까지` : '끝없음'}`,
+                  { class: 'badges' },
+                  x.revoked
+                    ? badge(`거두었다 (${when(x.revoked)})`, '', 'undo-2')
+                    : x.paused
+                      ? badge('멈춰 있다', 'bad', 'pause')
+                      : x.starts > Date.now()
+                        ? badge(`${when(x.starts)}에 나간다`, 'warn', 'clock')
+                        : badge('나갔다', 'good', 'send'),
+                  badge(`${x.got}곳이 받음`, x.got ? 'good' : '', 'circle-check'),
                 ),
-                x.revoked ? h('span', {}, `거두었다 (${when(x.revoked)})`) : null,
-                !x.revoked && x.paused ? h('b', { class: 'warn' }, '멈춰 있다') : null,
-                !x.revoked && x.starts > Date.now() ? h('span', {}, `${when(x.starts)}에 나간다`) : null,
                 h('div', { class: 'row' }, ...tools(x)),
               ),
             ),
@@ -519,13 +525,15 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
       btn('보내기 전에 보기', check, { id: 'rlook', class: 'danger' }),
     ),
     h('p', { id: 'rhint', class: 'dim' }),
-    h('h3', {}, '보낸 선물'),
-    h('div', { id: 'rpast' }),
   ];
+  const pastPart = () => h('section', { class: 'gcol past' }, h('h3', {}, '보낸 선물'), h('div', { id: 'rpast' }));
   return {
     to: toPart,
     end,
+    past: pastPart,
     open,
+    aim: (p) =>
+      Object.assign(to, { mode: 'name', by: 'any', name: p.tribe, id: p.id, found: [p], whole: true, busy: false }),
     // 마을의 소식이 올 때마다 불린다. 고르던 목록은 다시 그리지 않는다
     place: () => {
       if ($('rfound')?.children.length) ends();

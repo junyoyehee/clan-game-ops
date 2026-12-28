@@ -2,11 +2,13 @@
 import { TEAM, TOOLS, stateOf } from '/agents.mjs';
 import { drawBelow } from './calendar.js';
 import { $, api, btn, h, say } from './dom.js';
+import { AGENT, icon } from './icons.js';
 import { setPanel } from './panels.js';
 import { S } from './store.js';
 
 const SPOT = { lead: [0, 160], event: [400, 0], balance: [400, 160], news: [400, 320] },
   STATE = { idle: '쉬는 중', working: '일하는 중', waiting: '허락 기다림', done: '끝', failed: '못 함' };
+const STATEPIC = { idle: 'moon', working: 'loader', waiting: 'hand', done: 'circle-check', failed: 'circle-x' };
 export function drawTeam() {
   const s = stateOf(S.team.events),
     line = (id) => {
@@ -51,9 +53,14 @@ export function drawTeam() {
     document
       .querySelector(`[data-agent=${a.id}]`)
       .append(
-        h('strong', { class: 'c-' + a.id }, a.name, h('small', {}, 'Claude')),
+        h('strong', { class: 'c-' + a.id }, icon(AGENT[a.id]), a.name, h('small', {}, 'Claude')),
         h('span', {}, x.task ?? a.job),
-        h('span', { class: x.state }, STATE[x.state] + (x.tool ? ` · ${TOOLS[x.tool].name}` : '')),
+        h(
+          'span',
+          { class: x.state },
+          icon(STATEPIC[x.state]),
+          STATE[x.state] + (x.tool ? ` · ${TOOLS[x.tool].name}` : ''),
+        ),
       );
   }
   const near = $('talk').scrollHeight - $('talk').scrollTop - $('talk').clientHeight < 60,

@@ -1,12 +1,20 @@
 // 아래의 행사 달력과 일한 기록
 import { TEAM } from '/agents.mjs';
 import { spanOf } from '/events.mjs';
-import { $, btn, day, h, iso } from './dom.js';
+import { $, btn, day, h, iso, kept } from './dom.js';
 import { run } from './game.js';
+import { AGENT, badge, icon } from './icons.js';
 import { drawGm } from './look.js';
+import { openNews } from './news-panel.js';
 import { setPanel } from './panels.js';
 import { S, events, notices } from './store.js';
 
+let low = kept((l) => l.getItem('calendar')) === 'low'; // 접어 두면 게임이 그만큼 커진다
+const flip = () => {
+  low = !low;
+  kept((l) => (low ? l.setItem('calendar', 'low') : l.removeItem('calendar')));
+  drawBelow();
+};
 let calFrom = null,
   lastDay = null;
 const shift = (d, n) => {
@@ -18,6 +26,7 @@ const shift = (d, n) => {
     if (d < calFrom || d > shift(calFrom, 27)) calFrom = shift(d, -4);
   };
 export function drawBelow() {
+  $('below').classList.toggle('low', low && S.tab !== 'team');
   if (S.tab === 'team') {
     const l = S.team.events
         .filter((e) => e.type === 'started')
@@ -35,12 +44,12 @@ export function drawBelow() {
           return h(
             'div',
             {},
-            h('b', {}, TEAM.find((a) => a.id === e.agent).name),
-            h(
-              'span',
-              { class: !x ? 'working' : x.type === 'failed' ? 'failed' : 'done' },
-              !x ? '일하는 중' : x.type === 'failed' ? '못 함' : '끝',
-            ),
+            h('b', {}, icon(AGENT[e.agent]), TEAM.find((a) => a.id === e.agent).name),
+            !x
+              ? h('span', { class: 'working' }, '일하는 중')
+              : x.type === 'failed'
+                ? badge('못 함', 'bad', 'circle-x')
+                : badge('끝', 'good', 'circle-check'),
             h('span', {}, `${e.task}${x ? ` (${Math.round((x.at - e.at) / 1000)}초)` : ''}`),
           );
         }),
@@ -79,8 +88,13 @@ export function drawBelow() {
     h(
       'span',
       { class: 'roll' },
-      btn('◀', roll(-14), { 'aria-label': '두 주 앞으로' }),
-      btn('▶', roll(14), { 'aria-label': '두 주 뒤로' }),
+      btn('', roll(-14), { 'aria-label': '두 주 앞으로', icon: 'chevron-left' }),
+      btn('', roll(14), { 'aria-label': '두 주 뒤로', icon: 'chevron-right' }),
+      btn('', flip, {
+        id: 'calfold',
+        'aria-label': low ? '달력 펴기' : '달력 접기',
+        icon: low ? 'chevron-up' : 'chevron-down',
+      }),
     ),
     h(
       'div',
@@ -107,12 +121,7 @@ export function drawBelow() {
             }),
           ),
         ),
-        notices().flatMap((n) =>
-          bar(`공지 · ${n.name}`, n.day, n.until ?? end, 'notice', () => {
-            S.shownNews = n.id;
-            turn('news');
-          }),
-        ),
+        notices().flatMap((n) => bar(`공지 · ${n.name}`, n.day, n.until ?? end, 'notice', () => openNews(n.id))),
       ),
     ),
   );

@@ -1,4 +1,5 @@
 // 큰 설정 판. 값을 그래프로 끌어 고쳐 담아 두고, 한 번에 시험 마을에 넣는다. 담아 둔 것은 이 브라우저에만 있다.
+import { guess, icon, relabel } from './icons.js';
 import { fit, kindOf, level, openHelp, readOut, said, sheet, topOf, within } from '/sheet.mjs';
 const FIRST = '많이 쓰는 값',
   CHANGED = '바꾼 값',
@@ -524,7 +525,7 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
           ? '고친 값이 시험 마을에 들어 있다'
           : '그래프를 끌거나 숫자를 적어 고친다');
     $('tcount').classList.toggle('no', !!why);
-    $('tput').textContent = n ? `시험 마을에 넣기 (${n})` : '시험 마을에 넣기';
+    relabel($('tput'), 'check', n ? `시험 마을에 넣기 (${n})` : '시험 마을에 넣기');
     $('tput').disabled = !n;
     $('tclear').disabled = !n;
     $('tundo').disabled = !s.canUndo || n > 0;
@@ -561,6 +562,7 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
         h(
           'button',
           { 'data-group': g, 'aria-pressed': String(!hunt && g === group), onclick: () => go(g) },
+          icon(guess(g)),
           h('span', {}, g),
           h('small', {}, n),
         ),

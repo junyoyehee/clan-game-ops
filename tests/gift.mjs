@@ -258,7 +258,7 @@ check('서버가 열지 않았으면 조건으로 고를 수 없다', await p.is
     f.gifts[3].doc.case === one.doc.id && f.gifts[3].who.length === 3 && f.gifts[3].starts <= Date.now(),
   );
   await p.locator('.sent').first().locator('[data-hold]').click();
-  await p.waitForSelector('.sent b.warn');
+  await p.waitForSelector('.sent .badge.bad');
   await p.click('[data-real=no]');
   await p.click('[data-real=yes]');
   await p.waitForSelector('#rheld');
@@ -400,6 +400,16 @@ check(
   await p.click('[data-tab=game]');
   await p.click('[data-tab=homes]');
   check('돌아와도 누구 마을인지 보인다', (await p.textContent('#place')) === whose);
+  await p.click('#hgift');
+  await p.waitForSelector('[name=rhome]:checked');
+  check(
+    '보던 마을을 받을 곳으로 채워 선물 창을 연다',
+    (await p.getAttribute('[name=rhome]:checked', 'value')) === id(250) && (await p.isDisabled('#rlook')),
+  );
+  await shot(p, 'h7-gift');
+  await p.click('#dock .shut');
+  check('닫으면 시험 마을로 돌아온다', (await p.textContent('#place')).startsWith('시험 마을'));
+  await p.click('[data-tab=homes]');
   check('탭을 오가도 저절로 다시 읽지 않는다', f.calls.filter((c) => c.path === `village/${id(250)}`).length === seen);
 }
 const files = [],

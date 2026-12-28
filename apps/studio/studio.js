@@ -2,7 +2,8 @@
 import { learnWeather } from '/gm.mjs';
 import { $, api, kept, say } from './dom.js';
 import { power, reload, run, setSize } from './game.js';
-import { setPanel } from './panels.js';
+import { closeSheet, gift, setPanel } from './panels.js';
+import { icon, iconOf, relabel } from './icons.js';
 import './side.js';
 import { S } from './store.js';
 import { drawTeam } from './team.js';
@@ -12,14 +13,16 @@ import { skies, tune } from './values.js';
 
 function setTab(k) {
   S.tab = k;
+  if (k === 'team' || k === 'game') S.base = k; // 큰 창을 닫으면 돌아올 곳
   $('teamtab').hidden = k !== 'team';
   $('ttab').hidden = k !== 'tune';
   $('htab').hidden = k !== 'homes';
   const over = k === 'tune' || k === 'homes'; // 게임을 덮는 큰 판
-  for (const e of ['bench', 'dock', 'below']) $(e).inert = over;
+  for (const e of ['gametab', 'teamtab', 'dock', 'below']) $(e).inert = over;
+  document.body.classList.toggle('over', over);
   $('gundo').hidden = $('gredo').hidden = over;
   $('gametab').style.visibility = k === 'game' ? '' : 'hidden';
-  $('tools').hidden = k !== 'game';
+  $('tools').hidden = S.base !== 'game';
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k));
   setPanel(S.panel);
   drawTeam();
@@ -30,13 +33,57 @@ document.querySelectorAll('[data-tab]').forEach((b) => {
   b.onclick = () => setTab(b.dataset.tab);
 });
 document.querySelectorAll('[data-panel]').forEach((b) => {
-  b.onclick = () => (b.dataset.panel === 'tune' ? setTab('tune') : setPanel(b.dataset.panel));
+  b.onclick = () => {
+    if (b.dataset.panel === 'tune') return setTab(S.tab === 'tune' ? 'game' : 'tune');
+    S.panel = b.dataset.panel;
+    if (S.tab === 'game') setPanel(S.panel);
+    else setTab('game');
+  };
 });
 document.querySelectorAll('[data-size]').forEach((b) => {
   b.onclick = () => setSize(b.dataset.size);
 });
 $('power').onclick = () => power(S.off);
 $('wake').onclick = () => power(true);
+// 큰 창은 ✕, Esc, 바깥 누르기로 닫는다. 적던 칸에서 누른 Esc는 그 칸의 것이다
+const shut = () => (document.body.classList.contains('over') ? setTab(S.base) : closeSheet());
+document.querySelectorAll('.window > .shut').forEach((b) => {
+  b.append(icon('x'));
+  b.onclick = shut;
+});
+document.querySelector('main').addEventListener('pointerdown', (e) => {
+  if (e.target === e.currentTarget && document.body.matches('.over, .sheeted')) shut();
+});
+addEventListener('keydown', (e) => {
+  if (
+    e.code === 'Escape' &&
+    document.body.matches('.over, .sheeted') &&
+    !e.target.closest('dialog') &&
+    !(e.target.matches('input, textarea, select') && e.target.value)
+  )
+    shut();
+});
+S.giftTo = ({ id, tribe, village, god }) => {
+  S.panel = 'gift';
+  setTab('game');
+  gift.sendTo({ id, tribe, village, god });
+};
+relabel($('gundo'), 'undo-2', '되돌리기', true);
+relabel($('gredo'), 'redo-2', '다시 하기', true);
+relabel($('power'), 'power', '게임 끄기');
+relabel($('sendtext'), 'send', '보내기');
+relabel($('stop'), 'square', '멈추기');
+document
+  .querySelectorAll('#tbar button')
+  .forEach((b) => iconOf(b.textContent) && b.prepend(icon(iconOf(b.textContent))));
+$('chat').querySelector('h2').prepend(icon('message-square'));
+for (const [k, pic] of [
+  ['team', 'bot'],
+  ['game', 'gamepad-2'],
+  ['tune', 'sliders-horizontal'],
+  ['homes', 'users'],
+])
+  document.querySelector(`[data-tab=${k}]`)?.prepend(icon(pic));
 $('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다');
 $('gredo').onclick = () => run({ type: 'redo' }, '다시 했다');
 const hide = () => {
@@ -58,7 +105,7 @@ addEventListener('keydown', (e) => {
 });
 const paper = (light) => {
   document.documentElement.classList.toggle('light', light);
-  $('theme').textContent = light ? '어둡게' : '밝게';
+  relabel($('theme'), light ? 'moon' : 'sun', light ? '어둡게' : '밝게', true);
 };
 paper(kept((l) => l.getItem('light')) === '1');
 $('theme').onclick = () => {

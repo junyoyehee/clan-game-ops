@@ -1,15 +1,7 @@
 /* 「이용자」 탭: 왼쪽에서 찾고 오른쪽에서 본다 */
 #htab {
-  position: absolute;
-  inset: 8px;
-  z-index: 5;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  overflow: hidden;
-  background: var(--pan);
-  border: 1px solid var(--line);
-  border-radius: var(--r-big);
-  box-shadow: var(--sh-pan);
 }
 #hside {
   display: flex;
@@ -65,8 +57,8 @@
   padding: 12px 16px;
   overflow: hidden;
 }
-#hmain .head h1 {
-  margin: 0;
+#hmain .head {
+  padding-right: 40px;
 }
 #hmain .head .dim {
   flex: 1;
@@ -87,9 +79,19 @@
 }
 #hbody dl {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 8px;
   margin: 0;
+}
+.fact {
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pan);
+  background: var(--pan2);
+}
+.fact dd {
+  margin-top: 4px !important;
+  font-weight: 600;
 }
 #hbody dt {
   color: var(--dim);

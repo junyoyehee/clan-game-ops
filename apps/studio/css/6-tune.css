@@ -1,15 +1,8 @@
 /* 큰 설정 판: 왼쪽 묶음, 가운데 그래프, 오른쪽 설명 */
 #ttab {
-  position: absolute;
-  inset: 8px;
-  z-index: 5;
   display: grid;
   grid-template: minmax(0, 1fr) auto / 224px minmax(0, 1fr) var(--side, 324px);
-  overflow: hidden;
   background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--r-big);
-  box-shadow: var(--sh-pan);
 }
 #ttab p {
   margin: 0;
@@ -39,11 +32,22 @@
 #tnav button {
   flex: none;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   border-color: transparent;
   background: none;
   text-align: left;
+}
+#tnav button span {
+  flex: 1;
+}
+#tnav .i {
+  color: var(--dim);
+}
+#tnav small {
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--pan2);
 }
 #tnav button:hover {
   background: var(--lift);

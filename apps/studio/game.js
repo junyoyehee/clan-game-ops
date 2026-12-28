@@ -1,6 +1,7 @@
 // 게임 칸과 말을 주고받고, GM 명령을 서버로 보낸다
 import { TAG, forStudio } from '/protocol.mjs';
 import { $, api, say } from './dom.js';
+import { relabel } from './icons.js';
 import { drawGm } from './look.js';
 import { forgetMap, heardSpot } from './map.js';
 import { setPanel } from './panels.js';
@@ -27,7 +28,8 @@ export function reload() {
 // 끄면 가리기만 하지 않고 게임을 내린다. 방금 논 것은 다리가 0.4초 뒤에 알려 오므로 그만큼 기다렸다 내린다
 export function power(on) {
   S.off = !on;
-  $('power').textContent = on ? '게임 끄기' : '게임 켜기';
+  relabel($('power'), 'power', on ? '게임 끄기' : '게임 켜기');
+  $('power').setAttribute('aria-pressed', String(!on));
   $('frame').style.visibility = on ? '' : 'hidden'; // 크기를 0으로 만들면 게임의 그림이 깨진다
   $('offnote').hidden = on;
   if (on) reload();

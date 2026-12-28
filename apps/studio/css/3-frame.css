@@ -23,7 +23,7 @@ header {
   margin: 8px 8px 0;
   padding: 0 6px 0 14px;
 }
-header > button {
+header > button:not([aria-pressed='true']) {
   border-color: transparent;
   background: none;
 }
@@ -60,6 +60,11 @@ header > button {
   color: var(--good);
   background: color-mix(in srgb, currentColor 15%, var(--pan));
   white-space: nowrap;
+}
+.safe .i {
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
 }
 .safe.dated {
   color: var(--warn);
@@ -148,14 +153,9 @@ main {
   background: var(--press);
   color: var(--hit);
 }
-#tools svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+#tools .i {
+  width: 19px;
+  height: 19px;
 }
 #tools span {
   display: none;
@@ -209,16 +209,15 @@ main {
   overflow: hidden;
 }
 #panel {
-  flex: 1.5;
+  flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 12px;
 }
-#dock.long #panel {
-  flex: 3;
-}
+/* 대화는 말이 쌓인 만큼만 자리를 쓴다 */
 #chat {
-  flex: 1;
+  flex: 0 1 auto;
+  max-height: 46%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -227,10 +226,16 @@ main {
 }
 #below {
   grid-column: 1;
-  height: 172px;
+  height: 164px;
   margin-left: 8px;
   padding: 8px 12px;
   overflow: auto;
+}
+#below.low {
+  height: auto;
+}
+#below.low .cal {
+  display: none;
 }
 
 /* 오른쪽 판의 폭을 바꾸는 손잡이. 판 사이의 틈에 놓인다 */
@@ -289,6 +294,7 @@ body.bare main {
     padding: 0 8px;
     white-space: nowrap;
   }
+  header [role='tab'] .i,
   .brand,
   #place,
   .widen,
@@ -358,8 +364,12 @@ body.bare main {
     overflow: visible;
   }
 }
+header [data-tip] {
+  width: var(--h);
+  padding: 0;
+}
 #place {
-  max-width: 46vw;
+  max-width: 40vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -367,7 +377,4 @@ body.bare main {
 #offnote {
   position: absolute;
   text-align: center;
-}
-#offnote[hidden] {
-  display: none;
 }

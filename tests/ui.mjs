@@ -337,8 +337,7 @@ check(
     '도구는 그림이고 저마다 이름이 있다',
     await p.evaluate(() =>
       [...document.querySelectorAll('#tools button:not(#grip)')].every(
-        (b) =>
-          b.querySelector('svg path').getAttribute('d').length > 5 && b.getAttribute('aria-label') && b.dataset.tip,
+        (b) => b.querySelector('svg')?.children.length > 0 && b.getAttribute('aria-label') && b.dataset.tip,
       ),
     ),
   );
@@ -489,7 +488,7 @@ check(
 await shot('12-team');
 await s.gm.run({ type: 'event_step', id: 'dawn', step: 'middle' }, '행사·맵');
 await p.click('[data-tab=game]');
-await p.waitForFunction(() => document.querySelector('#eventbox h2')?.textContent === '새해 손님');
+await p.waitForFunction(() => document.querySelector('#eventbox h3')?.textContent === '새해 손님');
 check('다른 행사로 바로 건너가고 판이 따라간다', look().dated && G().event.id === 'dawn');
 await p.click('[data-tab=team]');
 await p.click('[data-agent=event]');
@@ -563,6 +562,50 @@ await shot('13-light');
     await p.reload();
     await up();
   }
+}
+// 큰 창과 팝업
+{
+  await p.click('[data-tab=game]');
+  await p.click('[data-tab=tune]');
+  check('설정은 게임 위에 창으로 뜬다', (await p.isVisible('#ttab')) && (await p.isVisible('#tools')));
+  await p.keyboard.press('Escape');
+  check('Esc로 닫으면 하던 게임이다', !(await p.isVisible('#ttab')) && (await p.isVisible('#frame')));
+  await p.click('[data-tab=team]');
+  await p.click('[data-tab=tune]');
+  await p.click('#ttab .shut');
+  check('닫으면 열기 전의 화면으로 돌아온다', await p.isVisible('#teamtab'));
+  await p.click('[data-tab=game]');
+  await p.click('[data-panel=event]');
+  await p.click('[data-panel=gift]');
+  const w = await p.evaluate(() => document.getElementById('dock').getBoundingClientRect().width);
+  check('선물은 넓은 창이다', w > 1200, w);
+  await shot('g1-window');
+  await p.click('#dock .shut');
+  check('선물을 닫으면 앞의 판이다', await p.isVisible('#eventbox'));
+  if (await p.isVisible('#evnew')) {
+    await p.click('#evnew');
+    await p.fill('#fname', '적던 이름');
+    await p.fill('#fgifts', '0').catch(() => {});
+    await p.click('#eventpop .shut');
+    await p.click('#evnew');
+    check('팝업을 닫았다 열어도 적던 글이 남는다', (await p.inputValue('#fname')) === '적던 이름');
+    await p.fill('#fname', '');
+    await p.click('#evsave');
+    await p.waitForFunction(() => document.querySelector('#eventpop .msg').textContent.length > 3);
+    check('넣지 못한 까닭이 팝업 안에 보인다', await p.isVisible('#eventpop'));
+    await p.click('#eventpop .shut');
+  }
+  await p.click('#calfold');
+  const low = await p.evaluate(() => document.getElementById('below').clientHeight);
+  await p.click('#calfold');
+  check('달력을 접으면 자리가 준다', low < 80 && (await p.isVisible('.cal')), low);
+  const names = await p.evaluate(() =>
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.checkVisibility() && !b.textContent.trim() && !b.getAttribute('aria-label'))
+      .map((b) => b.outerHTML.slice(0, 90)),
+  );
+  check('그림만 있는 단추에도 이름이 있다', !names.length, names);
+  await p.click('[data-panel=gm]');
 }
 // 게임 끄기와 켜기
 {

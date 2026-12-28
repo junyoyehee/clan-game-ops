@@ -163,6 +163,7 @@ if (await p.isVisible('[data-panel=sky]')) {
   await shot('p7-fog');
   await p.click('#reset');
   await p.click('[data-panel=news]');
+  await p.click('#nnew');
   await p.fill('#nname', '새해 인사');
   await p.fill('#nsay', '반갑습니다');
   await p.locator('.ntext').fill('마을에서 만나요');
@@ -190,6 +191,7 @@ if (await p.isVisible('[data-panel=sky]')) {
   await p.click('[data-panel=event]');
   await p.click('#evnew');
   await p.waitForTimeout(200);
+  await p.click('#eventpop .shut');
 }
 await p.click('[data-panel=gm]');
 await p.click('[data-fold="마을 이름"] summary');
@@ -217,6 +219,7 @@ await p.setViewportSize({ width: 390, height: 844 });
 await p.waitForTimeout(300);
 check('좁은 화면에서 옆으로 넘치지 않는다', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 await shot('p2-phone');
+await p.click('#dock .shut');
 await p.setViewportSize({ width: 720, height: 900 });
 await p.click('[data-size=wide]');
 await says('게임이 떴다');

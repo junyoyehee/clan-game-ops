@@ -1,5 +1,6 @@
 // 소식 판: 공지 쓰기와 고치기
-import { $, btn, day, eul, field, h, iso, options, say } from './dom.js';
+import { $, btn, day, eul, field, h, iso, modal, once, options, say } from './dom.js';
+import { stage } from './event-panel.js';
 import { run } from './game.js';
 import { drawGm } from './look.js';
 import { S, notices } from './store.js';
@@ -84,37 +85,51 @@ function newsLine([k, text, go] = [Object.hasOwn(S.kit.icons, 'star') ? 'star' :
 export function newsPanel() {
   const l = notices();
   return [
-    h('h2', {}, '공지'),
     h(
       'div',
-      { class: 'row' },
-      l.map((n) =>
-        btn(
-          n.name,
-          () => {
-            S.shownNews = n.id;
-            drawGm();
-          },
-          { 'aria-pressed': String(n.id === S.shownNews), 'data-notice': n.id },
-        ),
-      ),
-      btn(
-        '+ 새 공지',
-        () => {
-          S.shownNews = 0;
-          drawGm();
-        },
-        { 'aria-pressed': String(!l.some((n) => n.id === S.shownNews)), id: 'nnew' },
-      ),
+      { class: 'row phead' },
+      h('h2', {}, '공지'),
+      S.kit ? btn('새 공지', () => openNews(0), { id: 'nnew', class: 'main' }) : null,
     ),
+    ...(!S.kit
+      ? [h('p', { class: 'dim' }, '이 판의 게임에는 공지를 띄우는 길이 아직 없다. 새 게임을 받으면 여기서 쓸 수 있다.')]
+      : l.length
+        ? l.map((n) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'box',
+                'data-notice': n.id,
+                'aria-pressed': String(n.id === S.shownNews),
+                onclick: () => openNews(n.id),
+              },
+              h('b', {}, n.name),
+              stage(n.day, n.until),
+              h('span', {}, n.say),
+              h('small', {}, `${day(n.day + 'T12:00')}부터${n.until ? ` ${day(n.until + 'T12:00')}까지` : ''}`),
+            ),
+          )
+        : [h('p', { class: 'dim' }, '아직 없다. 「새 공지」로 첫 공지를 쓴다.')]),
   ];
 }
-export function newsForm() {
-  if (!S.kit)
-    return [
-      h('p', { class: 'dim' }, '이 판의 게임에는 공지를 띄우는 길이 아직 없다. 새 게임을 받으면 여기서 쓸 수 있다.'),
-    ];
-  const n = notices().find((x) => x.id === S.shownNews),
+// 쓰기와 고치기는 팝업에서 한다. 닫아도 적던 글은 남는다
+export function openNews(id) {
+  S.editNews = S.shownNews = id;
+  modal('newspop', id ? '공지 고치기' : '새 공지', h('div', { id: 'newsform' }), true);
+  fillNews();
+  drawGm();
+}
+export function fillNews() {
+  if (!$('newspop')?.open) return;
+  once('newsform', JSON.stringify(notices().find((n) => n.id === S.editNews) ?? 'new'), newsForm);
+}
+const done = () => {
+  $('newsform').dataset.key = '';
+  $('newspop').close();
+};
+function newsForm() {
+  const n = notices().find((x) => x.id === S.editNews),
     today = iso(S.gm?.look?.now ?? Date.now()),
     v = n ?? { day: today, name: '', say: '', art: 'folk', list: [undefined] },
     lines = h(
@@ -148,9 +163,10 @@ export function newsForm() {
       )
     ) {
       S.shownNews = id;
-      drawGm();
       const now = iso(S.gm.look.now),
-        to = $('nuntil')?.value;
+        to = $('nuntil').value;
+      done();
+      drawGm();
       if (from > now || (to && to < now))
         say(
           `이 공지는 ${day(from + 'T12:00')}부터${to ? ` ${day(to + 'T12:00')}까지` : ''} 보인다. 아래 달력에서 그날을 누르면 볼 수 있다`,
@@ -176,7 +192,7 @@ export function newsForm() {
       'div',
       { class: 'row', style: 'margin-top:6px' },
       btn(
-        '+ 한 줄',
+        '한 줄',
         () => {
           if (lines.children.length < 6) lines.append(newsLine());
           else say('여섯 줄까지이다');
@@ -189,7 +205,13 @@ export function newsForm() {
       { class: 'row', style: 'margin-top:10px' },
       btn('게임에 띄워 보기', save, { id: 'nsave', class: 'main' }),
       n
-        ? btn('이 공지 빼기', () => run({ type: 'news_drop', id: n.id }, `${eul(n.name)} 뺐다`), { id: 'ndrop' })
+        ? btn(
+            '이 공지 빼기',
+            async () => {
+              if (await run({ type: 'news_drop', id: n.id }, `${eul(n.name)} 뺐다`)) done();
+            },
+            { id: 'ndrop' },
+          )
         : null,
     ),
   ];

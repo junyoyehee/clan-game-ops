@@ -74,9 +74,8 @@ output {
   margin-top: 14px;
   border-top: 1px solid var(--rule);
 }
-#eventform > .row,
-#eventform details > .row {
-  margin-top: 10px;
+#eventform > .row {
+  margin-top: 12px;
 }
 .nline {
   display: grid;
@@ -150,9 +149,7 @@ output {
 .home {
   display: grid;
   gap: 2px;
-  padding: 7px 10px;
-  border: 1px solid var(--good);
-  border-radius: var(--r-pan);
+  border-color: var(--good);
 }
 .home span {
   font-size: var(--fs-small);
@@ -229,11 +226,16 @@ output {
 }
 #form {
   display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
   gap: 6px;
-  padding: 8px;
+  padding: 6px;
   border: 1px solid var(--edge);
   border-radius: var(--r-pan);
   background: var(--pan2);
+}
+#form button {
+  grid-column: 2;
 }
 #form:focus-within {
   border-color: var(--hit);
@@ -246,8 +248,12 @@ output {
   background: none;
   resize: none;
 }
-#form .row small {
+.chead {
+  margin-bottom: 6px;
+}
+.chead h2 {
   flex: 1;
+  margin: 0;
 }
 .to {
   font-size: var(--fs-small);
@@ -272,7 +278,8 @@ output {
   border: 2px solid var(--bad);
   color: var(--bad);
 }
-.realgame #dock {
+.realgame:not(.over) #dock,
+.realgame #htab {
   outline: 3px solid var(--bad);
   outline-offset: -3px;
 }
@@ -351,9 +358,6 @@ button.danger {
   display: grid;
   gap: 2px;
   justify-items: start;
-  padding: 7px 10px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-pan);
 }
 /* 조건으로 고르기와 잘못 보낸 선물 */
 #crows {
@@ -365,9 +369,6 @@ button.danger {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
   gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-pan);
 }
 .cond > select,
 .vals > * {
@@ -457,9 +458,6 @@ button.danger {
 .bag {
   display: grid;
   gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-pan);
 }
 .bag small {
   color: var(--dim);
@@ -480,4 +478,65 @@ button.danger {
 }
 #notebox p {
   margin: 0;
+}
+/* 선물 창: 받을 곳, 보낼 것, 담은 것과 보내기를 나란히 둔다 */
+.gcol {
+  min-width: 0;
+}
+.sheet #panel {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 10px 20px;
+  padding: 14px 18px;
+}
+.sheet #panel > h2,
+.sheet #gwhere {
+  grid-row: 1;
+  align-self: center;
+  margin: 0;
+}
+.sheet #gwhere {
+  grid-column: 2/4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 40px;
+}
+.sheet #gwhere .chips {
+  width: 260px;
+}
+.sheet #gwhere p {
+  margin: 0;
+}
+.sheet .gcol {
+  grid-row: 2;
+  overflow: auto;
+}
+.sheet .gcol > h3:first-child {
+  margin-top: 0;
+}
+.sheet .past {
+  grid-row: 3;
+  grid-column: 1/4;
+  max-height: 34vh;
+}
+.sheet .past #rpast {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.sheet :is(#gshelf, #rfound) {
+  max-height: none;
+}
+.sheet #gshelf {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+.sheet #gshelf p {
+  grid-column: 1/-1;
+}
+.sheet #chat {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .sheet #panel {
+    display: block;
+  }
 }

@@ -5,6 +5,7 @@ export const S = {
   team: { chat: [], events: [], engine: null, working: false },
   size: innerWidth < 760 ? 'tall' : 'wide',
   tab: 'game',
+  base: 'game', // 큰 창 뒤에 있는 캔버스
   panel: 'gm',
   ready: false, // 게임이 떴는가
   off: false, // 게임을 꺼 두었는가. 끄면 게임이 아예 돌지 않는다
@@ -14,6 +15,9 @@ export const S = {
   to: 'lead', // 말을 거는 담당
   shownEvent: 'yule',
   shownNews: 0,
+  editNews: 0, // 팝업에서 고치는 공지. 0이면 새 공지
+  editEvent: '', // 팝업에서 고치는 행사. 비면 새 행사
+  giftTo: null, // 한 마을에 선물 창을 여는 일
   kit: null, // 공지에 쓸 수 있는 그림과 가는 곳. 게임이 준다
   maps: null, // 맵을 만들 땅과 옮길 수 있는 건물. 게임이 준다
   homeKit: { lands: [], eras: [] }, // 받을 마을을 고르는 고장과 시대. 게임이 준다

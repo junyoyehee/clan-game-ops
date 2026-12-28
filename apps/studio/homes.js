@@ -3,6 +3,7 @@
 import { BY, sayItem } from '/gifts.mjs';
 import { $, api, btn, h, say } from './dom.js';
 import { toGame } from './game.js';
+import { badge, guess, icon } from './icons.js';
 import { drawPlace } from './look.js';
 import { S } from './store.js';
 const TABS = { sum: '한눈에', town: '살림과 건물', folk: '주민', news: '선물과 소식', raw: '원본과 이력' },
@@ -155,7 +156,7 @@ const table = (heads, rows) =>
         ),
       ),
     ),
-  line = (a, b) => [h('dt', {}, a), h('dd', {}, b)];
+  line = (a, b) => h('div', { class: 'fact' }, h('dt', {}, icon(guess(a)), a), h('dd', {}, b));
 // 저장본을 한 줄에 값 하나로 편다
 function leaves(x, path = [], out = []) {
   if (x && typeof x === 'object' && Object.keys(x).length)
@@ -165,7 +166,7 @@ function leaves(x, path = [], out = []) {
 }
 const limitSay = (l) => {
   const end = l.level === 'warn' ? '' : l.until == null ? '부터 풀 때까지' : `부터 ${when(l.until)}까지`;
-  return `${LIMIT[l.level] ?? '제한'} · ${when(l.from)}${end}${l.lifted ? ` · ${when(l.lifted)}에 풀었다` : ''}`;
+  return `${when(l.from)}${end}${l.lifted ? ` · ${when(l.lifted)}에 풀었다` : ''}`;
 };
 const PART = {
   sum: ({ home, sheet }) => [
@@ -179,7 +180,7 @@ const PART = {
       line('해와 철', sheet?.when || '모른다'),
       line('사람 수', sheet?.count == null ? '모른다' : `${sheet.count}명`),
       line('마지막 저장', when(home.saved)),
-      line('지금', home.online ? '접속해 있다' : '접속하지 않았다'),
+      line('지금', home.online ? badge('접속해 있다', 'good', 'radio') : badge('접속하지 않았다', '', 'moon')),
       line('저장한 횟수', home.rev ?? '모른다'),
     ),
     h('h3', {}, '이용 제한'),
@@ -188,7 +189,12 @@ const PART = {
           h(
             'div',
             { class: 'sent' },
-            h('b', {}, limitSay(l)),
+            h(
+              'b',
+              {},
+              badge(LIMIT[l.level] ?? '제한', l.lifted ? '' : l.level === 'warn' ? 'warn' : 'bad', 'shield-ban'),
+              limitSay(l),
+            ),
             l.why ? h('span', {}, `이용자에게 보인 까닭: ${l.why}`) : null,
             l.memo ? h('span', {}, `메모: ${l.memo}`) : null,
           ),
@@ -265,11 +271,12 @@ const PART = {
                 { class: 'sent' },
                 h('b', {}, g.items.map((i) => sayItem(i, S.giftKit)).join(', ')),
                 g.note ? h('span', {}, `「${g.note}」`) : null,
-                h(
-                  'span',
-                  { class: 'dim' },
-                  `${when(g.at)} · ${g.by} · ${g.took ? `${when(g.took)}에 받음` : g.revoked ? '거두었다' : '아직 받지 않음'}`,
-                ),
+                h('span', { class: 'dim' }, `${when(g.at)} · ${g.by}`),
+                g.took
+                  ? badge(`${when(g.took)}에 받음`, 'good', 'circle-check')
+                  : g.revoked
+                    ? badge('거두었다', '', 'undo-2')
+                    : badge('아직 받지 않음', 'warn', 'clock'),
               ),
             )
           : [dim('보낸 것이 없다')]),
@@ -359,7 +366,10 @@ function main() {
       'div',
       { class: 'row head' },
       h('h1', {}, home.tribe || '이름 없는 부족'),
+      home.online ? badge('접속 중', 'good', 'radio') : badge('접속하지 않음', '', 'moon'),
+      home.limits.some((l) => !l.lifted) ? badge('제한 있음', 'bad', 'shield-ban') : null,
       h('span', { class: 'dim' }, `마을 ${home.village} · 신 ${home.god}`),
+      btn('이 마을에 선물', () => S.giftTo(home), { id: 'hgift', class: 'main' }),
       btn('다시 읽기', () => open(home.id), { id: 'hagain' }),
     ),
     h(
@@ -378,6 +388,7 @@ function main() {
               body();
             },
           },
+          icon(guess(n)),
           n,
         ),
       ),
@@ -424,10 +435,19 @@ export function openHomes() {
         'aria-label': '찾을 이름이나 마을 번호',
         oninput: () => (st.name = $('hname').value),
       }),
-      h('button', { id: 'hfind', class: 'main', disabled: !s?.on }, '찾기'),
+      h('button', { id: 'hfind', class: 'main', disabled: !s?.on }, icon('search'), '찾기'),
     ),
     h('div', { id: 'hlist', role: 'status' }),
   );
-  $('hmain').replaceChildren(dim(s?.on ? '왼쪽에서 마을을 찾아 연다. 열어 본 것은 진짜 게임의 서버에 기록된다' : ''));
+  $('hmain').replaceChildren(
+    h(
+      'div',
+      { class: 'empty' },
+      icon('user-search'),
+      s?.on
+        ? '왼쪽에서 마을을 찾아 연다. 열어 본 것은 진짜 게임의 서버에 기록된다'
+        : '진짜 게임의 열쇠를 넣으면 볼 수 있다',
+    ),
+  );
   side();
 }

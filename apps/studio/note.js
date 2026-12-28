@@ -37,7 +37,7 @@ export function notePanel() {
               paint();
               check();
             },
-            { 'data-note': id, 'aria-pressed': String(id === now.kind) },
+            { icon: id === 'shout' ? 'megaphone' : 'flag', 'data-note': id, 'aria-pressed': String(id === now.kind) },
           ),
         ),
       ),

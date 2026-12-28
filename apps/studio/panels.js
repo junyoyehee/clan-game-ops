@@ -6,6 +6,7 @@ import { $, btn, count, day, fold, h, iso, pick, say } from './dom.js';
 import { run } from './game.js';
 import { openGift } from './gift.js';
 import { liveBar } from './live-bar.js';
+import { AGENT, badge, icon } from './icons.js';
 import { drawGm } from './look.js';
 import { mapPanel } from './map.js';
 import { notePanel } from './note.js';
@@ -22,7 +23,7 @@ export const lights = () =>
 const PANEL = {
   gm: () => [
     h('h2', {}, 'GM 판'),
-    h('p', { class: 'dim', id: 'now' }),
+    h('p', { class: 'badges', id: 'now' }),
     h('h3', {}, '날씨 (이번 계절)'),
     h(
       'div',
@@ -31,6 +32,8 @@ const PANEL = {
         btn(n, () => run({ type: 'weather', to: k }, `날씨: ${n}`), { 'data-wx': k }),
       ),
     ),
+    h('h3', {}, '행사'),
+    h('div', { class: 'chips', id: 'quick' }),
     h('h3', {}, '부르기'),
     h(
       'div',
@@ -55,8 +58,6 @@ const PANEL = {
       ),
       btn('물놀이', () => run({ type: 'swim' }, '물놀이하러 간다'), { id: 'swim' }),
     ),
-    h('h3', {}, '행사'),
-    h('div', { class: 'chips', id: 'quick' }),
     h('h3', {}, '때 (바꾼 뒤에도 흐른다)'),
     lights(),
     h('h3', {}, '철'),
@@ -145,9 +146,12 @@ const PANEL = {
       ),
     ),
   ],
-  event: () => [h('div', { id: 'eventbox' }), h('div', { id: 'eventform' }), liveBar()],
-  news: () => [h('div', { id: 'newsbox' }), h('div', { id: 'newsform' }), liveBar()],
-  gift: () => gift.panel(),
+  event: () => [h('div', { id: 'eventbox' }), liveBar()],
+  news: () => [h('div', { id: 'newsbox' }), liveBar()],
+  gift: () => [
+    h('button', { type: 'button', class: 'shut', 'aria-label': '닫기', onclick: closeSheet }, icon('x')),
+    ...gift.panel(),
+  ],
   note: notePanel,
   map: mapPanel,
   sky: () => [
@@ -184,7 +188,14 @@ const PANEL = {
     h('ul', { id: 'log' }),
   ],
 };
+let before = 'gm';
+// 큰 창으로 뜨는 판(선물)을 닫고 앞의 판으로
+export const closeSheet = () => setPanel(before);
 export function setPanel(k) {
+  if (k !== 'gift') before = k;
+  const sheet = k === 'gift' && S.tab === 'game';
+  $('dock').classList.toggle('sheet', sheet);
+  document.body.classList.toggle('sheeted', sheet);
   if (k !== 'gift' || S.tab !== 'game') gift.leave();
   S.panel = k;
   $('dock').classList.toggle('long', k !== 'camera' && S.tab === 'game');
@@ -200,13 +211,13 @@ export function setPanel(k) {
 function agentPanel() {
   const a = TEAM.find((x) => x.id === S.to);
   return [
-    h('h2', {}, a.name),
+    h('h2', {}, icon(AGENT[a.id]), a.name),
     h('p', {}, a.job),
     h('h3', {}, '쓸 수 있는 도구'),
     h(
       'ul',
       {},
-      a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, TOOLS[t].name)),
+      a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, icon('circle-check'), TOOLS[t].name)),
     ),
     h('h3', {}, '아직 만들지 않은 도구'),
     h(
@@ -214,7 +225,15 @@ function agentPanel() {
       {},
       a.tools
         .filter((t) => TOOLS[t].soon)
-        .map((t) => h('li', { class: 'dim' }, TOOLS[t].name + (TOOLS[t].ask ? ' (사람이 허락)' : ''))),
+        .map((t) =>
+          h(
+            'li',
+            { class: 'dim' },
+            icon('circle-dashed'),
+            TOOLS[t].name,
+            TOOLS[t].ask ? badge('사람이 허락', 'warn', 'hand') : null,
+          ),
+        ),
     ),
   ];
 }

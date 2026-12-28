@@ -1,10 +1,20 @@
 // 행사 판: 앞당겨 보기, 점검, 고치기
 import { GUEST } from '/events.mjs';
-import { $, btn, day, eul, field, fold, h, num, options } from './dom.js';
+import { $, btn, day, eul, field, h, iso, modal, num, once, options } from './dom.js';
 import { run } from './game.js';
+import { badge, icon } from './icons.js';
 import { drawGm } from './look.js';
 import { S, events } from './store.js';
 
+/** 게임의 오늘로 보아 앞으로인지, 지금인지, 지났는지 */
+export const stage = (from, to) => {
+  const now = iso(S.gm?.look?.now ?? Date.now());
+  return from > now
+    ? badge('예정', 'info', 'clock')
+    : to && to < now
+      ? badge('끝남', '', 'check')
+      : badge('보이는 중', 'good', 'eye');
+};
 export function eventPanel() {
   const l = events(),
     e = l.find((x) => x.id === S.shownEvent) ?? null,
@@ -23,21 +33,24 @@ export function eventPanel() {
         { 'aria-pressed': String(x.id === e?.id), 'data-event': x.id },
       ),
     ),
-    S.kit
-      ? btn(
-          '+ 새 행사',
-          () => {
-            S.shownEvent = '';
-            drawGm();
-          },
-          { 'aria-pressed': String(!e), id: 'evnew' },
-        )
-      : null,
   );
-  if (!e) return [tabs, h('h2', { style: 'margin-top:12px' }, '새 행사')];
+  const top = h(
+    'div',
+    { class: 'row phead' },
+    h('h2', {}, '행사'),
+    S.kit ? btn('새 행사', () => openEvent(''), { id: 'evnew' }) : null,
+  );
+  if (!e) return [top, h('p', { class: 'dim' }, '행사가 없다.')];
   return [
+    top,
     tabs,
-    h('h2', { style: 'margin-top:12px' }, e.name),
+    h(
+      'div',
+      { class: 'row phead', style: 'margin-top:12px' },
+      h('h3', {}, e.name),
+      on ? badge('여는 중', 'good', 'play') : stage(e.start, e.end),
+      S.kit ? btn('고치기', () => openEvent(e.id), { id: 'evedit' }) : null,
+    ),
     h(
       'dl',
       { class: 'pairs' },
@@ -78,8 +91,10 @@ export function eventPanel() {
             'div',
             {},
             c
-              ? c.rows.map((r) => h('div', { class: r.ok ? 'ok' : 'no' }, `${r.ok ? '✓' : '✗'} ${r.name}`))
-              : h('span', { class: 'wait' }, '아직 보지 않았다'),
+              ? c.rows.map((r) =>
+                  h('div', { class: r.ok ? 'ok' : 'no' }, icon(r.ok ? 'circle-check' : 'circle-x'), r.name),
+                )
+              : badge('아직 보지 않았다', '', 'circle-dashed'),
           ),
         );
       }),
@@ -87,8 +102,23 @@ export function eventPanel() {
     h('p', { class: 'dim' }, '점검은 게임이 그날 스스로 내놓은 것을 견준다. 모습이 보기 좋은지는 사람이 본다.'),
   ];
 }
-export function eventForm() {
-  const e = events().find((x) => x.id === S.shownEvent),
+// 고치기와 새로 만들기는 팝업에서 한다. 하던 판을 떠나지 않는다
+export function openEvent(id) {
+  S.editEvent = id;
+  modal('eventpop', id ? '행사 고치기' : '새 행사', h('div', { id: 'eventform' }));
+  fillEvent();
+}
+export function fillEvent() {
+  if (!$('eventpop')?.open) return;
+  const e = events().find((x) => x.id === S.editEvent);
+  once('eventform', JSON.stringify(e ? [e.id, e.name, e.from, e.to, e.guest, e.gifts, e.more] : 'new'), eventForm);
+}
+const done = () => {
+  $('eventform').dataset.key = '';
+  $('eventpop').close();
+};
+function eventForm() {
+  const e = events().find((x) => x.id === S.editEvent),
     now = new Date(S.gm?.look?.now ?? Date.now()),
     md = [now.getMonth() + 1, now.getDate()],
     v = e ?? { name: '', from: md, to: md, gifts: 5, more: 9 },
@@ -131,6 +161,7 @@ export function eventForm() {
       )
     ) {
       S.shownEvent = id;
+      done();
       drawGm();
     }
   };
@@ -171,9 +202,15 @@ export function eventForm() {
       { class: 'row' },
       btn('시험 마을에 넣기', save, { id: 'evsave', class: 'main' }),
       e
-        ? btn('이 행사 빼기', () => run({ type: 'event_drop', id: e.id }, `${eul(e.name)} 뺐다`), { id: 'evdrop' })
+        ? btn(
+            '이 행사 빼기',
+            async () => {
+              if (await run({ type: 'event_drop', id: e.id }, `${eul(e.name)} 뺐다`)) done();
+            },
+            { id: 'evdrop' },
+          )
         : null,
     ),
   );
-  return e ? [fold('이 행사 고치기', ...kids)] : kids;
+  return kids;
 }

@@ -2,9 +2,10 @@
 import { ERA, SEASON, WEATHER } from '/gm.mjs';
 import { drawBelow } from './calendar.js';
 import { $, btn, day, eul, h, iso, once } from './dom.js';
-import { eventForm, eventPanel } from './event-panel.js';
+import { eventPanel, fillEvent } from './event-panel.js';
 import { run } from './game.js';
-import { newsForm, newsPanel } from './news-panel.js';
+import { badge, guess, icon } from './icons.js';
+import { fillNews, newsPanel } from './news-panel.js';
 import { drawMap } from './map.js';
 import { gift } from './panels.js';
 import { S, events, notices } from './store.js';
@@ -19,7 +20,8 @@ export function drawPlace() {
   else if (document.body.classList.contains('realgame')) t = `진짜 게임 (${S.st.service.host})`;
   else
     t = ['시험 마을 (이 컴퓨터)', l?.names?.tribe, l?.dated && `${day(l.now)}로 보는 중`].filter(Boolean).join(' · ');
-  $('place').textContent = $('place').title = t;
+  $('place').replaceChildren(icon(v || document.body.classList.contains('realgame') ? 'radio' : 'tent'), t);
+  $('place').title = t;
 }
 export function drawGm() {
   const l = S.gm?.look;
@@ -42,8 +44,13 @@ export function drawGm() {
     );
   if (l && $('day') && !$('day').value) $('day').value = iso(l.now);
   if (l && $('now')) {
-    $('now').textContent =
-      `${l.year}년째 ${SEASON[l.season]}, ${WEATHER[l.wx] ?? l.wx}. ${ERA[l.era - 1]}. 식구 ${l.people}명`;
+    const wx = WEATHER[l.wx] ?? l.wx;
+    $('now').replaceChildren(
+      badge(`${l.year}년째 ${SEASON[l.season]}`, 'info', guess(SEASON[l.season])),
+      badge(wx, 'info', guess(wx)),
+      badge(ERA[l.era - 1], '', 'clock'),
+      badge(`식구 ${l.people}명`, '', 'users'),
+    );
     document.querySelectorAll('[data-wx]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.wx === l.wx));
     document.querySelectorAll('[data-sn]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.sn === l.season));
   }
@@ -87,14 +94,12 @@ export function drawGm() {
   if ($('eventbox') && S.gm) {
     if (S.shownEvent && !events().some((e) => e.id === S.shownEvent)) S.shownEvent = events()[0]?.id ?? '';
     $('eventbox').replaceChildren(...eventPanel());
-    const e = events().find((x) => x.id === S.shownEvent);
-    if (S.kit)
-      once('eventform', JSON.stringify(e ? [e.id, e.name, e.from, e.to, e.guest, e.gifts, e.more] : 'new'), eventForm);
   }
   if ($('newsbox') && S.gm) {
     $('newsbox').replaceChildren(...newsPanel());
-    once('newsform', S.kit ? JSON.stringify(notices().find((n) => n.id === S.shownNews) ?? 'new') : 'none', newsForm);
   }
+  fillEvent();
+  fillNews();
   if ($('livebar')) {
     $('livebar').hidden = !S.kit;
     $('livesave').disabled = $('liveclear').disabled = !S.gm?.live;
