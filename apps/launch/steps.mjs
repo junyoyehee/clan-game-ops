@@ -167,8 +167,10 @@ export const relink = async (work) => {
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'apps/launch/relink.ps1')],
     {
       env: { ...process.env, OPS_NAME: '부족의 신 운영툴', OPS_PLAIN: '검은 창으로 켜기', OPS_DIR: ROOT },
+      encoding: 'utf8',
       windowsHide: true,
     },
   );
+  if (process.env.CI && r.status !== 0) say(r.stderr);
   if (r.status === 0) await keep(work, { links: 1 });
 };

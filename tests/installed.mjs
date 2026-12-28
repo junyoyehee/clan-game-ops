@@ -87,7 +87,7 @@ await new Promise((y) => setTimeout(y, 1500));
 const ps = (t) =>
     execFileSync(
       'powershell.exe',
-      ['-NoProfile', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${t}`],
+      ['-NoProfile', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${t}; exit 0`],
       {
         encoding: 'utf8',
         env: { ...process.env, SHOT: resolve('dist/look/app.png') },
