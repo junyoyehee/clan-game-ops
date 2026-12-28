@@ -83,16 +83,14 @@ const shortcut = async (work) => {
   if (process.platform !== 'win32' || (await json(join(work, 'launch.json'))).shortcut) return;
   const r = spawnSync(
     'powershell.exe',
-    [
-      '-NoProfile',
-      '-Command',
-      "$s = New-Object -ComObject WScript.Shell; $l = $s.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) ($env:OPS_NAME + '.lnk'))); $l.TargetPath = $env:OPS_FILE; $l.WorkingDirectory = $env:OPS_DIR; $l.Save()",
-    ],
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'apps/launch/shortcut.ps1')],
     {
       env: { ...process.env, OPS_NAME: '부족의 신 운영툴', OPS_FILE: join(ROOT, 'start.cmd'), OPS_DIR: ROOT },
-      stdio: 'ignore',
+      encoding: 'utf8',
     },
   );
+  if (r.status !== 0) say('    바탕화면에 바로가기를 만들지 못했다. 이 폴더의 start.cmd로 켠다');
+  if (process.env.CI && r.status !== 0) say(r.stderr);
   if (r.status === 0) {
     await keep(work, { shortcut: true });
     say('바탕화면에 「부족의 신 운영툴」을 만들었다. 다음부터는 그것을 두 번 누른다');

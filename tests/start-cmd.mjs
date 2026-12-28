@@ -108,10 +108,19 @@ try {
   await wait(run(), /이미 켜져 있다/);
   console.log('합격   한 번 더 누르면 켜 둔 것을 연다');
   if (win) {
-    const lnk = execFileSync('powershell.exe', ['-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"], {
-      encoding: 'utf8',
-    }).trim();
-    assert.ok(existsSync(join(lnk, '부족의 신 운영툴.lnk')));
+    const at = execFileSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $d = [Environment]::GetFolderPath('Desktop'); $i = (New-Object -ComObject Shell.Application).NameSpace($d).ParseName($env:N); $i.GetLink.Path; $i.GetLink.WorkingDirectory",
+      ],
+      { encoding: 'utf8', env: { ...process.env, N: '부족의 신 운영툴.lnk' } },
+    )
+      .trim()
+      .split(/\r?\n/);
+    assert.ok(at[0].endsWith('운영 툴\\start.cmd') && existsSync(at[0]), at.join(' | '));
+    assert.ok(at[1].replace(/\\$/, '').endsWith('운영 툴'), at[1]);
     console.log('합격   바탕화면에 바로가기가 있다');
   }
 } finally {
