@@ -297,6 +297,7 @@ async function open(
         revoke: () => service.revoke(m ?? {}),
         village: () => service.village(m ?? {}),
         past: () => service.past(m ?? {}),
+        skip: () => service.skip(m ?? {}),
       }[path.slice(13)];
       return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
     }

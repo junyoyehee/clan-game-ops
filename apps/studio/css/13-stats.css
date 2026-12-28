@@ -378,3 +378,27 @@
     grid-row: 2;
   }
 }
+/* 시험 계정 */
+#skip ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+#skip li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#skip li > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+#skip li small {
+  display: block;
+}
+#skip form input {
+  flex: 1;
+  min-width: 0;
+}

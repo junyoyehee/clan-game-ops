@@ -118,6 +118,11 @@ export async function openFake({ count = 250 } = {}) {
       g.revoked = Date.now();
       return give(200, { id: m.id });
     }
+    // 지표에서 뺀 시험 계정
+    if (path === 'stats/skip' && st.skip) {
+      if (m) m.skip ? st.skip.add(m.player) : st.skip.delete(m.player);
+      return give(200, { players: [...st.skip] });
+    }
     // 게임 지표. 열지 않았으면 404, stats가 있으면 그것이 답을 만든다
     if (path.startsWith('stats/') && q.method === 'GET') {
       const x = st.stats?.(path.slice(6), Object.fromEntries([...u.searchParams].map(([k, v]) => [k, +v || v])));

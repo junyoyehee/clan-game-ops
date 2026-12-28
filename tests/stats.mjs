@@ -60,6 +60,7 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
 {
   const s = await start(c, { engine, service: openService() }),
     p = await open(s);
+  check('연습용일 때는 시험 계정 단추가 없다', (await p.locator('#sskip').count()) === 0);
   check('잇지 않으면 연습용이라고 적는다', /지어낸 숫자/.test(await p.textContent('.fakenote')));
   check(
     '큰 숫자 넷과 건강 숫자 셋이 있다',
@@ -139,6 +140,20 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
     (await p.locator('.fakenote').count()) === 0 && /777명/.test(await p.textContent('[data-big=online]')),
   );
   check('지난주의 같은 때를 모르면 하루 전체라고 밝힌다', /하루 전체/.test(await p.textContent('[data-big=dau]')));
+  f.skip = new Set();
+  await p.click('#sskip');
+  await p.waitForSelector('#skipout :text("아직 없다")');
+  await p.fill('#skip input', '지은 마을 7');
+  await p.click('#skipfind');
+  await p.click('#skipfound [data-skip]');
+  await p.waitForSelector('#skipout [data-skip]');
+  check('시험 계정을 빼고 이름이 보인다', f.skip.size === 1 && /지은 마을 7/.test(await p.textContent('#skipout')));
+  await shot(p, 's-skip');
+  await p.click('#skipout [data-skip]');
+  await p.waitForSelector('#skipout :text("아직 없다")');
+  check('다시 센다', f.skip.size === 0);
+  await p.keyboard.press('Escape');
+  check('Esc는 시험 계정 창만 닫는다', (await p.isHidden('#skip')) && (await p.isVisible('#stab')));
   await to(p, 'play');
   check('이름을 모르면 열쇠를 그대로 보인다', (await p.textContent('[data-play="trip.a"]')) === 'trip.a');
   f.stats = (what) => (what === 'now' ? { online: 5, dau: 3, upto: Date.now(), share: null } : null);
@@ -166,8 +181,8 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
     /500/.test(await p.textContent('#smain')) && (await p.locator('.big').count()) === 0,
   );
   check(
-    '지표는 읽기만 한다',
-    f.calls.every((q) => q.method === 'GET' || !q.path.startsWith('stats')),
+    '사람이 누른 시험 계정 말고는 읽기만 한다',
+    f.calls.every((q) => q.method === 'GET' || q.path === 'stats/skip' || !q.path.startsWith('stats')),
   );
   await s.close();
 }

@@ -165,6 +165,7 @@ export function practice(what, q = {}, { now = Date.now(), names = {} } = {}) {
           done: Math.round(n * (done ?? 1)),
           skip: Math.round(n * skip),
           sec: n * sec,
+          mid: sec ? Math.round(sec * 0.9) : null,
           again: Math.round(users * again),
         };
       }),

@@ -11,7 +11,7 @@ import { openService } from '../packages/service/index.mjs';
 import { openSettings } from '../packages/agents/settings.mjs';
 import { systemOf, toolsOf } from '../apps/server/team.mjs';
 import { TEAM } from '../packages/protocol/agents.mjs';
-import { KEY, openFake } from './fake-service.mjs';
+import { KEY, id, openFake } from './fake-service.mjs';
 const AT = Date.parse('2026-12-28T05:00:00Z'), // 한국 시간 28일 오후 두 시
   on = () => ({ on: true, why: '' });
 const open = (answer, more = {}) => {
@@ -284,6 +284,27 @@ test('한 번에 끝나는 일과 열기만 하는 것에는 비율을 지어내
   assert.deepEqual(say('one.a'), [44, x, x, x]);
   assert.equal(of('one.b').how, 'once');
   assert.deepEqual(say('menu.a'), [90, x, '50%', x]);
-  assert.deepEqual(say('trip.a'), [50, '50%', '20%', '10초']);
+  assert.deepEqual(say('trip.a'), [50, '50%', '20%', '평균 10초']);
+  assert.equal(St.eachOf({ ...of('trip.a'), mid: 8 }), '8초');
   assert.equal(St.rateOf(of('trip.b'), 'done'), '0%');
+});
+test('시험 계정은 찾아서 본 곳만 빼고, 이미 뺀 곳은 다시 넣을 수 있다', async (t) => {
+  const f = await openFake();
+  t.after(f.close);
+  const v = openService({ url: f.url, key: KEY }),
+    puts = () => f.calls.filter((c) => c.method === 'POST' && c.path === 'stats/skip');
+  await assert.rejects(v.skip(), /아직 열지/);
+  f.skip = new Set([id(9)]);
+  assert.deepEqual(await v.skip(), { list: [{ id: id(9), home: null }] });
+  await assert.rejects(v.skip({ id: id(3), skip: true }), /찾아서/);
+  await assert.rejects(v.skip({ id: 'x', skip: true }), /찾아서/);
+  assert.equal(puts().length, 0);
+  const [p] = (await v.find({ by: 'village', name: '지은 마을 7' })).list;
+  assert.equal((await v.skip({ id: p.id, skip: true })).list[1].home.village, p.village);
+  await v.skip({ id: p.id, skip: true });
+  assert.equal(puts().length, 1, '이미 뺀 곳은 다시 적지 않는다');
+  await assert.rejects(v.skip({ id: p.id }), /찾아서/);
+  await v.skip({ id: id(9), skip: false });
+  assert.deepEqual([...f.skip], [p.id]);
+  assert.deepEqual(puts()[0].m, { player: p.id, skip: true });
 });

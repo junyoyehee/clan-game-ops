@@ -98,7 +98,7 @@ const READ = {
       .filter((d) => key(d?.key) && n0(d.users) !== null)
       .map((d) => ({
         key: d.key,
-        ...Object.fromEntries(['users', 'n', 'done', 'skip', 'sec', 'again'].map((k) => [k, n0(d[k])])),
+        ...Object.fromEntries(['users', 'n', 'done', 'skip', 'sec', 'mid', 'again'].map((k) => [k, n0(d[k])])),
       })),
   village: (x) => ({ era: bins(x.era), land: bins(x.land), folk: bins(x.folk) }),
   health: (x) => ({
@@ -142,7 +142,15 @@ export const rateOf = (r, k) =>
       ? part(r[k], r.n, '번')
       : '세지 않음';
 export const timesOf = (r) => (r.how === 'once' ? r.done : r.n);
-export const eachOf = (r) => (r.how === 'both' ? (r.n && r.sec !== null ? sayTime(r.sec / r.n) : '모름') : '세지 않음');
+/** 한 번에 걸린 시간. 가운데 사람의 값이 없으면 평균을 내고 그렇게 적는다 */
+export const eachOf = (r) =>
+  r.how === 'both'
+    ? r.mid !== null
+      ? sayTime(r.mid)
+      : r.n && r.sec !== null
+        ? `평균 ${sayTime(r.sec / r.n)}`
+        : '모름'
+    : '세지 않음';
 const total = (l) => l.reduce((a, [, n]) => a + n, 0);
 /** 온 날들을 하나로 더한다. 하나라도 모은 날이 있을 때만 수를 낸다 */
 const merge = (days, k) => {
@@ -413,12 +421,12 @@ export function brief(v) {
         '놀 거리': v.rows?.slice(0, 40).map((r) => ({
           이름: name(r.key),
           '연 사람': r.users,
-          '온 사람 가운데 연 비율': part(r.users, v.of),
+          '그동안 온 사람 가운데 연 비율(늦게 열리는 놀이는 낮게 나온다)': part(r.users, v.of),
           '모두 한 횟수': timesOf(r),
           '끝까지 간 비율': rateOf(r, 'done'),
           '이레 안에 또 한 비율': rateOf(r, 'again'),
           '건너뛴 비율': rateOf(r, 'skip'),
-          '한 번에 걸린 시간(평균)': eachOf(r),
+          '한 번에 걸린 시간(가운데 사람)': eachOf(r),
         })),
       }),
       village: () => ({

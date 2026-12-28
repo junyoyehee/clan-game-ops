@@ -72,7 +72,7 @@ addEventListener('keydown', (e) => {
   if (
     e.code === 'Escape' &&
     document.body.matches('.over, .sheeted') &&
-    !e.target.closest('dialog') &&
+    !document.querySelector('dialog[open]') && // 위에 뜬 창이 있으면 그 창만 닫힌다
     !(e.target.matches('input, textarea, select') && e.target.value)
   )
     shut();

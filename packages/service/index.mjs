@@ -354,6 +354,22 @@ export function openService(
   }
   /** 게임 지표. 읽기만 한다. 답의 뜻은 packages/stats가 읽는다 */
   const stats = (path) => (/^stats\/[a-z]+(\?[\w=&%-]*)?$/.test(path) ? call(path) : no('모르는 지표이다'));
+  /** 지표에서 뺀 시험 계정. 그냥 부르면 보기만 하고, id를 주면 빼거나 다시 센다. 찾아서 본 곳이나 이미 뺀 곳만 고를 수 있다 */
+  async function skip({ id, skip: off } = {}) {
+    const read = ({ code, x }) => {
+      if (code === 404 || (code === 200 && x?.off === true)) no('진짜 게임이 지표를 아직 열지 않았다');
+      if (code !== 200 || !Array.isArray(x?.players)) sorry(code);
+      return x.players.filter((p) => PLAYER.test(p));
+    };
+    let l = read(await call('stats/skip'));
+    if (id !== undefined) {
+      if (typeof off !== 'boolean' || !PLAYER.test(id) || !(seen.has(id) || l.includes(id)))
+        no('뺄 곳을 찾아서 고른다');
+      if (l.includes(id) !== off) l = read(await call('stats/skip', { player: id, skip: off }));
+      if (l.includes(id) !== off) no('진짜 게임에 적히지 않았다. 다시 해 본다');
+    }
+    return { list: l.map((p) => ({ id: p, home: seen.get(p) ?? null })) };
+  }
   async function revoke({ id } = {}) {
     if (!ID.test(id ?? '')) no('거둘 선물을 고른다');
     const { code } = await call('gifts/revoke', { id });
@@ -372,6 +388,7 @@ export function openService(
     village,
     past,
     stats,
+    skip,
     open,
     crowd,
     reach,

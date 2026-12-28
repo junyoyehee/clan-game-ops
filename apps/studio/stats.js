@@ -18,6 +18,7 @@ import {
 } from '/stats.mjs';
 import { $, api, btn, h } from './dom.js';
 import { badge, icon } from './icons.js';
+import { openSkip } from './stats-skip.js';
 import { S } from './store.js';
 import { bars, hours, legend, lines, scatter } from './stats-draw.js';
 const PIC = { today: 'sun', people: 'users', play: 'gamepad-2', village: 'house', health: 'stethoscope' },
@@ -372,12 +373,12 @@ function play() {
               x: Math.min(1, r.users / of),
               y: Math.min(1, r.again / r.users),
               lines: [
-                `온 사람 가운데 ${part(r.users, of)}가 열었다`,
+                `그동안 온 사람 가운데 ${part(r.users, of)}가 열었다`,
                 `연 사람 가운데 ${part(r.again, r.users)}가 이레 안에 또 했다`,
               ],
             })),
             {
-              xName: '온 사람 가운데 연 비율',
+              xName: '그동안 온 사람 가운데 연 비율',
               yName: '이레 안에 또 한 비율',
               corners: ['숨은 보석', '사랑받는 것', '조용한 것', '손볼 것'],
               picked,
@@ -402,7 +403,7 @@ function play() {
       h(
         'p',
         { class: 'dim' },
-        '마지막 이레에 연 사람은 또 할 날이 남아 있어 「또 한 비율」이 실제보다 조금 낮다. 숫자가 낮아도 좋아하는 사람이 있으니 숫자만으로 놀이를 없애지 않는다.',
+        '마지막 이레에 연 사람은 또 할 날이 남아 있어 「또 한 비율」이 실제보다 조금 낮다. 늦게 열리는 놀이는 연 비율이 낮게 나온다. 숫자가 낮아도 좋아하는 사람이 있으니 숫자만으로 놀이를 없애지 않는다.',
       ),
     ),
     one
@@ -419,7 +420,7 @@ function play() {
               ['끝까지 갔다', rateOf(one, 'done')],
               ['이레 안에 또 했다', rateOf(one, 'again')],
               ['건너뛰었다', rateOf(one, 'skip')],
-              ['한 번에 (평균)', eachOf(one)],
+              ['한 번에 (가운데 사람)', eachOf(one)],
             ]
               .filter(([, b]) => b !== '세지 않음')
               .map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))),
@@ -446,7 +447,7 @@ function play() {
       '놀 거리마다',
       '연 사람이 많은 차례이다. 줄을 누르면 자세히 본다.',
       table(
-        ['이름', '연 사람', '온 사람 가운데', '횟수', '끝까지', '또 함', '건너뜀', '한 번에'],
+        ['이름', '연 사람', '그동안 온 사람 가운데', '횟수', '끝까지', '또 함', '건너뜀', '한 번에'],
         l.map((r) =>
           h(
             'tr',
@@ -599,6 +600,7 @@ function draw() {
         ? `${x.upto === null ? '언제까지인지 모름' : `${sayDay(dayAt(x.upto))} ${clock(x.upto)}까지`} · ${x.share === null ? '보낸 사람의 비율은 모름' : `온 사람의 ${Math.round(x.share * 100)}%가 보낸 숫자`}`
         : '읽는 중',
     ),
+    x && !x.fake ? btn('시험 계정', () => openSkip(() => load(true)), { id: 'sskip', icon: 'eye-off' }) : '',
     btn('다시 읽기', () => load(true), { id: 'sagain', disabled: busy }),
   );
   const main = $('smain'),
