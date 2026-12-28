@@ -108,6 +108,7 @@ const ps = (t) =>
       stdio: 'ignore',
       detached: true,
     }).unref();
+spawnSync('taskkill', ['/im', 'msedge.exe', '/t', '/f']); // 앞에서 연 화면이 숨은 창으로 남아 새로 켠 것에 붙는 일이 있다
 icon();
 await until(up, '검은 창 없이 켜기');
 await until(
