@@ -117,6 +117,15 @@ const done = () => {
   $('eventform').dataset.key = '';
   $('eventpop').close();
 };
+const CELLS = ['fname', 'ffm', 'ffd', 'ftm', 'ftd', 'fguest', 'fgifts', 'fmore'];
+export const eventDraft = {
+  key: () => $('eventform')?.dataset.key ?? '',
+  get: () => CELLS.map((k) => $(k)?.value ?? ''),
+  put: (l) => {
+    CELLS.forEach((k, i) => ($(k).value = l[i]));
+    $('fgifts').closest('.pair').hidden = !$('fguest').value;
+  },
+};
 function eventForm() {
   const e = events().find((x) => x.id === S.editEvent),
     now = new Date(S.gm?.look?.now ?? Date.now()),

@@ -1,6 +1,7 @@
 // 「지식」: 운영하며 알게 된 것을 노션처럼 적는다. 글은 이 컴퓨터에만 남는다
 import { $, api, btn, h, modal, say } from './dom.js';
 import { badge, icon } from './icons.js';
+import { memory } from './undo.js';
 
 let rows = [],
   broken = [],
@@ -13,7 +14,47 @@ let rows = [],
   find = '',
   bin = false,
   started = false,
-  turn = 0;
+  turn = 0,
+  edited = 0; // 글을 마지막으로 고친 때
+const page = () => $('kpage')?.querySelector('[contenteditable=true]');
+export const knowPast = memory({
+  name: '제목과 갈래',
+  key: () => String(turn),
+  get: () => now && { title: now.title, group: now.group, pin: !!now.pin },
+  put: (x) => {
+    Object.assign(now, x);
+    $('ktitle').value = now.title;
+    $('kgroup').value = now.group;
+    $('kpin').setAttribute('aria-pressed', String(now.pin));
+    touch();
+  },
+});
+// 글 밖을 누른 뒤에도 글을 되돌린다. 편집기가 스스로 기억하는 것을 쓰므로 그 단축키를 대신 눌러 준다
+export const pagePast = {
+  can: () => edited > 0 && !!page(),
+  at: () => edited,
+  what: () => '글',
+  go: (redo) => {
+    const was = edited,
+      mac = /Mac|iP/.test(navigator.platform);
+    edited = -1;
+    page().dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: redo ? 'Z' : 'z',
+        code: 'KeyZ',
+        keyCode: 90,
+        ctrlKey: !mac,
+        metaKey: mac,
+        shiftKey: redo,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    if (edited > 0) return true;
+    edited = was;
+    return false;
+  },
+};
 const light = () => (document.documentElement.classList.contains('light') ? 'light' : 'dark');
 const p = (text) => ({ type: 'paragraph', content: text }),
   h2 = (text) => ({ type: 'heading', props: { level: 2 }, content: text }),
@@ -130,6 +171,7 @@ async function leave() {
 }
 async function show(x) {
   const mine = ++turn;
+  edited = 0;
   ed?.close();
   ed = null;
   now = x;
@@ -216,7 +258,9 @@ async function show(x) {
       change: (b) => {
         const was = JSON.stringify(x.blocks);
         x.blocks = structuredClone(b);
-        if (JSON.stringify(x.blocks) !== was) touch();
+        if (JSON.stringify(x.blocks) === was) return;
+        edited = Date.now();
+        touch();
       },
     });
   } catch (e) {
@@ -251,11 +295,25 @@ async function copy() {
 async function drop(x) {
   if (!(await leave())) return;
   if (x.id) {
-    await api('/api/know/drop', { id: x.id }).catch((e) => say(e.message));
+    try {
+      await bring('drop', x.id);
+    } catch (e) {
+      return say(e.message);
+    }
     say('휴지통에 넣었다. 언제든 되살릴 수 있다');
-    await load();
-  }
-  show(null);
+    knowPast.did({
+      name: `「${x.title || '제목 없음'}」을 휴지통에 넣은 것`,
+      undo: () => bring('back', x.id),
+      redo: () => bring('drop', x.id),
+    });
+  } else show(null);
+}
+/** 휴지통에 넣거나(drop) 꺼내고(back) 화면을 맞춘다 */
+async function bring(what, id) {
+  await api('/api/know/' + what, { id });
+  await load();
+  if (what === 'drop') await show(null);
+  else await show(structuredClone(await api('/api/know/get', { id })));
 }
 function ask(x) {
   modal('kask', '아주 지우기', [

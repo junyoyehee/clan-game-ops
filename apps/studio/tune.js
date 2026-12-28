@@ -1,5 +1,6 @@
 // 큰 설정 판. 값을 그래프로 끌어 고쳐 담아 두고, 한 번에 시험 마을에 넣는다. 담아 둔 것은 이 브라우저에만 있다.
 import { guess, icon, relabel } from './icons.js';
+import { memory, refresh } from './undo.js';
 import { fit, kindOf, level, openHelp, readOut, said, sheet, topOf, within } from '/sheet.mjs';
 const FIRST = '많이 쓰는 값',
   CHANGED = '바꾼 값',
@@ -38,6 +39,18 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
       /* 깨진 것은 버린다 */
     }
   }
+  // 담아 둔 것도 하나씩 되돌린다. 게임에 넣은 뒤에는 넣은 것을 되돌린다
+  const past = memory({
+    name: '담아 둔 값',
+    key: () => mine,
+    get: () => bag,
+    put: (x) => {
+      bag = x;
+      why = '';
+      keep();
+      draw();
+    },
+  });
   const redraws = new Map(); // 값마다 그 값을 보여 주는 곳들
   const watch = (id, f) => {
     if (!redraws.has(id)) redraws.set(id, []);
@@ -528,8 +541,7 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
     relabel($('tput'), 'check', n ? `시험 마을에 넣기 (${n})` : '시험 마을에 넣기');
     $('tput').disabled = !n;
     $('tclear').disabled = !n;
-    $('tundo').disabled = !s.canUndo || n > 0;
-    $('tredo').disabled = !s.canRedo || n > 0;
+    refresh();
     $('treset').disabled = !on;
     $('tsend').disabled = !s.changed || n > 0;
     const b = document.querySelector('[data-group="' + CHANGED + '"] small');
@@ -663,13 +675,12 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
     keep();
     draw();
   };
-  $('tundo').onclick = () => draft({ type: 'undo' }).then(draw);
-  $('tredo').onclick = () => draft({ type: 'redo' }).then(draw);
   $('tsend').onclick = preview;
   $('treset').onclick = async () => {
     bag = {};
     keep();
     await draft({ type: 'reset', file: all()[0].file });
+    past.forget();
     draw();
   };
   $('tput').onclick = async () => {
@@ -678,11 +689,14 @@ export function openTune({ h, btn, $, kept, draft, preview, state, values }) {
     if (!why) {
       bag = {};
       keep();
+      past.forget();
       draw();
     } else foot();
   };
   return {
     draw,
+    past,
+    bagged,
     learn: (x) => {
       help = openHelp(x);
       draw();

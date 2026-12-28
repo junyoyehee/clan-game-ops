@@ -1,6 +1,6 @@
 {
   "name": "clan-game-ops",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,6 +15,7 @@
     "test:ui": "node tests/ui.mjs",
     "test:engines": "node tests/engines.mjs",
     "test:live": "node tests/live.mjs",
+    "test:undo": "node tests/undo.mjs",
     "test:gift": "node tests/gift.mjs"
   },
   "dependencies": {

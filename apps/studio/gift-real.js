@@ -162,6 +162,14 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
             ? '여러 마을에 보낼 때는 시험 마을에서 먼저 받아 본다.'
             : '시험 마을에서 받아 보았다.';
   };
+  const get = () => ({ mode: to.mode, by: to.by, name: to.name, id: to.id, rows: crowd.rows(), fixing, until }),
+    set = ({ rows, id, fixing: f, until: u, ...x }) => {
+      Object.assign(to, x, { id: to.found?.some((p) => p.id === id) ? id : '' });
+      fixing = f;
+      until = u;
+      // 조건이 달라졌으면 몇 곳인지 다시 세어야 보낼 수 있다
+      if (JSON.stringify(rows) !== JSON.stringify(crowd.rows())) crowd.put(rows);
+    };
   const waiting = () => (past?.list ?? []).filter((x) => x.paused && !x.revoked);
   const toPart = () => [
     ...(named === false
@@ -528,6 +536,8 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
   ];
   const pastPart = () => h('section', { class: 'gcol past' }, h('h3', {}, '보낸 선물'), h('div', { id: 'rpast' }));
   return {
+    get,
+    set,
     to: toPart,
     end,
     past: pastPart,

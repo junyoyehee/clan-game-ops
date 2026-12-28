@@ -57,6 +57,15 @@
   __NOTE__;
   __MAP__;
   __READ__;
+  // 게임을 누르고 있던 중에도 Ctrl+Z가 듣는다. 게임 안의 글 칸에서는 글자를 되돌린다
+  addEventListener('keydown', (e) => {
+    const z = e.code === 'KeyZ',
+      y = e.code === 'KeyY' && !e.shiftKey;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !(z || y) || e.isComposing) return;
+    if (e.target.closest?.('input, textarea')) return;
+    e.preventDefault();
+    say('key', { redo: y || e.shiftKey });
+  });
   // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
   let keepT = 0;
   const store = save;

@@ -3,6 +3,7 @@ import { stateOf, TOOLS } from '/agents.mjs';
 import { $, h, kept } from './dom.js';
 import { AGENT, icon } from './icons.js';
 import { S } from './store.js';
+import { memory } from './undo.js';
 
 export const STATE = {
   idle: ['쉬는 중', 'moon'],
@@ -55,6 +56,15 @@ const spot = (id) => {
   if (i < 0) return [0, ((Math.min(rest.length, 4) - 1) * 168) / 2];
   return [430 + Math.floor(i / 4) * 330, (i % 4) * 168];
 };
+export const teamPast = memory({
+  name: '담당의 자리',
+  get: () => spots,
+  put: (x) => {
+    spots = x;
+    kept((l) => l.setItem(KEY, JSON.stringify(spots)));
+    drawFlow();
+  },
+});
 const nodes = new Map();
 let box, world, wires;
 const paint = () => {

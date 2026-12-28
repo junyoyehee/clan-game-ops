@@ -263,6 +263,7 @@ export function openCrowd({ h, btn, $, say, opts, post, kit, sent, giftName, cha
   return {
     panel,
     draw,
+    rows: () => rows,
     seen: () => seen,
     say: () => sayRule(rule(), kit(), giftName),
     // 바로잡는 선물의 받을 곳을 채운다. 고르는 이가 더 고칠 수 있다

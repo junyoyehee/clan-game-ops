@@ -76,6 +76,11 @@ export function openBags({ h, btn, $, say, g, groups, redraw }) {
       ),
     );
   return {
+    get: () => ({ edit, l: kept((s) => s.getItem(KEY)) }),
+    set: ({ edit: e, l }) => {
+      edit = e;
+      kept((s) => (l === null ? s.removeItem(KEY) : s.setItem(KEY, l)));
+    },
     shelf: (q) => {
       const all = read(),
         l = all.filter((b) => !!b.away === away && b.name.replace(/\s+/g, '').includes(q)),

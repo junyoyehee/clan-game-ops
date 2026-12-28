@@ -9,6 +9,7 @@ import { fillNews, newsPanel } from './news-panel.js';
 import { drawMap } from './map.js';
 import { gift } from './panels.js';
 import { S, events, notices } from './store.js';
+import { refresh } from './undo.js';
 
 // 지금 보는 것이 어느 서버의 누구 마을인지 늘 보인다. 진짜 이용자의 것은 붉게 보인다
 export function drawPlace() {
@@ -25,9 +26,7 @@ export function drawPlace() {
 }
 export function drawGm() {
   const l = S.gm?.look;
-  $('gundo').disabled = !S.gm?.canUndo;
-  $('gredo').disabled = !S.gm?.canRedo;
-  $('gundo').title = S.gm?.canUndo ? `되돌릴 것: ${S.gm.canUndo}` : '';
+  refresh();
   drawPlace();
   $('place').classList.toggle('dated', !!l?.dated);
   $('frame').classList.toggle('dated', !!l?.dated);

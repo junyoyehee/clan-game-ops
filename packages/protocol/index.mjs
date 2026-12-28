@@ -32,6 +32,7 @@ const TO_STUDIO = {
   applied: (m) => text(m.id) && one(m.value) && num(m.zoom),
   failed: (m) => text(m.id) && text(m.why),
   error: (m) => text(m.why),
+  key: (m) => typeof m.redo === 'boolean',
   did: (m) => num(m.n) && isWorld(m.before) && isWorld(m.after) && obj(m.look),
   mapspot: (m) => text(m.k) && (m.at === null || (Array.isArray(m.at) && m.at.length === 2 && m.at.every(num))),
   told: (m) => num(m.n) && (m.sheet === null || obj(m.sheet)),

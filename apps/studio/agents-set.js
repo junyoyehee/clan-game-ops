@@ -1,14 +1,30 @@
 // 에이전트 설정: 어느 엔진을 쓰는지, 그 홈 폴더, 로그인, 팀의 구성. 사람만 고친다
 import { TOOLS } from '/agents.mjs';
 import { $, api, btn, field, h, modal, options, say } from './dom.js';
-import { ENGINE, face, hue } from './flow.js';
+import { ENGINE, face, hue, teamPast } from './flow.js';
 import { badge, icon } from './icons.js';
 import { S } from './store.js';
+import { drawTeam } from './team.js';
 
 let now = null, // 고치는 중인 설정
   own = {}, // 따로 쓸 때의 처음 폴더
   shown = 'lead',
   busy = {};
+let turn = 0; // 창을 열 때마다 새로 센다
+export const agentDraft = {
+  key: () => String(turn),
+  get: () => now,
+  put: (x) => {
+    now = x;
+    draw();
+  },
+};
+/** 적용한 설정을 통째로 다시 적는다 */
+const apply = async (x) => {
+  const { settings } = await api('/api/agents', x);
+  S.team.team = settings.team;
+  drawTeam();
+};
 const GET = {
   claude: 'irm https://claude.ai/install.ps1 | iex',
   codex: 'irm https://chatgpt.com/codex/install.ps1 | iex',
@@ -274,6 +290,8 @@ export async function setupAgents(id) {
     return say(e.message);
   }
   if (id) shown = id;
+  turn++;
+  const was = structuredClone(now);
   modal(
     'agentpop',
     '에이전트 설정',
@@ -287,6 +305,9 @@ export async function setupAgents(id) {
           tried(async () => {
             await save();
             $('agentpop').close();
+            const to = structuredClone(now);
+            if (JSON.stringify(to) !== JSON.stringify(was))
+              teamPast.did({ name: '에이전트 설정', undo: () => apply(was), redo: () => apply(to) });
             say('에이전트 설정을 적어 두었다');
           }),
           { class: 'main', id: 'agentsave', icon: 'check' },

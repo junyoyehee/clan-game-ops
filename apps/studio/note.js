@@ -18,6 +18,14 @@ const check = () => {
   $('nwhy').textContent = n ? (no ?? '') : '';
   $('nshow').disabled = !!no;
 };
+export const noted = {
+  get: () => now,
+  put: (x) => {
+    Object.assign(now, x);
+    redraw();
+  },
+};
+let redraw = () => {};
 export function notePanel() {
   if (!S.noteKit) return [h('h2', {}, '한마디'), h('p', { class: 'dim' }, '이 판의 게임에는 아직 없다.')];
   const { looks, fit } = S.noteKit,
@@ -83,6 +91,7 @@ export function notePanel() {
       ),
     );
   };
+  redraw = () => (paint(), check());
   paint();
   queueMicrotask(() => $('ntext') && check());
   return [h('h2', {}, '한마디'), box];

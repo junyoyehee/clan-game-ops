@@ -427,6 +427,14 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
   ];
   return {
     panel,
+    // 되돌리기가 기억할 모습. 이미 보낸 선물은 들어 있지 않다
+    get: () => ({ ...g, real, live: live.get(), bags: bags.get() }),
+    put: ({ to, from, note, items, wrap, live: l, bags: b }) => {
+      Object.assign(g, { to, from, note, items, wrap });
+      live.set(l);
+      bags.set(b);
+      again();
+    },
     // 「이용자」 탭에서 보던 마을을 받을 곳으로 채워 연다. 보내기는 여느 선물과 같은 차례를 밟는다
     sendTo: (home) => {
       real = true;

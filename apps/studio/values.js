@@ -5,6 +5,7 @@ import { put, reload, run, setSize, tell } from './game.js';
 import { lights } from './panels.js';
 import { S } from './store.js';
 import { openTune } from './tune.js';
+import { refresh } from './undo.js';
 
 const isSky = (v) => v.file === 'data/sky.js',
   tunes = () => S.st.values.filter((v) => !isSky(v) && !v.id.startsWith('CAMERA.'));
@@ -26,6 +27,7 @@ export async function showSky(k) {
 export function draw() {
   if (!S.st) return;
   if (S.tab === 'tune') tune.draw();
+  refresh();
   $('where').textContent = `게임 ${S.st.ref} · ${S.st.commit.slice(0, 7)}`;
   document.querySelectorAll('[data-size]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.size === S.size));
   document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.panel === S.panel));

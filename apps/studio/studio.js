@@ -1,13 +1,15 @@
 // 작업대의 틀: 탭, 단추, 밝기. 모든 것이 여기서 시작한다
 import { learnWeather } from '/gm.mjs';
 import { $, api, kept, say } from './dom.js';
-import { power, reload, run, setSize } from './game.js';
+import { power, reload, setSize } from './game.js';
 import { closeSheet, gift, setPanel } from './panels.js';
 import { icon, iconOf, relabel } from './icons.js';
 import './side.js';
 import { S } from './store.js';
 import { drawTeam, startFlow } from './team.js';
 import { face, placeTools } from './tools.js';
+import { refresh, startUndo } from './undo.js';
+import './places.js';
 import { openHomes } from './homes.js';
 import { openVersion, startVersion } from './version.js';
 import { openKnow, themeKnow } from './know.js';
@@ -24,7 +26,6 @@ function setTab(k) {
   const over = ['tune', 'homes', 'know', 'version'].includes(k); // 게임을 덮는 큰 판
   for (const e of ['gametab', 'teamtab', 'dock', 'below']) $(e).inert = over;
   document.body.classList.toggle('over', over);
-  $('gundo').hidden = $('gredo').hidden = over;
   $('gametab').style.visibility = k === 'game' ? '' : 'hidden';
   $('tools').hidden = S.base !== 'game';
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k));
@@ -35,6 +36,7 @@ function setTab(k) {
   if (k === 'homes') openHomes();
   if (k === 'know') openKnow();
   if (k === 'version') openVersion();
+  refresh();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => {
   b.onclick = () => setTab(b.dataset.tab);
@@ -92,8 +94,7 @@ for (const [k, pic] of [
   ['know', 'book-open'],
 ])
   document.querySelector(`[data-tab=${k}]`)?.prepend(icon(pic));
-$('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다');
-$('gredo').onclick = () => run({ type: 'redo' }, '다시 했다');
+startUndo();
 const hide = () => {
   const bare = document.body.classList.toggle('bare');
   face($('hide'), bare ? 'show' : 'hide', bare ? '보이기 (F)' : '숨기기 (F)');

@@ -128,6 +128,22 @@ const done = () => {
   $('newsform').dataset.key = '';
   $('newspop').close();
 };
+const CELLS = ['nname', 'nsay', 'nday', 'nuntil', 'nart'],
+  linesNow = () =>
+    [...($('nlines')?.children ?? [])].map((x) => ({
+      icon: x.dataset.icon,
+      text: x.querySelector('.ntext').value,
+      go: x.querySelector('.ngo').value,
+    }));
+export const newsDraft = {
+  key: () => $('newsform')?.dataset.key ?? '',
+  get: () => ({ cells: CELLS.map((k) => $(k)?.value ?? ''), lines: linesNow() }),
+  put: ({ cells, lines }) => {
+    CELLS.forEach((k, i) => ($(k).value = cells[i]));
+    if (JSON.stringify(lines) !== JSON.stringify(linesNow()))
+      $('nlines').replaceChildren(...lines.map((x) => newsLine([x.icon, x.text, x.go && `tab:${x.go}`])));
+  },
+};
 function newsForm() {
   const n = notices().find((x) => x.id === S.editNews),
     today = iso(S.gm?.look?.now ?? Date.now()),
@@ -139,11 +155,7 @@ function newsForm() {
     );
   const save = async () => {
     const id = n?.id ?? Math.max(0, ...notices().map((x) => x.id)) + 1,
-      list = [...lines.children].map((x) => ({
-        icon: x.dataset.icon,
-        text: x.querySelector('.ntext').value,
-        go: x.querySelector('.ngo').value,
-      })),
+      list = linesNow(),
       from = $('nday').value;
     if (
       await run(

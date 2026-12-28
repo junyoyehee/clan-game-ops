@@ -23,6 +23,8 @@ const home = () => kit().bases.find((b) => b.id === doc().base),
   copy = (x) => JSON.parse(JSON.stringify(x)),
   r3 = (x) => Math.round(x * 1000) / 1000;
 export const mapOpen = () => S.tab === 'game' && S.panel === 'map' && !!S.gm?.map && !!kit();
+/** 끌어 옮긴 것이 아직 가는 중이면 다 넣은 뒤에 되돌린다 */
+export const settle = () => hold && edit(hold, '조금 옮겼다');
 export async function edit(map, done) {
   clearTimeout(later);
   hold = map;
