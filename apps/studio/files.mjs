@@ -16,6 +16,7 @@ export const SHARED = {
   events: 'packages/events/index.mjs',
   gifts: 'packages/gifts/index.mjs',
   notes: 'packages/notes/index.mjs',
+  calls: 'packages/calls/index.mjs',
   audience: 'packages/audience/index.mjs',
   maps: 'packages/maps/index.mjs',
   sheet: 'packages/schema/sheet.mjs',

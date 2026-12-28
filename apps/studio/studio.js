@@ -2,6 +2,7 @@
 import { learnWeather } from '/gm.mjs';
 import { $, api, kept, say } from './dom.js';
 import { power, reload, setSize } from './game.js';
+import { startCalls } from './call.js';
 import { closeSheet, gift, setPanel } from './panels.js';
 import { icon, iconOf, relabel } from './icons.js';
 import './side.js';
@@ -140,6 +141,10 @@ api('/api/state').then(
     startVersion(setTab);
     setTab('game');
     reload();
+    startCalls(() => {
+      S.panel = 'call';
+      setTab('game');
+    });
     api('/api/help').then(tune.learn, (e) => say(e.message));
   },
   (e) => say(e.message),

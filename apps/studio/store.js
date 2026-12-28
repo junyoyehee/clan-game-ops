@@ -26,6 +26,7 @@ export const S = {
   maps: null, // 맵을 만들 땅과 옮길 수 있는 건물. 게임이 준다
   homeKit: { lands: [], eras: [] }, // 받을 마을을 고르는 고장과 시대. 게임이 준다
   noteKit: null, // 외치기와 플래카드의 글자 수와 모습. 게임이 준다
+  callKit: null, // 급한 알림의 글자 수. 게임이 준다
   giftKit: [], // 보낼 수 있는 선물. 게임이 준다
 };
 export const events = () => S.gm?.events ?? [],

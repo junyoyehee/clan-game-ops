@@ -1,5 +1,6 @@
 // 오른쪽 판을 고르고 그린다. GM, 하늘, 카메라의 짜임이 여기 있다
 import { GUEST } from '/events.mjs';
+import { callPanel } from './call.js';
 import { BEAST, ERA, GOODS, LIGHT, MISSING, SEASON, WEATHER } from '/gm.mjs';
 import { $, btn, count, day, fold, h, iso, pick, say } from './dom.js';
 import { run } from './game.js';
@@ -154,6 +155,7 @@ const PANEL = {
     ...gift.panel(),
   ],
   note: notePanel,
+  call: callPanel,
   map: mapPanel,
   sky: () => [
     h('h2', {}, '하늘'),

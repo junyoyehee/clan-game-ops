@@ -52,6 +52,7 @@ await put(
     ['../../packages/events/index.mjs', './events.js'],
     ['../../packages/gifts/index.mjs', './gifts.js'],
     ['../../packages/notes/index.mjs', './notes.js'],
+    ['../../packages/calls/index.mjs', './calls.js'],
     ['../../packages/protocol/index.mjs', './protocol.js'],
     ['../../packages/maps/index.mjs', './maps.js'],
   ),

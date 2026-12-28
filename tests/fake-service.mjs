@@ -128,6 +128,25 @@ export async function openFake({ count = 250 } = {}) {
       const x = st.stats?.(path.slice(6), Object.fromEntries([...u.searchParams].map(([k, v]) => [k, +v || v])));
       return typeof x === 'number' ? give(x, null) : x ? give(200, x) : give(404, null);
     }
+    // 급한 알림. urgent가 있으면 연 것이다. 이력 한 줄의 모양은 아직 제안이다
+    if (st.urgent && path === 'call' && q.method === 'GET') {
+      const on = st.urgent.find((x) => !x.revoked && x.until > Date.now());
+      return give(200, { call: on?.call ?? null, list: st.urgent });
+    }
+    if (st.urgent && path === 'call') {
+      if (st.down === 'before') return r.destroy();
+      const { until, ...call } = m;
+      if (st.urgent.some((x) => x.call.id === call.id)) return give(409, null);
+      for (const x of st.urgent) x.revoked ??= Date.now();
+      st.urgent.unshift({ call, until, actor: '지은 운영자', created: Date.now(), revoked: null, revoked_by: null });
+      return st.down === 'after' ? r.destroy() : give(201, { id: call.id });
+    }
+    if (st.urgent && path === 'call/revoke') {
+      const x = st.urgent.find((y) => y.call.id === m.id && !y.revoked);
+      if (!x) return give(404, null);
+      x.revoked = Date.now();
+      return give(200, { id: m.id });
+    }
     if (path === 'names' && q.method === 'GET') return st.named ? give(200, { ready: true }) : give(404, null);
     if (st.rich && path === 'audience') {
       const l = crowd(m);

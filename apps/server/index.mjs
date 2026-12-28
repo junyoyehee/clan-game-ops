@@ -298,6 +298,10 @@ async function open(
         village: () => service.village(m ?? {}),
         past: () => service.past(m ?? {}),
         skip: () => service.skip(m ?? {}),
+        'call-list': () => service.calls(),
+        'call-ready': () => service.callReady(m ?? {}, gm.called),
+        'call-send': () => service.callSend(m ?? {}),
+        'call-revoke': () => service.callRevoke(m ?? {}),
       }[path.slice(13)];
       return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
     }

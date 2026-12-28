@@ -478,3 +478,79 @@ button.danger {
     display: block;
   }
 }
+/* 급한 알림 */
+#albox,
+#alreal {
+  display: grid;
+  gap: 8px;
+}
+#allive:empty {
+  display: none;
+}
+#albox .chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+#albox .chips button {
+  white-space: nowrap;
+}
+#albox p,
+#albox h3 {
+  margin: 0;
+}
+#albox ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#alreal {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+#albox li.box {
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+}
+#albox textarea {
+  resize: vertical;
+}
+#albox button {
+  justify-self: start;
+}
+#albox li p,
+.alcard p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#alwhy,
+.alwhy {
+  color: var(--warn);
+}
+.alold {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.alold span {
+  display: grid;
+}
+.aldanger {
+  color: var(--bad);
+  font-weight: 700;
+}
+button.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--pan);
+}
+.alstory {
+  padding-left: 18px;
+}
+#oncall {
+  color: var(--warn);
+  font-weight: 700;
+}

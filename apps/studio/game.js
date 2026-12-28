@@ -99,6 +99,10 @@ addEventListener('message', (e) => {
       document.querySelector('[data-panel=note]').hidden = !S.noteKit;
       if (S.panel === 'note') setPanel(S.noteKit ? 'note' : 'gm');
     }
+    if (JSON.stringify(m.calls ?? null) !== JSON.stringify(S.callKit)) {
+      S.callKit = m.calls ?? null;
+      if (S.panel === 'call') setPanel('call');
+    }
     if (JSON.stringify(m.kit) !== JSON.stringify(S.kit)) {
       S.kit = m.kit;
       drawGm();

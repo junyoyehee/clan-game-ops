@@ -61,6 +61,8 @@ const WORDS = {
   공지: 'megaphone',
   '선물 보내기': 'gift',
   한마디: 'message-square',
+  알림: 'bell',
+  '지난 알림': 'history',
   '맵 만들기': 'map',
   하늘: 'cloud-sun',
   '카메라 값': 'camera',

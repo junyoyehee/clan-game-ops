@@ -11,6 +11,7 @@ const ICON = {
   sky: 'cloud-sun',
   gift: 'gift',
   note: 'message-square',
+  call: 'bell',
   map: 'map',
   camera: 'camera',
   wide: 'monitor',

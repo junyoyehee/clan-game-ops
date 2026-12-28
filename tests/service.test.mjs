@@ -268,3 +268,55 @@ test('이름 등록이 끝났다고 확인되기 전에는 보내지 않고, 등
   f.named = true;
   assert.equal((await s.send({ id: r.id })).sent, true);
 });
+
+const CALL = { mode: 'force', title: '고친 판이 나왔다', text: '저장한 뒤 새로 연다', wait: 60, old: true };
+test('급한 알림은 시험 마을에서 본 것만, 한 번만 나가고, 거둘 수 있다', async (t) => {
+  const [f, s] = await open(t),
+    yes = () => true;
+  await assert.rejects(s.calls(), /급한 알림을 아직 열지/);
+  await assert.rejects(s.callReady({ call: CALL, stay: 120 }, yes), /아직 열지/);
+  f.urgent = [];
+  await assert.rejects(
+    s.callReady({ call: CALL, stay: 120 }, () => false),
+    /먼저 본다/,
+  );
+  await assert.rejects(s.callReady({ call: CALL, stay: 7 }, yes), /언제까지/);
+  await assert.rejects(s.callReady({ call: { ...CALL, text: '<b>' }, stay: 30 }, yes), /쓸 수 없다/);
+  await assert.rejects(s.callSend({ id: 'call-x' }), /다시 본다/);
+  const a = await s.callReady({ call: { ...CALL, junk: 1 }, stay: 120 }, yes);
+  assert.equal(f.urgent.length, 0, '보기만 해서는 나가지 않는다');
+  f.down = 'after'; // 받았는데 답이 끊겼다
+  assert.equal((await s.callSend({ id: a.id })).sent, true);
+  f.down = '';
+  await assert.rejects(s.callSend({ id: a.id }), /다시 본다/);
+  assert.equal(f.urgent.length, 1);
+  assert.deepEqual(f.urgent[0].call, { id: a.id, ...CALL });
+  assert.ok(f.urgent[0].until > Date.now() + 100 * 60000);
+  const b = await s.callReady({ call: { ...CALL, mode: 'tell' }, stay: 30 }, yes);
+  assert.equal(b.live.id, a.id, '바뀔 것을 알린다');
+  assert.ok(!('wait' in b.doc));
+  f.down = 'before';
+  assert.equal((await s.callSend({ id: b.id })).sent, false);
+  f.down = '';
+  assert.equal((await s.callSend({ id: b.id })).sent, true, '같은 번호로 다시 보낸다');
+  const now = await s.calls();
+  assert.deepEqual([now.live.id, now.list.length, !!now.list[1].revoked], [b.id, 2, true]);
+  const c = await s.callReady({ call: { ...CALL, old: false }, stay: 30 }, yes);
+  assert.ok(c.again, '조금 전에도 새로 열게 했다');
+  await assert.rejects(s.callSend({ id: c.id }), /한 번 더/);
+  assert.equal(f.urgent.length, 2);
+  await s.callRevoke({ id: b.id });
+  assert.equal((await s.calls()).live, null);
+  await assert.rejects(s.callRevoke({ id: b.id }), /이미/);
+  await assert.rejects(s.callRevoke({ id: '../x' }));
+});
+test('이력을 못 읽어도 나가 있는 알림은 보여 거둘 수 있고, 모르는 모양이면 없다고 하지 않는다', async () => {
+  let x = { call: { id: 'call-1', ...CALL } };
+  const s = openService(
+    { url: 'https://a.example', key: KEY },
+    { fetch: async () => new Response(JSON.stringify(x), { status: 200 }) },
+  );
+  assert.equal((await s.calls()).live.id, 'call-1');
+  x = { call: { id: 'call-1', mode: 'boom' } };
+  await assert.rejects(s.calls(), /모르는 모양/);
+});

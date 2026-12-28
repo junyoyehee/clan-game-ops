@@ -16,6 +16,7 @@
 - `npm run test:chat`: 대화창을 가짜 엔진으로 돈다
 - `npm run test:app`: 검은 창 없이 켜고, 잇고, 끄는 것을 흉내 서버로 돈다
 - `npm run test:stats`: 「지표」 화면을 연습용 숫자와 흉내 서버로 돈다
+- `npm run test:call`: 「알림」 판(급한 알림과 저장한 뒤 새로 열기)을 흉내 서버로 돈다
 - `npm run test:undo`: Ctrl+Z가 자리마다 듣는지 본다
 - `npm run test:live`: 하늘, 행사, 공지를 본다. 그 기능이 없는 게임이면 건너뛴다
 

@@ -55,6 +55,7 @@
   __GM__;
   __GIFT__;
   __NOTE__;
+  __CALL__;
   __MAP__;
   __READ__;
   // 게임을 누르고 있던 중에도 Ctrl+Z가 듣는다. 게임 안의 글 칸에서는 글자를 되돌린다
@@ -137,6 +138,7 @@
     kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null,
     gifts: giftKit(),
     notes: noteKit(),
+    calls: callKit(),
     homes: homeKit(),
     maps: kit7,
   });

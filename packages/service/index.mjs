@@ -2,6 +2,7 @@
 // 보내기는 두 걸음이다. ready가 보낼 한 장을 굳혀 보여 주고, 사람이 그것을 눌러야 send가 보낸다. 담당(에이전트)의 도구에는 없다.
 import { randomBytes } from 'node:crypto';
 import { refuseRule } from '../audience/index.mjs';
+import { MODES, STAYS, callDoc, refuseCall, wild } from '../calls/index.mjs';
 import { bigGift, dayOf, giftDoc, refuseDay, refuseGift, refuseItems } from '../gifts/index.mjs';
 export class ServiceError extends Error {}
 const no = (t) => {
@@ -52,7 +53,8 @@ export function openService(
   const { origin, host = '', why } = place({ url, key }),
     seen = new Map(), // 찾아서 본 곳의 이름. 기억에만 두고 파일에 적지 않는다
     crowds = new Map(), // 몇 곳인지 세어 본 조건
-    held = new Map(); // 사람의 허락을 기다리는 선물
+    held = new Map(), // 사람의 허락을 기다리는 선물
+    waiting = new Map(); // 사람의 허락을 기다리는 급한 알림
   let rich = false, // 진짜 게임이 조건 고르기와 멈추기를 열었는가
     total = null,
     cert = false, // 인증서를 믿지 못해 닿지 못했는가
@@ -370,6 +372,89 @@ export function openService(
     }
     return { list: l.map((p) => ({ id: p, home: seen.get(p) ?? null })) };
   }
+  // ── 급한 알림 ── 약속은 clan-game #89. 이력 한 줄의 모양은 아직 제안이다
+  const callSorry = (code) =>
+      no(
+        code === 404
+          ? '진짜 게임이 급한 알림을 아직 열지 않았다'
+          : code === 503
+            ? '진짜 게임에서 급한 알림이 꺼져 있다'
+            : code === 400
+              ? '진짜 게임이 이 알림을 받지 않는다. 진짜 게임의 판이 이 게임과 다를 수 있다'
+              : sorry(code),
+      ),
+    time = (x) => (Number.isFinite(x) ? x : null);
+  /** 지금 나가 있는 것과 이력 */
+  async function calls() {
+    const { code, x } = await call('call');
+    if (code !== 200 || !x || typeof x !== 'object') callSorry(code);
+    const row = (r) => ({
+        id: r.call.id,
+        mode: r.call.mode,
+        title: long(r.call.title),
+        text: long(r.call.text),
+        wait: time(r.call.wait),
+        old: r.call.old === true,
+        at: time(r.created),
+        until: time(r.until),
+        by: str(r.actor),
+        revoked: time(r.revoked),
+      }),
+      fine = (c) => ID.test(c?.id ?? '') && Object.hasOwn(MODES, c.mode ?? ''),
+      list = (Array.isArray(x.list) ? x.list : [])
+        .filter((r) => fine(r?.call))
+        .map(row)
+        .sort((a, b) => b.at - a.at);
+    // 이력을 못 읽어도 나가 있는 것은 보인다. 그래야 거둘 수 있다. 모르는 모양이면 없다고 하지 않고 알린다
+    if (x.call && !fine(x.call)) no('진짜 게임에 모르는 모양의 알림이 나가 있다. 운영툴을 새 버전으로 바꾼다');
+    const live = x.call ? (list.find((c) => c.id === x.call.id) ?? row({ call: x.call })) : null;
+    return { live, list: list.slice(0, 20), why: '' };
+  }
+  /** 보낼 한 장을 굳힌다. 시험 마을에서 본 것만 된다 */
+  async function callReady({ call: c, stay } = {}, seen9 = () => false) {
+    if (why) no(why);
+    const bad = refuseCall(c);
+    if (bad) no(bad);
+    if (!Object.hasOwn(STAYS, String(stay))) no('언제까지 띄울지 고른다');
+    if (!seen9(c)) no('시험 마을에서 먼저 본다. 글이나 시간을 고쳤으면 다시 본다');
+    const { live, list } = await calls(),
+      id = `call-${now().toString(36)}-${randomBytes(4).toString('hex')}`,
+      doc = callDoc(c, id),
+      again =
+        c.mode === 'force' ? (list.find((x) => x.mode === 'force' && now() - x.at < 30 * 60000)?.at ?? null) : null;
+    for (const [k, v] of waiting) if (!v.asked && now() - v.at > HOLD) waiting.delete(k);
+    waiting.set(id, { doc, stay: +stay, until: now() + stay * 60000, at: now(), asked: false, busy: false });
+    return { id, doc, until: now() + stay * 60000, live, again, host };
+  }
+  /** 사람이 보고 누른 한 장을 보낸다. 답이 끊기면 이력을 보고, 그래도 모르면 같은 번호로 다시 누르게 한다 */
+  async function callSend({ id, sure } = {}) {
+    const t = waiting.get(id);
+    if (!t || (!t.asked && now() - t.at > HOLD)) no('보낼 것을 다시 본다');
+    if (t.busy) no('보내는 중이다');
+    if (wild(t.doc) && sure !== true) no('모두 새로 열리므로 한 번 더 묻는다');
+    t.busy = t.asked = true;
+    try {
+      const { code } = await call('call', { ...t.doc, until: t.until }),
+        lost = code === 0 || code === 409 || (code >= 500 && code !== 503);
+      if ([200, 201].includes(code) || (lost && (await calls().catch(() => null))?.list.some((c) => c.id === id))) {
+        waiting.delete(id);
+        return { id, sent: true };
+      }
+      if (lost && code !== 409) return { id, sent: false, why: '답을 받지 못했다. 다시 눌러도 두 번 가지 않는다' };
+      waiting.delete(id);
+      if (code === 409) no('다른 알림과 겹쳤다. 다시 본다');
+      return callSorry(code);
+    } finally {
+      t.busy = false;
+    }
+  }
+  async function callRevoke({ id } = {}) {
+    if (!ID.test(id ?? '')) no('거둘 알림을 고른다');
+    const { code } = await call('call/revoke', { id });
+    if (code === 404) no('이미 거두었거나 끝난 알림이다');
+    if (code !== 200) callSorry(code);
+    return { id };
+  }
   async function revoke({ id } = {}) {
     if (!ID.test(id ?? '')) no('거둘 선물을 고른다');
     const { code } = await call('gifts/revoke', { id });
@@ -389,6 +474,10 @@ export function openService(
     past,
     stats,
     skip,
+    calls,
+    callReady,
+    callSend,
+    callRevoke,
     open,
     crowd,
     reach,

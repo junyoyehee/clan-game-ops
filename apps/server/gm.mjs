@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { COMMANDS, refuseGm, sayGm } from '../../packages/gm/index.mjs';
 import { LIVE, OLD, changeLive, judge, planOf, sayBad, sayLive } from '../../packages/events/index.mjs';
 import { refuseNote, sayNote } from '../../packages/notes/index.mjs';
+import { MODES, callDoc, callKey, refuseCall } from '../../packages/calls/index.mjs';
 import { giftKey, matches, refuseGift, sayItem, sayTo } from '../../packages/gifts/index.mjs';
 import { MAPCMDS, OLDER, SHELF, refuseMap, sayMap, startMap } from '../../packages/maps/index.mjs';
 import { isWorld } from '../../packages/protocol/index.mjs';
@@ -21,6 +22,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
   let kit = null,
     gifts = [],
     notes = null,
+    calls = null,
     homes = null,
     maps = null;
   let d = { commit, world: first(), past: [], next: [], snaps: [], log: [], event: null, rev: 0 },
@@ -35,7 +37,8 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
   }
-  const tried = new Set();
+  const tried = new Set(),
+    called = new Set(); // 시험 마을에서 본 급한 알림
   d.rev ??= 0;
   d.maps ??= [];
   const list = () => planOf(d.world.live?.events ?? own, now()),
@@ -254,6 +257,19 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
         }),
       );
       note(who, sayNote(cmd.note));
+    } else if (t === 'call') {
+      // 급한 알림도 보이기만 한다. 담당의 도구에는 없다
+      if (!calls) throw new Refused('이 판의 게임에는 급한 알림이 아직 없다');
+      const no = refuseCall(cmd.call, calls);
+      if (no) throw new Refused(no);
+      took(
+        await ask({
+          type: 'gm',
+          cmd: { type: 'call', call: callDoc(cmd.call, `try-${now().getTime().toString(36)}-${seq}`) },
+        }),
+      );
+      called.add(callKey(cmd.call));
+      note(who, `급한 알림 보기 (${MODES[cmd.call.mode].name}): ${cmd.call.title.trim()}`);
     } else {
       const no = refuseGm(cmd);
       if (no) throw new Refused(no);
@@ -286,6 +302,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
       look = m.look;
       gifts = m.gifts ?? [];
       notes = m.notes ?? null;
+      calls = m.calls ?? null;
       homes = m.homes ?? null;
       maps = m.maps ?? null;
       if (m.kit) kit = { arts: m.kit.arts, icons: Object.keys(m.kit.icons ?? {}), tabs: m.kit.tabs };
@@ -302,6 +319,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     world: () => d.world,
     homes: () => homes, // 고장과 시대
     tried: (g) => tried.has(giftKey(g)), // 시험 마을에서 받아 본 선물인가
+    called: (c) => called.has(callKey(c)), // 시험 마을에서 본 급한 알림인가
     gifts: () => gifts, // 게임이 내놓은 보낼 수 있는 것
     kit: () => kit,
     idle: () => Promise.all([turn.catch(() => {}), writing]),

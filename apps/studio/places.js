@@ -1,5 +1,6 @@
 // Ctrl+Z가 듣는 자리들. 앞에 적은 자리가 먼저이다
 import { agentDraft } from './agents-set.js';
+import { calling } from './call.js';
 import { eventDraft } from './event-panel.js';
 import { teamPast } from './flow.js';
 import { run } from './game.js';
@@ -54,5 +55,10 @@ place({
   sources: [memory({ name: '선물', key: () => String(gift.get().real), get: gift.get, put: gift.put })],
 });
 place({ on: () => game('note'), own: '#ntext', sources: [memory({ name: '적던 한마디', ...noted }), village] });
+place({
+  on: () => game('call'),
+  own: '#altitle, #altext',
+  sources: [memory({ name: '적던 알림', ...calling }), village],
+});
 place({ on: () => S.tab === 'team', sources: [teamPast, village, values] });
 place({ on: () => S.tab === 'game', sources: [village, values] });

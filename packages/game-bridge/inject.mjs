@@ -5,6 +5,7 @@ const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'),
   gift = read('./gift.js'),
   map = read('./map.js'),
   note = read('./note.js'),
+  call = read('./call.js'),
   reader = read('./read.js'),
   protocol = readFileSync(new URL('../protocol/index.mjs', import.meta.url), 'utf8');
 const END = '\n}\n</script></body></html>',
@@ -28,6 +29,7 @@ export function inject(
     .replace('__GIFT__', () => gift)
     .replace('__MAP__', () => map)
     .replace('__NOTE__', () => note)
+    .replace('__CALL__', () => call)
     .replace('__READ__', () => reader)
     .replace('__STUDIO__', () => safe(studio))
     .replace('__PROTOCOL__', () => words)
