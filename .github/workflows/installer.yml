@@ -4,7 +4,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: [installer/**, apps/launch/**, start.cmd, package-lock.json, tests/installed.mjs, .github/workflows/installer.yml]
+    paths: [installer/**, apps/**, packages/**, start.cmd, package-lock.json, tests/installed.mjs, .github/workflows/installer.yml]
 permissions: { contents: read }
 jobs:
   build:

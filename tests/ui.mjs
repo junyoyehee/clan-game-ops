@@ -2,7 +2,7 @@
 import { openHelp, sheet } from '../packages/schema/sheet.mjs';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync, copyFileSync } from 'node:fs';
@@ -143,6 +143,7 @@ check('되돌리면 처음으로 온다', Math.abs((await width()) - w0) < 2 && 
 ]);
 await p.click('#redo');
 await up();
+for (let i = 0; i < 40 && Math.abs((await width().catch(() => 0)) - w1) >= 2; i++) await p.waitForTimeout(250);
 check('다시 하면 고친 값이 된다', Math.abs((await width()) - w1) < 2);
 const r0 = await rim();
 await drag('CAMERA.bend.0.0', 3.5);
@@ -531,6 +532,41 @@ check(
   kept.team.at(-1).engine === 'codex' && kept.team.at(-1).name === '행사 도우미' && kept.codex.home === 'own',
   kept,
 );
+// ── 지식 ──
+await p.click('[data-tab=know]');
+await p.click('[data-start=log]');
+await p.locator('#kpage .bn-editor').waitFor({ timeout: 8000 });
+await p.fill('#ktitle', '눈 오는 날의 일지');
+await p.click('#kpage [data-content-type=bulletListItem] >> nth=0');
+await p.keyboard.type('괴물 셋을 불렀다');
+await p.waitForFunction(() => document.getElementById('kstate').textContent === '저장됨', null, { timeout: 5000 });
+await shot('12c-know');
+await p.click('#knew');
+await p.fill('#kfind', '괴물 셋');
+await p.click('#klist [data-know]');
+await p.locator('#kpage .bn-editor').waitFor();
+check(
+  '지식: 틀로 시작해 적으면 저절로 남고, 찾아서 다시 연다',
+  (await p.inputValue('#ktitle')) === '눈 오는 날의 일지' &&
+    (await p.textContent('#kpage')).includes('괴물 셋을 불렀다') &&
+    readdirSync(join(work, 'know')).length === 1,
+);
+await p.click('#kpage [data-content-type=bulletListItem] >> nth=0');
+await p.keyboard.press('End');
+await p.keyboard.press('Enter');
+await p.keyboard.type('/');
+await p.waitForTimeout(400);
+check('빗금을 치면 넣을 것을 한국어로 고른다', /제목|목록/.test(await p.textContent('body')));
+await shot('12d-slash');
+await p.keyboard.press('Escape');
+await p.keyboard.press('Backspace');
+await p.click('#kdrop');
+await p.fill('#kfind', '');
+await p.click('#kbin');
+await p.click('[data-gone] >> text=되살리기');
+await p.click('#kbin');
+await p.locator('#klist [data-know]').waitFor({ timeout: 3000 });
+check('휴지통에서 되살린다', (await p.locator('#klist [data-know]').count()) === 1);
 await s.gm.run({ type: 'event_step', id: 'dawn', step: 'middle' }, '행사·맵');
 await p.click('[data-tab=game]');
 await p.waitForFunction(() => document.querySelector('#eventbox h3')?.textContent === '새해 손님');

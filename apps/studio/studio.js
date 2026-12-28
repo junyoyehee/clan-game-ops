@@ -9,6 +9,7 @@ import { S } from './store.js';
 import { drawTeam, startFlow } from './team.js';
 import { face, placeTools } from './tools.js';
 import { openHomes } from './homes.js';
+import { openKnow, themeKnow } from './know.js';
 import { skies, tune } from './values.js';
 
 function setTab(k) {
@@ -17,7 +18,8 @@ function setTab(k) {
   $('teamtab').hidden = k !== 'team';
   $('ttab').hidden = k !== 'tune';
   $('htab').hidden = k !== 'homes';
-  const over = k === 'tune' || k === 'homes'; // 게임을 덮는 큰 판
+  $('ktab').hidden = k !== 'know';
+  const over = ['tune', 'homes', 'know'].includes(k); // 게임을 덮는 큰 판
   for (const e of ['gametab', 'teamtab', 'dock', 'below']) $(e).inert = over;
   document.body.classList.toggle('over', over);
   $('gundo').hidden = $('gredo').hidden = over;
@@ -29,6 +31,7 @@ function setTab(k) {
   placeTools();
   $('where').hidden = k === 'team';
   if (k === 'homes') openHomes();
+  if (k === 'know') openKnow();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => {
   b.onclick = () => setTab(b.dataset.tab);
@@ -83,6 +86,7 @@ for (const [k, pic] of [
   ['game', 'gamepad-2'],
   ['tune', 'sliders-horizontal'],
   ['homes', 'users'],
+  ['know', 'book-open'],
 ])
   document.querySelector(`[data-tab=${k}]`)?.prepend(icon(pic));
 $('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다');
@@ -114,13 +118,14 @@ $('theme').onclick = () => {
   const l = !document.documentElement.classList.contains('light');
   kept((s) => s.setItem('light', l ? '1' : '0'));
   paper(l);
+  themeKnow();
 };
 new ResizeObserver(placeTools).observe($('bench'));
 api('/api/state').then(
   (x) => {
     S.st = x;
     learnWeather(S.st.weather);
-    document.querySelector('[data-tab=homes]').hidden = !!S.st.page;
+    for (const k of ['homes', 'know']) document.querySelector(`[data-tab=${k}]`).hidden = !!S.st.page;
     document.querySelector('[data-panel=sky]').hidden = !skies().length;
     placeTools();
     setTab('game');

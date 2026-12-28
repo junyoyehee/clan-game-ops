@@ -21,7 +21,10 @@ export const SHARED = {
   sheet: 'packages/schema/sheet.mjs',
 };
 const page = (list, type) => Object.fromEntries(list.map(([url, file]) => [url, [file, type]]));
+// 묶어 둔 편집기(BlockNote). 만드는 법은 tools/blocknote. 「지식」을 열 때만 부른다
+export const VENDOR = { 'blocknote.js': 'text/javascript; charset=utf-8', 'blocknote.css': 'text/css; charset=utf-8' };
 export const PAGES = {
+  ...Object.fromEntries(Object.entries(VENDOR).map(([f, t]) => [`/vendor/${f}`, [`apps/studio/vendor/${f}`, t]])),
   ...page([['/', 'apps/studio/index.html']], 'text/html; charset=utf-8'),
   ...page(
     UI.map((f) => [`/ui/${f}`, `apps/studio/${f}`]),

@@ -10,6 +10,7 @@ import { openDraft, Refused } from './draft.mjs';
 import { openCatalog } from './catalog.mjs';
 import { learnWeather } from '../../packages/gm/index.mjs';
 import { openGm } from './gm.mjs';
+import { openKnow } from './know.mjs';
 import { answer, openTeam } from './team.mjs';
 import { openClaude } from '../../packages/agents/claude.mjs';
 import { openCodex } from '../../packages/agents/codex.mjs';
@@ -28,6 +29,7 @@ export async function start(
 ) {
   const game = await openGame(c),
     cat = await openCatalog(game, c.work),
+    know = await openKnow(join(c.work, 'know')),
     draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat);
   learnWeather(cat.weather);
   let html = null,
@@ -186,7 +188,7 @@ export async function start(
       !q.headers['content-type']?.startsWith('application/json')
     )
       return json(r, 403, { why: '작업대에서 온 요청이 아니다' });
-    const m = await body(q, path === '/api/game' ? 2e7 : 1e5);
+    const m = await body(q, path === '/api/game' || path === '/api/know/save' ? 2e7 : 1e5);
     if (path === '/api/game') {
       if (!forStudio(m)) throw new Refused('모르는 말');
       gm.heard(m);
@@ -216,6 +218,11 @@ export async function start(
         past: () => service.past(m ?? {}),
       }[path.slice(13)];
       return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
+    }
+    // 지식. 앉은 사람이 쓴 글이고 에이전트에게는 주지 않는다
+    if (path.startsWith('/api/know/')) {
+      const k = path.slice(10);
+      return Object.hasOwn(know, k) ? json(r, 200, await know[k](m ?? {})) : json(r, 404, { why: '없다' });
     }
     if (path === '/api/say') {
       const { run } = await team.say(m ?? {});
