@@ -21,7 +21,11 @@ function mark() {
     fresh = kept((l) => l.getItem(SEEN)) !== x.v,
     word = x.next?.to ? '새 버전 있음' : x.game.next?.to ? '새 게임 있음' : fresh ? '새로 바뀜' : '';
   b.hidden = false;
-  b.replaceChildren(icon('tag'), h('span', {}, `v${x.v}`), ...(word ? [badge(word, word === '새로 바뀜' ? 'good' : 'warn')] : []));
+  b.replaceChildren(
+    icon('tag'),
+    h('span', {}, `v${x.v}`),
+    ...(word ? [badge(word, word === '새로 바뀜' ? 'good' : 'warn')] : []),
+  );
   b.classList.toggle('news', !!word);
   b.title = '운영툴과 게임의 판마다 달라진 것을 본다';
   b.setAttribute('aria-label', `지금 버전 ${x.v}${word ? `, ${word}` : ''}. 달라진 것 보기`);
