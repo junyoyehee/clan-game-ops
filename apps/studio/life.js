@@ -94,6 +94,13 @@ export function watch(live) {
     }
     looking = false;
   });
+  let page = '';
+  live.addEventListener('whole', (e) => (page = JSON.parse(e.data).page));
+  addEventListener('pagehide', () => {
+    const x = new Blob([JSON.stringify({ page })], { type: 'application/json' });
+    if (page) navigator.sendBeacon('/api/app/bye', x);
+  });
+  addEventListener('pageshow', (e) => e.persisted && location.reload());
   addEventListener('beforeunload', (e) => {
     if (S.st?.app && !going && busy()) e.preventDefault();
   });

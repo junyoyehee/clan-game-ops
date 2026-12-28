@@ -126,9 +126,13 @@ console.log('합격   검은 창 없이 운영툴의 창만 뜬다');
 // 붙어 있는 것과 뜬 창. 막혔을 때 무엇 때문인지 말한다
 const who = () =>
   ps(
+    `Add-Type -TypeDefinition 'using System; using System.Text; using System.Runtime.InteropServices; public class W { delegate bool F(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumWindows(F f, IntPtr l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); public static void All() { EnumWindows((h, l) => { var s = new StringBuilder(200); GetWindowText(h, s, 200); uint p; GetWindowThreadProcessId(h, out p); var n = System.Diagnostics.Process.GetProcessById((int)p).ProcessName; if (n == "msedge") Console.WriteLine(n + " " + IsWindowVisible(h) + " " + s); return true; }, IntPtr.Zero); } }'; [W]::All()`,
+  ) +
+  '\n' +
+  ps(
     'Get-NetTCPConnection -LocalPort 5170 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.State) $($_.RemotePort)" }; Get-NetTCPConnection -RemotePort 5170 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.State) $($_.LocalPort) $((Get-Process -Id $_.OwningProcess).ProcessName)" }; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" }',
   );
-console.log(who());
+console.log(who(), (await state()).open);
 let tries = 0;
 try {
   await until(async () => {
@@ -137,7 +141,7 @@ try {
     return false;
   }, '창을 닫으면 꺼지기');
 } catch (e) {
-  console.log(who());
+  console.log(who(), (await state().catch(() => ({}))).open);
   throw e;
 }
 console.log('합격   창을 닫으면 운영툴도 꺼진다');

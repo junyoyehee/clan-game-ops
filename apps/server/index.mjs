@@ -1,4 +1,5 @@
 // 내 컴퓨터에서만 도는 서버. 작업대와 게임을 서로 다른 주소(포트)로 내보내 저장 칸과 권한을 나눈다.
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -137,7 +138,14 @@ async function open(
       tell,
       url: () => studio + '/mcp',
     });
-  const here = () => ({ game: play, weather: cat.weather, service: service.state(), app: !!app, run: RUN });
+  const here = () => ({
+    game: play,
+    weather: cat.weather,
+    service: service.state(),
+    app: !!app,
+    run: RUN,
+    open: pages.length,
+  });
   const whole = () => ({ gm: gm.state(), ...team.state(), engines: ready });
   const listen = (port, handler) =>
     new Promise((ok, no) => {
@@ -225,11 +233,12 @@ async function open(
         r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' });
         pages.push(r);
         r.write(`id: ${RUN}\n`); // 다시 붙을 때 화면이 이 이름을 말한다
-        push(r, 'whole', whole());
+        r.name = randomUUID();
+        push(r, 'whole', { ...whole(), page: r.name });
         const beat = setInterval(() => r.write(': \n\n'), 20000);
         r.on('close', () => {
           clearInterval(beat);
-          pages.splice(pages.indexOf(r), 1);
+          if (pages.includes(r)) pages.splice(pages.indexOf(r), 1);
           seen = Date.now();
         });
         return;
@@ -333,6 +342,11 @@ async function open(
         throw new Refused(e.message);
       });
       return json(r, 200, x);
+    }
+    // 화면이 닫히며 남기는 말. 브라우저가 연결을 쥐고 있어도 닫힌 것으로 센다
+    if (path === '/api/app/bye') {
+      pages.find((x) => x.name === m?.page)?.destroy();
+      return json(r, 200, {});
     }
     // 앱처럼 켰을 때만: 끄기, 진짜 게임에 다시 잇기. 앉은 사람만 누른다
     if (path === '/api/app/quit' || path === '/api/app/link') {
