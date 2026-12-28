@@ -17,8 +17,8 @@ Invoke-WebRequest "$base/$zip" -OutFile "$dist\$zip" -UseBasicParsing
 if ((Get-FileHash "$dist\$zip" -Algorithm SHA256).Hash -ne $sum) { throw 'Node.js hash mismatch' }
 Expand-Archive "$dist\$zip" "$dist\n" -Force
 Move-Item "$dist\n\$($zip -replace '\.zip$','')" "$files\node"
-# 3. mark: the installer makes the shortcuts, so the launcher does not
-[IO.File]::WriteAllText("$files\installed.txt", "installed`r`n")
+# 3. mark: which version this is. The launcher updates itself from here, and leaves the shortcuts to the installer
+[IO.File]::WriteAllText("$files\installed.txt", (git rev-parse HEAD).Trim())
 # 4. pictures
 Add-Type -AssemblyName System.Drawing
 foreach ($n in 'side', 'small') {

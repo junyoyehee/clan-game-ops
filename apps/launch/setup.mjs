@@ -41,7 +41,7 @@ const fetching = (env) =>
       ok(e ? whyNot(err) : null);
     }),
   );
-/** 다 정할 때까지 기다린다. 돌려주는 것: { service: 진짜 게임에 지금 잇는가 } */
+/** 다 정할 때까지 기다린다. 돌려주는 것: { service: 진짜 게임에 지금 잇는가, update: 새 판을 저절로 받는가 } */
 export async function setup(
   c,
   {
@@ -72,6 +72,7 @@ export async function setup(
   };
   const state = () => ({
     setup: true,
+    installed: existsSync(join(ROOT, 'installed.txt')),
     game,
     engines: seen,
     settings: settings.get(),
@@ -108,9 +109,9 @@ export async function setup(
         env: boxEnv(env),
       });
     },
-    async done({ service }) {
+    async done({ service, update }) {
       if (game.state !== 'done') throw new No('게임을 먼저 받아요');
-      setTimeout(() => done({ service: service === true }), 50); // 답을 먼저 보낸다
+      setTimeout(() => done({ service: service === true, update: update !== false }), 50); // 답을 먼저 보낸다
     },
   };
   const json = (r, code, x) => {

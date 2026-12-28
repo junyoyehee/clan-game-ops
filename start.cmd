@@ -16,9 +16,12 @@ if not exist "node_modules\@anthropic-ai\claude-agent-sdk\package.json" (
   call npm ci --ignore-scripts --omit=optional --no-audit --no-fund
   if errorlevel 1 goto :stop
 )
-node apps\launch\index.mjs %*
-if errorlevel 1 goto :stop
-exit /b 0
+rem One block: cmd reads it whole, so an update may replace this file while it runs.
+(
+  node apps\launch\index.mjs %*
+  if errorlevel 1 goto :stop
+  exit /b 0
+)
 :get
 echo %~2 is missing. Installing...
 where winget >nul 2>nul && winget install --id %1 -e --source winget --accept-package-agreements --accept-source-agreements

@@ -12,6 +12,7 @@ import { connect } from './connect.mjs';
 import { openVault } from './vault.mjs';
 import { askHidden, askLine } from './ask.mjs';
 import { setup } from './setup.mjs';
+import { again, update } from './update.mjs';
 export class Stop extends Error {}
 const say = (t) => console.log(t);
 const json = async (f) => {
@@ -120,7 +121,7 @@ async function main(env, renew = false, first = false) {
   if (first) {
     say('처음 설정을 연다. 브라우저의 화면에서 하나씩 정한다. 이 창은 닫지 않는다');
     const x = await setup(c, { ready: (url) => (say(`    화면이 뜨지 않으면 ${url} 을 연다`), show(url)) });
-    await keep(c.work, { setup: true, later: !x.service });
+    await keep(c.work, { setup: true, later: !x.service, update: x.update });
     fresh = true;
   }
   say('1/3 새 게임을 받는다');
@@ -170,7 +171,16 @@ export async function tend({ vault, saved }, { ask, say }) {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('--check')) {
+    console.log('ok'); // 새 판을 바꿔 끼우기 전에, 켜지는지만 본다
+    process.exit(0);
+  }
   trustSystem();
+  {
+    const c = config();
+    if (!(await running(c.port)) && (await update({ root: ROOT, work: c.work, say })))
+      process.exit(await again(ROOT, process.argv.slice(2)));
+  }
   let env = takeKey(), // 뒤에 켜는 git 같은 프로그램에 열쇠가 넘어가지 않게 먼저 꺼낸다
     renew = false,
     first = await isNew(config().work);

@@ -18,6 +18,7 @@ let S = null, // 서버가 아는 것
   pick = null, // claude | codex | later
   home = {},
   real = null, // 진짜 게임에 지금 잇는가
+  fresh = true, // 운영툴의 새 판을 저절로 받는가
   sent = false;
 async function api(k, m = {}) {
   const r = await fetch('/api/setup/' + k, {
@@ -331,6 +332,19 @@ function last() {
               h('dd', {}, real ? '검은 창에서 이어요' : '나중에 해요. 검은 창에서 1을 누르면 언제든 이어요'),
             ),
           ),
+          S.installed
+            ? h(
+                'label',
+                { className: 'way' },
+                h('input', { type: 'checkbox', checked: fresh, onchange: (e) => (fresh = e.target.checked) }),
+                h(
+                  'span',
+                  {},
+                  '켤 때 새 판을 저절로 받기',
+                  h('small', {}, '고친 것과 새 기능이 바로 들어와요. 끄면 설치 파일을 다시 받아 깔아야 새로워져요'),
+                ),
+              )
+            : null,
           h('p', { className: 'dim' }, '검은 창은 운영툴의 심장이에요. 닫으면 운영툴도 꺼져요.'),
         ],
     next: sent
@@ -338,7 +352,7 @@ function last() {
       : btn(
           '마을 열기',
           work('done', async () => {
-            await api('done', { service: real });
+            await api('done', { service: real, update: fresh });
             sent = true;
           }),
           'go',

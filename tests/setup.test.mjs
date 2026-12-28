@@ -67,7 +67,7 @@ test('하나씩 정하고 닫는다', async (t) => {
   assert.ok(kept.team.every((a) => a.engine === 'codex'));
   assert.match((await post('login', { engine: 'codex' })).type, /mine/);
   assert.equal((await post('done', { service: true })).code, 200);
-  assert.deepEqual(await over, { service: true });
+  assert.deepEqual(await over, { service: true, update: true });
   await assert.rejects(fetch(got));
 });
 test('처음 켠 때에만 묻는다', async (t) => {
