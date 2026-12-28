@@ -19,6 +19,8 @@ export const SHARED = {
   audience: 'packages/audience/index.mjs',
   maps: 'packages/maps/index.mjs',
   sheet: 'packages/schema/sheet.mjs',
+  stats: 'packages/stats/index.mjs',
+  practice: 'packages/stats/practice.mjs',
   versions: 'packages/versions/index.mjs',
 };
 const page = (list, type) => Object.fromEntries(list.map(([url, file]) => [url, [file, type]]));

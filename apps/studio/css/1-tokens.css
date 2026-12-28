@@ -55,6 +55,8 @@
   /* 그래프: 지금 값과 바꾼 값 */
   --now: light-dark(#257de0, #338ced);
   --chg: light-dark(#d9531e, #f0793c);
+  /* 지표의 둘째 줄. 두 색을 색약 검사에 넣어 고른 값이다 */
+  --second: light-dark(#d9531e, #e8692a);
   /* 그림자 */
   --shade: light-dark(#30343c2e, #0006);
   --sh-pan: 0 4px 14px var(--shade);

@@ -88,6 +88,7 @@ await put(
 for (const [to, from] of [
   ['camera.js', 'packages/schema/camera.mjs'],
   ['acorn.js', 'node_modules/acorn/dist/acorn.mjs'],
+  ['marks.js', 'packages/stats/marks.mjs'],
   ...Object.entries(SHARED).map(([k, f]) => [k + '.js', f]),
 ])
   await put(to, await read(from));

@@ -169,6 +169,8 @@ const homeKit = () => {
     wraps: typeof giftWraps === 'function' ? l(giftWraps) : null,
     lands: l(() => MAPS.list.map((m) => ({ id: m.id, name: m.name }))),
     eras: l(() => ERAS.map((e, i) => ({ id: i + 1, name: e.name }))),
+    // 놀 거리의 이름. 게임이 주기 전에는 없다
+    plays: typeof statList === 'function' ? l(statList) : null,
   };
 };
 // 게임의 자료가 옛 모양이면 그 묶음만 뺀다

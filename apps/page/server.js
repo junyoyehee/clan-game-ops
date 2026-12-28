@@ -7,6 +7,9 @@ import { makeCatalog } from './make.js';
 import { learnWeather } from './gm.js';
 import { draftIssue } from './issue.js';
 import { TAG } from './protocol.js';
+import { openStats, StatsError } from './stats.js';
+import { practice } from './practice.js';
+import { marksOf } from './marks.js';
 import { SEED } from './seed.js';
 const ears = new Set(),
   tell = (type, x) => ears.forEach((e) => e.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(x) })));
@@ -40,12 +43,20 @@ const gm = await openGm(
     },
   },
 );
+// 이 페이지는 진짜 게임에 닿지 않으므로 지표는 늘 연습용이다
+const stats = openStats({
+  linked: () => ({ on: false, why: '이 페이지는 진짜 게임에 잇지 않는다' }),
+  practice,
+  names: () => gm.homes() ?? {},
+  marks: (from, to) => marksOf(from, to, { news: SEED.played.news, events: cat.events ?? [] }),
+});
 const BACK = -1; // 게임이 다시 뜰 때 놀던 마을을 돌려주는 말의 번호
 const HERE = { game: 'null', page: 'game.html', weather: cat.weather };
 async function serve(path, m) {
   if (path === '/api/state') return { ...draft.state(), ...HERE };
   if (path === '/api/version')
     return { v: SEED.versions[0].v, list: SEED.versions, page: true, game: { ...SEED.played, next: null, open: null } };
+  if (path === '/api/stats') return stats.view(m ?? {});
   if (path === '/api/help') return SEED.help ?? {};
   if (path === '/api/command') return { ...(await draft.run(m)), ...HERE };
   if (path === '/api/issue' && !m) {
@@ -86,8 +97,9 @@ globalThis.fetch = async (path, o) => {
   try {
     return Response.json(await serve(path, o?.body ? JSON.parse(o.body) : undefined));
   } catch (e) {
-    if (!(e instanceof Refused)) console.error(e);
-    return Response.json({ why: e instanceof Refused ? e.message : '화면에서 잘못되었다' }, { status: 400 });
+    const soft = e instanceof Refused || e instanceof StatsError;
+    if (!soft) console.error(e);
+    return Response.json({ why: soft ? e.message : '화면에서 잘못되었다' }, { status: 400 });
   }
 };
 await import('./ui/studio.js');

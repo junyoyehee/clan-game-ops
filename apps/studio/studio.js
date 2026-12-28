@@ -13,6 +13,7 @@ import './places.js';
 import { openHomes } from './homes.js';
 import { openVersion, startVersion } from './version.js';
 import { openKnow, themeKnow } from './know.js';
+import { openStats } from './stats.js';
 import { drawBye } from './life.js';
 import { skies, tune } from './values.js';
 
@@ -23,19 +24,22 @@ function setTab(k) {
   $('ttab').hidden = k !== 'tune';
   $('htab').hidden = k !== 'homes';
   $('ktab').hidden = k !== 'know';
+  $('stab').hidden = k !== 'stats';
   $('vtab').hidden = k !== 'version';
-  const over = ['tune', 'homes', 'know', 'version'].includes(k); // 게임을 덮는 큰 판
+  const over = ['tune', 'homes', 'stats', 'know', 'version'].includes(k); // 게임을 덮는 큰 판
   for (const e of ['gametab', 'teamtab', 'dock', 'below']) $(e).inert = over;
   document.body.classList.toggle('over', over);
   $('gametab').style.visibility = k === 'game' ? '' : 'hidden';
   $('tools').hidden = S.base !== 'game';
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k));
+  document.querySelector(`[data-tab=${k}]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // 좁으면 탭 줄이 밀린다
   setPanel(S.panel);
   drawTeam();
   placeTools();
   $('where').hidden = k === 'team';
   if (k === 'homes') openHomes();
   if (k === 'know') openKnow();
+  if (k === 'stats') openStats();
   if (k === 'version') openVersion();
   refresh();
 }
@@ -89,6 +93,7 @@ for (const [k, pic] of [
   ['team', 'bot'],
   ['game', 'gamepad-2'],
   ['tune', 'sliders-horizontal'],
+  ['stats', 'activity'],
   ['homes', 'users'],
   ['know', 'book-open'],
 ])

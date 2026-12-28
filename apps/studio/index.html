@@ -12,10 +12,11 @@
 <link rel="stylesheet" href="/css/9-flow.css">
 <link rel="stylesheet" href="/css/10-know.css">
 <link rel="stylesheet" href="/css/11-version.css">
-<link rel="stylesheet" href="/css/12-chat.css"></head>
+<link rel="stylesheet" href="/css/12-chat.css">
+<link rel="stylesheet" href="/css/13-stats.css"></head>
 <body>
 <header><b class="brand">부족의 신 운영툴</b><button id="ver" hidden></button>
-<div role="tablist" aria-label="캔버스"><button role="tab" data-tab="team">운영팀</button><button role="tab" data-tab="game">게임</button><button role="tab" data-tab="tune">설정</button><button role="tab" data-tab="homes">이용자</button><button role="tab" data-tab="know">지식</button></div>
+<div role="tablist" aria-label="캔버스"><button role="tab" data-tab="team">운영팀</button><button role="tab" data-tab="game">게임</button><button role="tab" data-tab="tune">설정</button><button role="tab" data-tab="stats">지표</button><button role="tab" data-tab="homes">이용자</button><button role="tab" data-tab="know">지식</button></div>
 <span class="gap"></span><span id="place" class="safe">시험 마을</span><button id="power" title="게임을 끄면 컴퓨터가 가벼워진다. 시험 마을은 그대로 남는다">게임 끄기</button><button id="gundo" title="마지막 GM 명령을 되돌린다">되돌리기</button><button id="gredo">다시 하기</button><button id="theme" aria-label="밝게 보기와 어둡게 보기를 바꾼다">밝게</button><button id="bye" title="운영툴 끄기" aria-label="운영툴 끄기" hidden></button></header>
 <main>
 <section id="bench">
@@ -34,6 +35,7 @@
 <aside id="tinfo" aria-label="고른 값의 설명"></aside>
 <div id="tbar"><span id="tcount" role="status"></span><button id="tundo">되돌리기</button><button id="tredo">다시 하기</button><button id="treset">모두 게임의 값으로</button><button id="tsend">넘기기</button><button id="tclear">담은 것 비우기</button><button class="main" id="tput">시험 마을에 넣기</button></div></section>
 <section id="htab" class="window" role="tabpanel" aria-label="이용자" hidden><button class="shut" aria-label="닫기"></button><aside id="hside"></aside><div id="hmain"></div></section>
+<section id="stab" class="window" role="tabpanel" aria-label="지표" hidden><button class="shut" aria-label="닫기"></button><div id="shead"></div><div id="smain"></div></section>
 <section id="vtab" class="window" role="tabpanel" aria-label="버전" hidden><button class="shut" aria-label="닫기"></button><aside id="vside"></aside><div id="vmain"></div></section>
 <section id="ktab" class="window" role="tabpanel" aria-label="지식" hidden><button class="shut" aria-label="닫기"></button><aside id="kside"></aside><div id="kmain"></div></section>
 </main>

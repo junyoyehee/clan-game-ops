@@ -318,6 +318,17 @@ body.bare main {
   header [role='tab'] {
     min-height: 34px;
   }
+  /* 탭이 다 들어가지 않으면 그 줄만 옆으로 민다 */
+  header [role='tablist'] {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  header [role='tablist'] > button {
+    flex: none;
+    padding: 0 6px;
+  }
   main {
     display: flex;
     flex-direction: column;

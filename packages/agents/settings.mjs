@@ -1,12 +1,21 @@
 // 운영팀의 설정: 어느 엔진을 쓰는지, 그 엔진의 홈 폴더, 팀의 구성. 이 컴퓨터의 workspace/agents.json에만 둔다. 열쇠나 토큰은 여기에 없다
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { ENGINES, TEAM, refuseTeam } from '../protocol/agents.mjs';
+import { ENGINES, TEAM, TOOLS, refuseTeam } from '../protocol/agents.mjs';
 export const first = () => ({
   engine: 'claude', // 새 담당이 처음에 쓰는 엔진
   claude: { home: 'desktop', dir: '' },
   codex: { home: 'desktop', dir: '' },
   team: structuredClone(TEAM),
+});
+// 저장할 때 있던 도구를 함께 적어 둔다. 운영툴이 새 도구를 들이면 원래 팀의 담당에게 한 번만 더해 주고, 사람이 뺀 것은 다시 넣지 않는다
+const BEFORE = Object.keys(TOOLS).filter((t) => t !== 'read_stats');
+const grow = ({ knew = BEFORE, ...x }) => ({
+  ...x,
+  team: x.team.map((a) => {
+    const more = TEAM.find((b) => b.id === a.id)?.tools.filter((t) => !knew.includes(t) && !a.tools.includes(t)) ?? [];
+    return more.length ? { ...a, tools: [...a.tools, ...more] } : a;
+  }),
 });
 const inside = (dir, box) => {
   const r = relative(box, dir);
@@ -38,7 +47,7 @@ export const homeOf = (s, k, work) => (s[k].home === 'own' ? resolve(s[k].dir ||
 export async function openSettings(file, where) {
   let now = first();
   try {
-    const x = { ...first(), ...JSON.parse(await readFile(file, 'utf8')) };
+    const x = grow({ ...first(), knew: undefined, ...JSON.parse(await readFile(file, 'utf8')) });
     if (!refuseSettings(x, where)) now = x;
   } catch {
     /* 처음이거나 읽을 수 없으면 처음 값으로 켠다 */
@@ -50,7 +59,7 @@ export async function openSettings(file, where) {
       const no = refuseSettings(x, where);
       if (no) return no;
       await mkdir(dirname(file), { recursive: true });
-      await writeFile(file + '.new', JSON.stringify(x, null, 1));
+      await writeFile(file + '.new', JSON.stringify({ ...x, knew: Object.keys(TOOLS) }, null, 1));
       await rename(file + '.new', file);
       now = structuredClone(x);
       return null;

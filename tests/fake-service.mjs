@@ -118,6 +118,11 @@ export async function openFake({ count = 250 } = {}) {
       g.revoked = Date.now();
       return give(200, { id: m.id });
     }
+    // 게임 지표. 열지 않았으면 404, stats가 있으면 그것이 답을 만든다
+    if (path.startsWith('stats/') && q.method === 'GET') {
+      const x = st.stats?.(path.slice(6), Object.fromEntries([...u.searchParams].map(([k, v]) => [k, +v || v])));
+      return typeof x === 'number' ? give(x, null) : x ? give(200, x) : give(404, null);
+    }
     if (path === 'names' && q.method === 'GET') return st.named ? give(200, { ready: true }) : give(404, null);
     if (st.rich && path === 'audience') {
       const l = crowd(m);

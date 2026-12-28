@@ -410,7 +410,15 @@ const down = () => {
   $('talk').scrollTop = 1e6;
   top = $('talk').scrollTop;
 };
+/** 사람이 위로 올렸는지 본다. 그 신호보다 새 말이 먼저 그려져도 맨 아래로 끌고 가지 않게, 그리기 전에도 부른다 */
+function look() {
+  const t = $('talk');
+  if (t.scrollHeight - t.scrollTop - t.clientHeight < 40) glued = true;
+  else if (t.scrollTop < top) glued = false;
+  top = t.scrollTop;
+}
 export function drawChat() {
+  look();
   const a = mate(S.to),
     e = a && S.team.engines?.[a.engine],
     sick = e && !e.version,
@@ -654,9 +662,7 @@ export function startChat(pick) {
   new ResizeObserver(() => glued && down()).observe(t);
   t.onscroll = () => {
     const was = glued;
-    if (t.scrollHeight - t.scrollTop - t.clientHeight < 40) glued = true;
-    else if (t.scrollTop < top) glued = false;
-    top = t.scrollTop;
+    look();
     if (was !== glued) drawChat();
   };
   $('cdown').onclick = () => {

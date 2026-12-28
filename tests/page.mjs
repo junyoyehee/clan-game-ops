@@ -101,6 +101,9 @@ check('다시 열어도 놀던 마을이다', (await now()) === people && !(awai
     easy = await odds();
   const id = 'MONSTERS.0.power',
     box = p.locator(`#tcards [data-tune="${id}"]`);
+  await p.click('[data-tab=stats]');
+  await p.waitForSelector('#smain .fakenote');
+  check('지표는 연습용 숫자라고 적는다', (await p.locator('[data-big]').count()) === 4);
   await p.click('[data-tab=tune]');
   check('쉬운 설명이 나온다', (await p.textContent('#tinfo')).includes('올리면'));
   await p.fill('#tfind', id);

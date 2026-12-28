@@ -24,6 +24,9 @@ import { forStudio } from '../../packages/protocol/index.mjs';
 import { inject } from '../../packages/game-bridge/inject.mjs';
 import { PAGES } from '../studio/files.mjs';
 import { openService, ServiceError, takeKey } from '../../packages/service/index.mjs';
+import { openStats, StatsError } from '../../packages/stats/index.mjs';
+import { practice } from '../../packages/stats/practice.mjs';
+import { marksOf } from '../../packages/stats/marks.mjs';
 import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
 const HOST = '127.0.0.1';
 /** 작업대를 연다. 새 게임을 받으면 같은 주소에서 다시 열고, 열리지 않으면 쓰던 게임으로 돌아온다 */
@@ -114,6 +117,13 @@ async function open(
       },
     },
   );
+  const stats = openStats({
+    ask: (path) => service.stats(path),
+    linked: () => service.state(),
+    practice,
+    names: () => gm.homes() ?? {},
+    marks: (from, to) => marksOf(from, to, { news: plays.state().news, events: cat.events ?? [] }),
+  });
   engines ??= engine
     ? { claude: engine, codex: engine }
     : {
@@ -135,6 +145,7 @@ async function open(
       homes: settings.home,
       gm,
       customers: openCustomers(undefined, { strict: c.strict }),
+      stats,
       tell,
       url: () => studio + '/mcp',
     });
@@ -151,7 +162,7 @@ async function open(
     new Promise((ok, no) => {
       const s = createServer((q, r) =>
         handler(q, r).catch((e) => {
-          const soft = e instanceof Refused || e instanceof ServiceError;
+          const soft = e instanceof Refused || e instanceof ServiceError || e instanceof StatsError;
           if (!soft) console.error(e);
           json(r, soft ? 400 : 500, { why: soft ? e.message : '운영툴에서 잘못되었다. 다시 해 본다' });
         }),
@@ -289,6 +300,7 @@ async function open(
       }[path.slice(13)];
       return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
     }
+    if (path === '/api/stats') return json(r, 200, await stats.view(m ?? {}));
     if (path === '/api/version/look') return json(r, 200, await version.look());
     if (path === '/api/version/auto') return json(r, 200, await version.auto(m?.on === true));
     if (path === '/api/version/game/look') return json(r, 200, { game: { ...(await plays.look()), tried } });

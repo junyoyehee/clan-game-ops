@@ -352,6 +352,8 @@ export function openService(
     ]);
     return { gifts, edits };
   }
+  /** 게임 지표. 읽기만 한다. 답의 뜻은 packages/stats가 읽는다 */
+  const stats = (path) => (/^stats\/[a-z]+(\?[\w=&%-]*)?$/.test(path) ? call(path) : no('모르는 지표이다'));
   async function revoke({ id } = {}) {
     if (!ID.test(id ?? '')) no('거둘 선물을 고른다');
     const { code } = await call('gifts/revoke', { id });
@@ -369,6 +371,7 @@ export function openService(
     revoke,
     village,
     past,
+    stats,
     open,
     crowd,
     reach,

@@ -4,7 +4,7 @@ export const KINDS = {
   better: ['좋아짐', 'info', 'arrow-up'],
   fix: ['고침', 'warn', 'wrench'],
 };
-export const GO = { team: '운영팀', game: '게임', tune: '설정', homes: '이용자', know: '지식' };
+export const GO = { team: '운영팀', game: '게임', tune: '설정', homes: '이용자', stats: '지표', know: '지식' };
 /** 0.10.0이 0.9.0보다 뒤이다 */
 export const order = (a, b) => {
   const x = a.split('.').map(Number),
