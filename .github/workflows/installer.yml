@@ -1,0 +1,31 @@
+# 윈도우 설치 파일을 짓고, 새 컴퓨터처럼 깔아서 켜 보고, 지워 본다. 결과물은 이 실행의 자료로만 남기고 배포하지 않는다
+name: 설치 파일
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: [installer/**, apps/launch/**, start.cmd, package-lock.json, tests/installed.mjs, .github/workflows/installer.yml]
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inno Setup을 마련한다
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: 짓는다
+        shell: pwsh
+        run: ./installer/build.ps1
+      - name: 화면을 찍는다
+        shell: powershell
+        run: ./installer/look.ps1 -Exe dist\ClanGameOps-Setup.exe -To dist\look
+      - name: 깔고, 처음 설정을 하고, 켜고, 지운다
+        shell: pwsh
+        run: node tests/installed.mjs dist/ClanGameOps-Setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: look, path: dist/look, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: ClanGameOps-Setup, path: dist/ClanGameOps-Setup.exe, retention-days: 30 }

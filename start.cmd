@@ -2,6 +2,7 @@
 rem Double-click to open the ops tool. Messages in Korean come from apps/launch.
 chcp 65001 >nul
 cd /d "%~dp0"
+if exist "%~dp0node\node.exe" set "PATH=%~dp0node;%PATH%"
 set "PATH=%PATH%;%ProgramFiles%\nodejs;%ProgramFiles%\Git\cmd;%LOCALAPPDATA%\Programs\Git\cmd"
 where node >nul 2>nul || call :get OpenJS.NodeJS.LTS "Node.js" https://nodejs.org || goto :stop
 where git >nul 2>nul || call :get Git.Git "Git" https://git-scm.com || goto :stop
@@ -14,7 +15,7 @@ if not exist "node_modules\@anthropic-ai\claude-agent-sdk\package.json" (
   call npm ci --ignore-scripts --omit=optional --no-audit --no-fund
   if errorlevel 1 goto :stop
 )
-node apps\launch\index.mjs
+node apps\launch\index.mjs %*
 if errorlevel 1 goto :stop
 exit /b 0
 :get
