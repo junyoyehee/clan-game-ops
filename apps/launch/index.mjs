@@ -74,6 +74,40 @@ export const running = async (port) => {
     return false;
   }
 };
+/** 켜져 있는 것이 이 폴더의 버전과 다르면 그 버전. 버전을 말할 줄 모르는 옛것은 '' */
+export const other = async (port, mine) => {
+  const ask = (path) => fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(1500) });
+  try {
+    if ((await (await ask('/api/state')).json()).setup === true) return null; // 처음 설정을 하는 중이다
+    const r = await ask('/api/version'),
+      v = r.ok ? ((await r.json()).v ?? '') : '';
+    return v === mine ? null : /^[\d.]{1,12}$/.test(v) ? v : '';
+  } catch {
+    return '';
+  }
+};
+/** 그 자리를 쓰는 옛 운영툴을 끈다. node로 켠 것만 끄고, 꺼졌는지 본다 */
+export async function quit(port, run = spawnSync) {
+  if (process.platform === 'win32')
+    run(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        `Get-NetTCPConnection -LocalPort ${+port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Get-Process -Id $_.OwningProcess } | Where-Object ProcessName -eq 'node' | Stop-Process -Force`,
+      ],
+      { stdio: 'ignore', windowsHide: true },
+    );
+  else {
+    const l = run('lsof', ['-a', '-c', 'node', '-t', `-iTCP:${+port}`, '-sTCP:LISTEN'], { encoding: 'utf8' });
+    for (const id of (l.stdout ?? '').split('\n').filter((x) => /^\d+$/.test(x))) process.kill(+id);
+  }
+  for (let i = 0; i < 10; i++) {
+    if (!(await running(port))) return true;
+    await new Promise((ok) => setTimeout(ok, 300));
+  }
+  return false;
+}
 const show = (url) => {
   const [cmd, args] =
     process.platform === 'win32'
@@ -110,10 +144,20 @@ export const isNew = async (work, { argv = process.argv, ci = process.env.CI, fo
 };
 async function main(env, renew = false, first = false) {
   const c = config();
+  const { version } = await json(join(ROOT, 'package.json'));
+  say(`부족의 신 운영툴 v${version}`);
   if (await running(c.port)) {
-    say('이미 켜져 있다. 화면을 연다');
-    show(`http://127.0.0.1:${c.port}`);
-    return null;
+    const old = await other(c.port, version);
+    if (old === null) {
+      say('이미 켜져 있다. 화면을 연다');
+      show(`http://127.0.0.1:${c.port}`);
+      return null;
+    }
+    say(`다른 버전의 운영툴(${old ? `v${old}` : '버전 표시가 없는 옛것'})이 이미 켜져 있다.`);
+    if (!process.stdin.isTTY) throw new Stop('그 운영툴을 끄고 다시 켠다');
+    await askLine('Enter를 누르면 그것을 끄고 이것을 켠다. 그만두려면 이 창을 닫는다 ');
+    if (!(await quit(c.port))) throw new Stop('옛 운영툴을 끄지 못했다. 그 검은 창을 직접 닫는다');
+    say('    껐다. 열려 있던 옛 화면은 닫는다');
   }
   if (spawnSync('git', ['--version'], { stdio: 'ignore' }).status !== 0)
     throw new Stop('Git이 없다. https://git-scm.com 에서 받아 깔고, 이 창을 닫았다가 다시 켠다');

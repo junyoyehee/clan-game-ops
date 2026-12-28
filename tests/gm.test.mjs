@@ -9,6 +9,7 @@ import { changeLive, judge, OLD, planOf, sayBad } from '../packages/events/index
 import { openCustomers } from '../packages/customers/index.mjs';
 import { openGm } from '../apps/server/gm.mjs';
 import { openTeam } from '../apps/server/team.mjs';
+import { findCodex } from '../packages/agents/codex.mjs';
 import { claudeOptions, findClaude, openClaude, sayError } from '../packages/agents/claude.mjs';
 import { codexThread, openCodex } from '../packages/agents/codex.mjs';
 import { first, homeOf, openSettings } from '../packages/agents/settings.mjs';
@@ -447,4 +448,35 @@ test('외치기와 플래카드는 게임이 가진 것만 받는다', () => {
   assert.match(refuseNote({ kind: 'banner', text: '가', look: 'x' }, NOTES), /모습/);
   assert.equal(refuseNote({ kind: 'banner', text: '가', look: 'giant' }, NOTES), null);
   assert.match(refuseNote({ kind: 'shout', text: '가' }, null), /아직 없다/);
+});
+test('Codex를 까는 길마다 다른 자리에서 찾는다', () => {
+  const env = {
+      PATH: 'C:\\Windows',
+      APPDATA: 'C:\\U\\Roaming',
+      LOCALAPPDATA: 'C:\\U\\Local',
+      USERPROFILE: 'C:\\U',
+    },
+    at = (file, text) => findCodex('codex', { platform: 'win32', env, has: (f) => f === file, read: () => text });
+  assert.deepEqual(at('C:\\U\\Local\\Microsoft\\WinGet\\Links\\codex.exe'), [
+    'C:\\U\\Local\\Microsoft\\WinGet\\Links\\codex.exe',
+  ]);
+  assert.deepEqual(
+    at('C:\\U\\Roaming\\npm\\codex.cmd', '"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*'),
+    [process.execPath, 'C:\\U\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js'],
+  );
+  assert.deepEqual(at('C:\\U\\.codex\\packages\\standalone\\current\\bin\\codex.exe'), [
+    'C:\\U\\.codex\\packages\\standalone\\current\\bin\\codex.exe',
+  ]);
+  // 데스크톱 앱은 판마다 다른 폴더에 풀고 PATH에 넣지 않는다
+  const app = 'C:\\U\\Local\\OpenAI\\Codex\\bin';
+  assert.deepEqual(
+    findCodex('codex', {
+      platform: 'win32',
+      env,
+      list: (d) => (d === app ? [`${app}\\new`, `${app}\\old`] : []),
+      has: (f) => /(new|old)\\codex\.exe$/.test(f),
+    }),
+    [`${app}\\new\\codex.exe`],
+  );
+  assert.deepEqual(at(''), ['codex']);
 });

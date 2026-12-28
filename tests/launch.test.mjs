@@ -1,7 +1,7 @@
 // 두 번 눌러 켜기에서 막히던 곳: 줄바꿈이 바뀌는 컴퓨터, 이 컴퓨터만 믿는 인증서, 지어지지 않는 새 게임
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { unpack } from '../apps/server/unpack.mjs';
 import { connect, look } from '../apps/launch/connect.mjs';
 import { openVault } from '../apps/launch/vault.mjs';
-import { fetchGame, openBuilt, running, Stop, tend } from '../apps/launch/index.mjs';
+import { fetchGame, openBuilt, other, quit, running, Stop, tend } from '../apps/launch/index.mjs';
 import { typed } from '../apps/launch/ask.mjs';
 import { openService } from '../packages/service/index.mjs';
 const room = (t) => {
@@ -99,6 +99,31 @@ test('이어졌는지 읽기만 하고, 막힌 까닭을 나누어 말한다', a
   assert.deepEqual(asked, ['audience POST', 'names GET']); // audience는 세기만 한다
   assert.equal((await look(openService())).ok, false);
   assert.equal(await running(1), false);
+});
+test('다른 버전이 켜져 있으면 알아차린다', async (t) => {
+  let v = '0.9.0';
+  const s = createServer((q, r) => {
+    r.writeHead(v ? 200 : 404, { 'content-type': 'application/json' });
+    r.end(JSON.stringify(v ? { v } : { why: '없다' }));
+  });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  t.after(() => s.close());
+  const at = () => other(s.address().port, '0.12.0');
+  assert.equal(await at(), '0.9.0');
+  v = ''; // 버전을 말할 줄 모르는 옛것
+  assert.equal(await at(), '');
+  v = '0.12.0';
+  assert.equal(await at(), null);
+});
+test('옛 운영툴을 끈다', { skip: process.platform !== 'win32' && spawnSync('lsof', ['-v']).error }, async (t) => {
+  const code =
+      "const s=require('http').createServer((q,r)=>r.end(JSON.stringify({game:'옛것'})));s.listen(0,'127.0.0.1',()=>console.log(s.address().port))",
+    p = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => p.kill());
+  const port = await new Promise((ok) => p.stdout.once('data', (d) => ok(+d)));
+  assert.equal(await running(port), true);
+  assert.equal(await quit(port), true);
+  assert.equal(await running(port), false);
 });
 test('열쇠를 붙여 넣은 글자만 모은다', () => {
   assert.deepEqual(typed('', '\x1b[200~ab c\x1b[201~'), { text: 'ab c', done: false });

@@ -263,6 +263,13 @@ export function openTeam({
         });
     return { run: events.at(-1).run, done };
   }
+  /** 새 대화. 담당은 앞의 말을 잊고, 화면에는 앞의 말이 그대로 남는다 */
+  function fresh() {
+    if (now) throw new Refused('앞의 부탁을 하는 중이다. 멈추거나 기다린다');
+    for (const k of Object.keys(sessions)) delete sessions[k];
+    if (chat.length && !chat.at(-1).cut) line({ from: 'person', cut: true, text: '' });
+    return {};
+  }
   // MCP(HTTP). 부탁 하나 동안만 사는 열쇠로 담당을 알아본다
   async function mcp(auth, m) {
     const s = keys.get(/^Bearer (\w+)$/.exec(auth ?? '')?.[1]);
@@ -326,6 +333,7 @@ export function openTeam({
   }
   return {
     say,
+    fresh,
     mcp,
     stop: () => {
       now?.stop.abort();

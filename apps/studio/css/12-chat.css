@@ -1,0 +1,388 @@
+/* 대화 */
+#chat {
+  position: relative;
+}
+#chat .chead {
+  margin-bottom: 2px;
+}
+#chat.set {
+  flex: none;
+  height: var(--talk);
+  max-height: none;
+}
+body.talkbig:not(.sheeted, .alone) #panel {
+  display: none;
+}
+body.talkbig #chat {
+  flex: 1;
+  height: auto;
+  max-height: none;
+  border-top: 0;
+}
+.ctall {
+  position: absolute;
+  z-index: 2;
+  top: -5px;
+  left: 0;
+  right: 0;
+  height: 11px;
+  cursor: row-resize;
+  touch-action: none;
+}
+.ctall::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edge);
+}
+.ctall:is(:hover, :focus-visible, :active)::after {
+  left: 0;
+  width: 100%;
+  background: var(--hit);
+}
+.ctall:focus-visible {
+  outline: 0;
+}
+body.talkbig .ctall {
+  display: none;
+}
+.chead {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.chead h2 {
+  white-space: nowrap;
+}
+.chead button,
+#cfav {
+  width: var(--h-small);
+  min-height: var(--h-small);
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.chead button:hover:enabled,
+#cfav:hover {
+  background: var(--lift);
+}
+#cfind {
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: var(--h-small);
+}
+#talkbox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#talk {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+#talk > * {
+  flex: none;
+}
+#talk p {
+  margin: 0;
+}
+#talk > [hidden] {
+  display: none;
+}
+.msg1 {
+  position: relative;
+}
+.msg1 > b {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-bottom: 2px;
+  font-size: var(--fs-small);
+  color: oklch(0.65 0.14 var(--hue));
+}
+#talk time {
+  font-weight: 400;
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.msg1 .text {
+  display: grid;
+  gap: 6px;
+  line-height: 1.55;
+}
+.msg1 .text > * {
+  min-width: 0;
+  margin: 0;
+}
+.msg1 :is(ul, ol) {
+  padding-left: 20px;
+}
+.msg1 code,
+.step1 code {
+  padding: 1px 4px;
+  border-radius: var(--r-in);
+  background: var(--pan2);
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+}
+.msg1 pre {
+  padding: 8px 10px;
+  border-radius: var(--r);
+  background: var(--pan2);
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+}
+.msg1.me {
+  align-self: end;
+  max-width: 88%;
+}
+.msg1.me .text {
+  display: block;
+  padding: 7px 11px;
+  border-radius: var(--r-big) var(--r-big) var(--r-in) var(--r-big);
+  background: var(--pick);
+  white-space: pre-wrap;
+}
+.msg1.pass {
+  padding-left: 10px;
+  border-left: 2px solid oklch(0.65 0.14 var(--hue));
+  color: var(--dim);
+}
+.msg1.bad .text {
+  color: var(--bad);
+}
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  opacity: 0.45;
+}
+.me .acts {
+  justify-content: end;
+}
+.acts small {
+  margin-right: 4px;
+  color: var(--dim);
+}
+.msg1:is(:hover, :focus-within) .acts {
+  opacity: 1;
+}
+#chat .bare {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
+#chat .bare:hover {
+  background: var(--lift);
+  color: var(--ink);
+}
+#chat .bare[aria-pressed='true'] {
+  color: var(--warn);
+}
+#chat .bare .i {
+  width: 14px;
+  height: 14px;
+}
+.steps {
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--pan2);
+  font-size: var(--fs-small);
+}
+.steps summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.steps summary .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--good);
+}
+.steps.bad summary .i {
+  color: var(--bad);
+}
+.step1 {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--rule);
+}
+.step1 > b {
+  display: flex;
+  gap: 6px;
+}
+.step1 p {
+  max-height: 120px;
+  overflow: auto;
+  color: var(--dim);
+}
+.busy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+}
+.busy .i {
+  width: 14px;
+  height: 14px;
+  animation: spin 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy .i {
+    animation: none;
+  }
+}
+.cut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: var(--fs-small);
+}
+.cut::before,
+.cut::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--edge);
+}
+.starts {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.starts button {
+  flex: none;
+  text-align: left;
+}
+#cdown {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  translate: -50%;
+  border-radius: 99px;
+  box-shadow: var(--sh-card);
+}
+#cwait {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#cwait li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 3px 4px 3px 8px;
+  border: 1px dashed var(--edge);
+  border-radius: var(--r);
+  color: var(--dim);
+}
+#cwait span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#form {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 4px 6px 6px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pan);
+  background: var(--pan2);
+}
+#form:focus-within {
+  border-color: var(--hit);
+}
+#form textarea {
+  min-height: 0;
+  max-height: 200px;
+  padding: 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  line-height: 1.4;
+  resize: none;
+}
+.cfoot {
+  flex-wrap: nowrap;
+}
+.cfoot select {
+  min-width: 0;
+  max-width: 130px;
+  min-height: var(--h-small);
+}
+#cmenu {
+  position: absolute;
+  z-index: 5;
+  left: -1px;
+  right: -1px;
+  bottom: calc(100% + 4px);
+  max-height: 240px;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pan);
+  background: var(--pan);
+  box-shadow: var(--sh-pan);
+}
+.pickrow {
+  display: flex;
+  align-items: center;
+}
+.pickrow [role='option'] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.pickrow small {
+  flex: 1 1 0;
+  overflow: hidden;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pickrow [role='option']:is([aria-selected='true'], :hover) {
+  background: var(--lift);
+}
+
+/* 낮은 화면에서는 위의 판이 먼저이다. 처음 말은 별 단추와 / 로 꺼낸다 */
+@media (max-height: 800px) {
+  body:not(.talkbig) #chat:not(.set) .starts {
+    display: none;
+  }
+}

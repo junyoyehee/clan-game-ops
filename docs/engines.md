@@ -9,7 +9,7 @@ OpenAI의 문서 사이트(developers.openai.com)는 이 환경에서 열리지 
 | 붙이는 길 | Agent SDK(`@anthropic-ai/claude-agent-sdk` 0.3.358)가 깔린 Claude Code를 켠다 | 깔린 Codex(0.180.0)의 `codex app-server`를 켜고 줄마다 JSON 하나로 이야기한다 |
 | 로그인 | 사람이 그 프로그램에서 직접. 구독이나 회사 계정 | 사람이 그 프로그램에서 직접. ChatGPT 계정 |
 | 홈 폴더 | `CLAUDE_CONFIG_DIR`, 처음은 `%USERPROFILE%\.claude` [문서] | `CODEX_HOME`, 처음은 `%USERPROFILE%\.codex` [설치 스크립트] |
-| 윈도우에 깔리는 곳 | `%USERPROFILE%\.local\bin\claude.exe` [문서] | `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` [설치 스크립트] |
+| 윈도우에 깔리는 곳 | `%USERPROFILE%\.local\bin\claude.exe` [문서] | `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` [설치 스크립트]. 데스크톱 앱은 `%LOCALAPPDATA%\OpenAI\Codex\bin\<판마다 다른 이름>`에 풀고 PATH에 넣지 않는다 [이용자들의 보고, openai/codex#40752] |
 | 깔기 | `irm https://claude.ai/install.ps1 \| iex` 또는 `winget install Anthropic.ClaudeCode` [문서] | `irm https://chatgpt.com/codex/install.ps1 \| iex` [README] |
 | 우리 도구를 주는 길 | `mcpServers`(HTTP) [돌림] | 대화를 열 때 `config.mcp_servers`(HTTP) [돌림] |
 | 로그인했는지 보기 | `claude auth status --json` | `account/read` |

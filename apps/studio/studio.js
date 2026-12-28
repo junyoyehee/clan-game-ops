@@ -80,8 +80,6 @@ S.giftTo = ({ id, tribe, village, god }) => {
 relabel($('gundo'), 'undo-2', '되돌리기', true);
 relabel($('gredo'), 'redo-2', '다시 하기', true);
 relabel($('power'), 'power', '게임 끄기');
-relabel($('sendtext'), 'send', '보내기');
-relabel($('stop'), 'square', '멈추기');
 document
   .querySelectorAll('#tbar button')
   .forEach((b) => iconOf(b.textContent) && b.prepend(icon(iconOf(b.textContent))));

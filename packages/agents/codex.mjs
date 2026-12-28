@@ -5,7 +5,18 @@ import { mkdir } from 'node:fs/promises';
 import { boxEnv, findProgram, once, openLogin } from './run.mjs';
 export const HOME = 'CODEX_HOME';
 export const findCodex = (command, look) =>
-  findProgram('codex', command, [['LOCALAPPDATA', 'Programs', 'OpenAI', 'Codex', 'bin']], look);
+  findProgram(
+    'codex',
+    command,
+    [
+      ['CODEX_INSTALL_DIR'],
+      ['LOCALAPPDATA', 'Programs', 'OpenAI', 'Codex', 'bin'],
+      ['CODEX_HOME', 'packages', 'standalone', 'current', 'bin'],
+      ['USERPROFILE', '.codex', 'packages', 'standalone', 'current', 'bin'],
+      ['LOCALAPPDATA', 'OpenAI', 'Codex', 'bin', '*'], // 데스크톱 앱이 푸는 곳. 앱의 판이 바뀌면 폴더도 바뀐다
+    ],
+    look,
+  );
 export const sayError = (t) =>
   /not logged in|codex login|unauthori[sz]ed|401|sign in|authenticat/i.test(t)
     ? 'Codex에 로그인해야 한다. 「에이전트 설정」에서 로그인 창을 연다'
@@ -116,12 +127,13 @@ export function talk(p, hear) {
   };
 }
 export function openCodex({ command, dir, env = process.env, more = {} }) {
+  let bin = findCodex(command, { env });
   const box = { ...boxEnv(env, [HOME]), ...more },
-    bin = findCodex(command, { env }),
     live = new Set(),
     at = (home) => (home ? { ...box, [HOME]: home } : box);
   const installed = async () => {
     await mkdir(dir, { recursive: true });
+    bin = findCodex(command, { env }); // 켠 뒤에 깔았거나 자리가 바뀌었을 수 있다
     const r = await once(bin, ['--version'], { env: box, cwd: dir });
     return r?.code === 0 ? r.text.split('\n').at(-1).slice(0, 60) : null;
   };

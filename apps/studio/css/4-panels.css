@@ -196,58 +196,6 @@ output {
 }
 
 /* 대화 */
-#talk {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 8px;
-  overflow: auto;
-}
-#talk p {
-  margin: 0;
-  white-space: pre-wrap;
-}
-#talk b {
-  display: block;
-  font-size: var(--fs-small);
-  color: var(--done);
-}
-#talk .me {
-  align-self: end;
-  max-width: 85%;
-  padding: 6px 10px;
-  border-radius: var(--r-pan);
-  background: var(--face);
-}
-#talk .bad {
-  color: var(--bad);
-}
-#form {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-pan);
-  background: var(--pan2);
-}
-#form button {
-  grid-column: 2;
-}
-#form:focus-within {
-  border-color: var(--hit);
-}
-#form textarea {
-  min-height: 0;
-  padding: 2px;
-  border: 0;
-  outline: 0;
-  background: none;
-  resize: none;
-}
 .chead {
   margin-bottom: 6px;
 }
@@ -255,16 +203,6 @@ output {
   flex: 1;
   margin: 0;
 }
-.to {
-  font-size: var(--fs-small);
-  color: var(--dim);
-}
-.to select {
-  min-height: 24px;
-  padding: 0 6px;
-  color: var(--ink);
-}
-
 /* 진짜 게임에 보내는 선물. 색만이 아니라 글로도 알린다 */
 #gwhere {
   padding: 8px;

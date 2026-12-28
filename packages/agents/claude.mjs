@@ -32,8 +32,8 @@ export function openClaude({
   more = {},
   sdk = () => import('@anthropic-ai/claude-agent-sdk'),
 }) {
+  let bin = findClaude(command, { env });
   const box = { ...boxEnv(env, [HOME]), ...more },
-    bin = findClaude(command, { env }),
     live = new Set(),
     at = (home) => (home ? { ...box, [HOME]: home } : box);
   const base = async (home, stop) => {
@@ -49,6 +49,7 @@ export function openClaude({
   };
   const installed = async () => {
     await mkdir(dir, { recursive: true });
+    bin = findClaude(command, { env }); // 켠 뒤에 깔았거나 자리가 바뀌었을 수 있다
     const r = await once(bin, ['--version'], { env: box, cwd: dir });
     return r?.code === 0 ? r.text.slice(0, 60) : null;
   };

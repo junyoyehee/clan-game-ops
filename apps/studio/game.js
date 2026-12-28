@@ -7,6 +7,7 @@ import { forgetMap, heardSpot } from './map.js';
 import { setPanel } from './panels.js';
 import { S } from './store.js';
 import { told } from './homes.js';
+import { nextSay } from './chat.js';
 import { drawTeam } from './team.js';
 import { step } from './undo.js';
 import { draw } from './values.js';
@@ -186,6 +187,7 @@ hear('idle', () => {
   S.live = {};
   S.team.working = false;
   drawTeam();
+  nextSay();
 });
 live.onerror = () => {
   S.cut = true;

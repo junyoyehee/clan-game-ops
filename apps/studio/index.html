@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="/css/8-homes.css">
 <link rel="stylesheet" href="/css/9-flow.css">
 <link rel="stylesheet" href="/css/10-know.css">
-<link rel="stylesheet" href="/css/11-version.css"></head>
+<link rel="stylesheet" href="/css/11-version.css">
+<link rel="stylesheet" href="/css/12-chat.css"></head>
 <body>
 <header><b class="brand">부족의 신 운영툴</b><button id="ver" hidden></button>
 <div role="tablist" aria-label="캔버스"><button role="tab" data-tab="team">운영팀</button><button role="tab" data-tab="game">게임</button><button role="tab" data-tab="tune">설정</button><button role="tab" data-tab="homes">이용자</button><button role="tab" data-tab="know">지식</button></div>
@@ -23,8 +24,10 @@
   <nav id="tools" aria-label="도구"><button id="grip" aria-label="도구 막대 옮기기. 끌거나 화살표로 옮기고, 두 번 누르면 제자리로 온다" data-tip="끌어서 옮기기"></button><button data-panel="gm">GM</button><button data-panel="event">행사</button><button data-panel="news">소식</button><button data-panel="gift">선물</button><button data-panel="note" hidden>한마디</button><button data-panel="map">맵</button><button data-panel="tune">설정값</button><button data-panel="sky" hidden>하늘</button><button data-panel="camera">카메라</button><hr><button data-size="wide">넓은 화면</button><button data-size="tall">휴대폰</button><hr><button id="hide" title="F">숨기기</button></nav>
 </section>
 <aside id="dock"><section id="panel"></section>
-<section id="chat" aria-label="운영팀과 대화"><div class="row chead"><h2>대화</h2><label class="to">받는 이 <select id="to"></select></label></div><div id="talk" role="log"></div>
-<form id="form"><textarea id="text" rows="2" aria-label="운영팀에게 할 말" placeholder="눈 오는 날에 괴물 셋 불러 줘 (Ctrl+Enter)"></textarea><button type="button" id="stop" hidden>멈추기</button><button class="main" id="sendtext">보내기</button></form></section></aside>
+<section id="chat" aria-label="운영팀과 대화"><div class="row chead"><h2>대화</h2><input id="cfind" type="search" placeholder="대화에서 찾기" aria-label="대화에서 찾기" hidden><button id="cseek"></button><button id="cnew"></button><button id="cbig"></button></div>
+<div id="talkbox"><div id="talk" role="log" tabindex="0" aria-label="나눈 말"></div><button id="cdown" hidden></button></div><ul id="cwait" aria-label="차례를 기다리는 말"></ul>
+<form id="form"><div id="cmenu" role="listbox" aria-label="고르기" hidden></div><textarea id="text" rows="1" maxlength="4000" aria-label="운영팀에게 할 말"></textarea>
+<div class="row cfoot"><select id="to" aria-label="받는 이"></select><button type="button" id="cfav"></button><span class="gap"></span><button type="button" id="stop" hidden></button><button class="main" id="sendtext"></button></div></form></section></aside>
 <section id="below"></section>
 <section id="ttab" class="window" role="tabpanel" aria-label="설정" hidden><button class="shut" aria-label="닫기"></button><nav id="tnav" aria-label="설정 묶음"></nav>
 <div id="tmain"><div id="ttop"><div><h1 id="ttitle"></h1><p id="tabout"></p></div><select id="tpick" aria-label="설정 묶음"></select><input id="tfind" type="search" placeholder="이름이나 뜻으로 찾기" aria-label="설정 찾기"></div><div id="tsecs"></div><p id="tkey" aria-hidden="true"><span class="k1">지금 값</span><span class="k2">바꾼 값</span><span class="k3">게임의 값</span></p><div id="tcards"></div></div>

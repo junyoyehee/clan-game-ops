@@ -174,10 +174,14 @@ function helper() {
             h(
               'p',
               {},
-              h('span', { className: 'tag bad' }, '아직 없어요'),
-              ` 이 컴퓨터에 ${NAME[k]}가 깔려 있지 않아요.`,
+              h('span', { className: 'tag bad' }, '못 찾았어요'),
+              ` 이 컴퓨터에서 ${NAME[k]} 명령줄 도구를 찾지 못했어요.`,
             ),
-            h('p', { className: 'dim' }, '누르면 새 창에서 공식 설치 명령을 돌려요.'),
+            h(
+              'p',
+              { className: 'dim' },
+              `앱을 깔았다면 한 번 켰다가 「다시 살피기」를 눌러요. 그래도 없으면 아래 단추를 누르면 새 창에서 공식 설치 명령을 돌려요.`,
+            ),
             h('code', {}, S.get[k]),
             h(
               'div',

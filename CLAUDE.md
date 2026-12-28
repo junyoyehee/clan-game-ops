@@ -13,6 +13,7 @@
 - `npx prettier@3 --write "{apps,packages,tests}/**/*.{js,mjs,css}"`: 줄 맞춤을 한 가지로 한다 (`.prettierrc`)
 - `npm run test:gift`: 진짜 게임에 닿는 화면(선물 보내기, 이용자의 마을 보기)을 흉내 서버로 돈다. 진짜 서비스에는 닿지 않는다
 - `npm run test:engines`: 이 컴퓨터에 깔린 진짜 Claude Code와 Codex로 팀을 돌린다. 모델은 가짜라 바깥에 묻지 않는다
+- `npm run test:chat`: 대화창을 가짜 엔진으로 돈다
 - `npm run test:undo`: Ctrl+Z가 자리마다 듣는지 본다
 - `npm run test:live`: 하늘, 행사, 공지를 본다. 그 기능이 없는 게임이면 건너뛴다
 

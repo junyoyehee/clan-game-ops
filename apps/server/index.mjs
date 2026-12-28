@@ -289,6 +289,7 @@ async function open(
       const { run } = await team.say(m ?? {});
       return json(r, 200, { run });
     }
+    if (path === '/api/fresh') return json(r, 200, team.fresh());
     // 운영팀의 설정. 화면에 앉은 사람만 고친다
     if (path === '/api/agents') {
       if (team.working()) throw new Refused('운영팀이 일하는 중이다. 끝나거나 멈춘 뒤에 고친다');

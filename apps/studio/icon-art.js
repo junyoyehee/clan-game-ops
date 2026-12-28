@@ -57,6 +57,10 @@ export const NODES = {
     ['path', { d: 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8' }],
     ['path', { d: 'M10 12h4' }],
   ],
+  'arrow-down': [
+    ['path', { d: 'M12 5v14' }],
+    ['path', { d: 'm19 12-7 7-7-7' }],
+  ],
   'arrow-right': [
     ['path', { d: 'M5 12h14' }],
     ['path', { d: 'm12 5 7 7-7 7' }],
@@ -559,6 +563,12 @@ export const NODES = {
     ['path', { d: 'M3 16v3a2 2 0 0 0 2 2h3' }],
     ['path', { d: 'M16 21h3a2 2 0 0 0 2-2v-3' }],
   ],
+  'maximize-2': [
+    ['path', { d: 'M15 3h6v6' }],
+    ['path', { d: 'm21 3-7 7' }],
+    ['path', { d: 'm3 21 7-7' }],
+    ['path', { d: 'M9 21H3v-6' }],
+  ],
   megaphone: [
     [
       'path',
@@ -576,6 +586,12 @@ export const NODES = {
         d: 'M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z',
       },
     ],
+  ],
+  'minimize-2': [
+    ['path', { d: 'm14 10 7-7' }],
+    ['path', { d: 'M20 10h-6V4' }],
+    ['path', { d: 'm3 21 7-7' }],
+    ['path', { d: 'M4 14h6v6' }],
   ],
   monitor: [
     ['rect', { width: '20', height: '14', x: '2', y: '3', rx: '2' }],

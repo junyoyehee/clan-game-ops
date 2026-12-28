@@ -305,17 +305,6 @@
   font-weight: 400;
   cursor: pointer;
 }
-#talk p.pass {
-  color: var(--dim);
-}
-#talk p[style] > b {
-  color: oklch(0.65 0.14 var(--hue));
-}
-#talk .live::after {
-  content: '▍';
-  color: var(--hit);
-}
-
 /* 아래 타임라인 */
 .thead {
   position: sticky;
