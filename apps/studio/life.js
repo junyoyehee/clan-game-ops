@@ -4,11 +4,11 @@ import { icon } from './icons.js';
 import { S } from './store.js';
 let going = false; // 일부러 화면을 떠나는 중인가
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const veil = (title, text) => {
+const veil = (title, text, ...more) => {
   $('gone')?.remove();
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   document.body.append(
-    h('div', { id: 'gone', role: 'alert' }, h('div', {}, icon('moon'), h('h2', {}, title), h('p', {}, text))),
+    h('div', { id: 'gone', role: 'alert' }, h('div', {}, icon('moon'), h('h2', {}, title), h('p', {}, text), ...more)),
   );
 };
 const BACK = '바탕화면이나 시작 메뉴의 「부족의 신 운영툴」을 다시 누른다.';
@@ -81,10 +81,16 @@ export function watch(live) {
       const x = await fetch('/api/state')
         .then((r) => r.json())
         .catch(() => null);
-      if (x?.door || x?.setup) return location.reload();
       miss = x ? 0 : miss + 1;
       if (miss === 15 && !S.hold) veil('운영툴이 꺼져 있다', BACK);
-      if (x && $('gone')) return location.reload();
+      if (!x) continue;
+      if (x.door && x.run === S.st?.run) return location.reload(); // 켜다가 막혀 켜는 화면으로 돌아갔다
+      if (S.st?.app && x.run !== S.st.run)
+        return veil(
+          '운영툴을 새로 켰다',
+          '새로 뜬 창에서 쓴다. 이 창은 닫아도 된다.',
+          btn('여기서 쓰기', () => location.reload(), { icon: 'refresh-cw' }),
+        );
     }
     looking = false;
   });

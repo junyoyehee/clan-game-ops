@@ -1,10 +1,9 @@
 // 켜는 동안의 화면. 검은 창 대신 무엇을 하는지 보이고, 물을 것을 묻는다. 이 컴퓨터의 이 화면에서 온 말만 받는다.
 // 열쇠는 받아서 부른 쪽에 넘기기만 한다. 답, 상태, 오류 글, 기록 어디에도 다시 내보내지 않는다
-import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { ROOT } from '../server/config.mjs';
+import { ROOT, RUN } from '../server/config.mjs';
 const HOST = '127.0.0.1',
   html = 'text/html; charset=utf-8',
   js = 'text/javascript; charset=utf-8',
@@ -21,9 +20,8 @@ export const STEPS = ['새 운영툴 살피기', '새 게임 받기', '진짜 �
 export async function openDoor(port, { version = '', quit = () => {} } = {}) {
   // 새 판으로 바뀌는 사이에도 화면이 깨지지 않게 먼저 읽어 둔다
   const files = Object.fromEntries(
-      await Promise.all(Object.entries(FILES).map(async ([k, [f, t]]) => [k, [await readFile(join(ROOT, f)), t]])),
-    ),
-    run = randomBytes(6).toString('hex');
+    await Promise.all(Object.entries(FILES).map(async ([k, [f, t]]) => [k, [await readFile(join(ROOT, f)), t]])),
+  );
   let at = 0,
     line = '',
     go = null,
@@ -32,7 +30,7 @@ export async function openDoor(port, { version = '', quit = () => {} } = {}) {
     url;
   const state = () => ({
     door: true,
-    run,
+    run: RUN,
     version,
     steps: STEPS,
     at,

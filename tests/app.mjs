@@ -114,6 +114,9 @@ try {
   await p.waitForSelector('#ver:not([hidden])');
   await rest(4000);
   check('새로 고쳐도 꺼지지 않는다', run.exitCode === null);
+  const past = await page(); // 다른 탭에도 열어 둔 채로 끈다
+  await past.goto(url);
+  await past.waitForSelector('#ver:not([hidden])');
   await p.click('#ver');
   await p.click('#quitapp');
   await p.waitForSelector('#quit[open]');
@@ -134,6 +137,9 @@ try {
   await p.click('footer .soft');
   await p.waitForSelector('#ver:not([hidden])');
   check('이번만 넘긴 것은 주소를 지우지 않는다', kept().url === f.url && !kept().later, kept());
+  await past.waitForSelector('#gone button');
+  check('지난번 탭은 새로 켠 것에 저절로 붙지 않는다', /새로 켰다/.test(await past.textContent('#gone')));
+  await shot(past, 'past');
   await p.click('[data-panel=gift]');
   await p.waitForSelector('#gwhere .tolink');
   check('선물 판에서 이을 수 있다', true);

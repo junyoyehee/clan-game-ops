@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { config, ROOT } from './config.mjs';
+import { config, ROOT, RUN } from './config.mjs';
 import { trustSystem } from './certs.mjs';
 import { openGame } from './game.mjs';
 import { openDraft, Refused } from './draft.mjs';
@@ -137,7 +137,7 @@ async function open(
       tell,
       url: () => studio + '/mcp',
     });
-  const here = () => ({ game: play, weather: cat.weather, service: service.state(), app: !!app });
+  const here = () => ({ game: play, weather: cat.weather, service: service.state(), app: !!app, run: RUN });
   const whole = () => ({ gm: gm.state(), ...team.state(), engines: ready });
   const listen = (port, handler) =>
     new Promise((ok, no) => {
@@ -219,8 +219,12 @@ async function open(
       if (path === '/api/help') return json(r, 200, cat.help ?? {});
       if (path === '/api/issue') return json(r, 200, await issue());
       if (path === '/api/live') {
+        // 지난번에 켰을 때의 탭은 저절로 다시 붙지 못하게 한다. 붙어 있으면 창을 닫아도 꺼지지 않는다
+        const was = q.headers['last-event-id'];
+        if (app && was && was !== RUN) return r.writeHead(204).end();
         r.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' });
         pages.push(r);
+        r.write(`id: ${RUN}\n`); // 다시 붙을 때 화면이 이 이름을 말한다
         push(r, 'whole', whole());
         const beat = setInterval(() => r.write(': \n\n'), 20000);
         r.on('close', () => {

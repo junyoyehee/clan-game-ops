@@ -123,8 +123,9 @@ const black = ps(
 );
 assert.equal(black, '');
 console.log('합격   검은 창 없이 운영툴의 창만 뜬다');
-ps(`${window1} | ForEach-Object { [void]$_.CloseMainWindow() }`);
-await until(down, '창을 닫으면 꺼지기');
+// 처음 설정을 하던 탭도 떠 있어, 창마다 닫는다. 그 탭은 새로 켠 것에 붙지 않는다
+const shutAll = () => ps(`${window1} | ForEach-Object { [void]$_.CloseMainWindow() }`);
+await until(async () => (await down()) || (shutAll(), false), '창을 닫으면 꺼지기');
 console.log('합격   창을 닫으면 운영툴도 꺼진다');
 icon();
 await until(up, '다시 켜기');

@@ -1,5 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+/** 이번에 켠 운영툴의 이름. 지난번에 열어 둔 화면을 알아본다 */
+export const RUN = randomBytes(6).toString('hex');
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const config = (env = process.env) => {
   const work = resolve(env.OPS_WORK ?? resolve(ROOT, 'workspace'));
