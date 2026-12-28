@@ -762,4 +762,4 @@ export const forgetMap = () => {
   told = null;
   forgetPics();
 };
-addEventListener('resize', () => mapOpen() && drawMap());
+new ResizeObserver(() => mapOpen() && drawMap()).observe($('bench')); // 창이나 오른쪽 판의 폭이 바뀌면 다시 맞춘다

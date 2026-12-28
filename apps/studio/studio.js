@@ -3,6 +3,7 @@ import { learnWeather } from '/gm.mjs';
 import { $, api, kept, say } from './dom.js';
 import { reload, run, setSize } from './game.js';
 import { setPanel } from './panels.js';
+import './side.js';
 import { S } from './store.js';
 import { drawTeam } from './team.js';
 import { face, placeTools } from './tools.js';

@@ -501,6 +501,47 @@ await p.click('[data-tab=game]');
 await p.waitForTimeout(400);
 await p.click('#theme');
 await shot('13-light');
+// 오른쪽 판의 폭
+{
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.click('[data-tab=game]');
+  const w = (id) => p.evaluate((i) => Math.round(document.getElementById(i).getBoundingClientRect().width), id),
+    size = async () => [await w('dock'), await w('gametab')],
+    [d0, g0] = await size(),
+    at = await p.locator('.atdock').boundingBox(),
+    x = at.x + at.width / 2,
+    y = at.y + at.height / 2;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x - 90, y, { steps: 4 }); // 게임 위를 지난다
+  await p.mouse.move(x - 180, y, { steps: 4 });
+  await p.mouse.up();
+  const [d1, g1] = await size();
+  check('오른쪽 판을 끌어서 넓히면 게임 자리가 그만큼 준다', d1 - d0 === 180 && g0 - g1 === 180, [d0, d1, g0, g1]);
+  await shot('w1-wide');
+  await p.click('[data-tab=tune]');
+  check('설정의 설명 판도 같은 폭이다', (await w('tinfo')) === d1, await w('tinfo'));
+  await shot('w2-tune');
+  await p.focus('.atinfo');
+  await p.keyboard.press('ArrowRight');
+  check('화살표로도 바꾼다', (await w('tinfo')) === d1 - 24);
+  await p.reload();
+  await up();
+  check('다시 열어도 그 폭이다', (await w('dock')) === d1 - 24, await w('dock'));
+  await p.setViewportSize({ width: 1000, height: 800 });
+  const narrow = (n) =>
+    p
+      .waitForFunction((n) => document.getElementById('dock').getBoundingClientRect().width === n, n, { timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  const small = await narrow(360);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  check('창이 좁으면 줄었다가 넓히면 고른 폭으로 돌아온다', small && (await narrow(d1 - 24)));
+  await p.dblclick('.atdock');
+  check('두 번 누르면 처음 폭이다', (await w('dock')) === d0);
+}
 check(
   'GM 길도 다른 곳의 요청을 막는다',
   (await post('http://evil.test', '/api/gm', { type: 'fresh' })) === 403 &&

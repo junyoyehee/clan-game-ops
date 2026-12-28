@@ -82,7 +82,7 @@ main {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 324px;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) var(--side, 324px);
   gap: 8px;
   padding: 8px 8px 8px 0;
 }
@@ -233,10 +233,46 @@ main {
   overflow: auto;
 }
 
+/* 오른쪽 판의 폭을 바꾸는 손잡이. 판 사이의 틈에 놓인다 */
+.widen {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.widen::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 18px);
+  left: 4px;
+  width: 4px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--edge);
+}
+.widen:is(:hover, :focus-visible, .held)::after {
+  top: 0;
+  height: 100%;
+  background: var(--hit);
+}
+.widen:focus-visible {
+  outline: 0;
+}
+.atdock {
+  z-index: 4;
+  right: calc(var(--side, 324px) + 6px);
+}
+.atinfo {
+  z-index: 1;
+  right: calc(var(--side, 324px) - 7px);
+}
+
 body.alone #chat {
   display: none;
 }
-body.bare :is(#below, #dock, #tools hr, #tools button:not(#hide, #grip)) {
+body.bare :is(#below, .atdock, #dock, #tools hr, #tools button:not(#hide, #grip)) {
   display: none;
 }
 body.bare main {
@@ -255,6 +291,7 @@ body.bare main {
   }
   .brand,
   #place,
+  .widen,
   #below {
     display: none;
   }
