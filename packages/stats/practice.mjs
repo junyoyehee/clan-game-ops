@@ -192,7 +192,7 @@ export function practice(what, q = {}, { now = Date.now(), names = {} } = {}) {
     more = back > 6 ? 0.8 : 1;
   return {
     ...all,
-    load: 2100,
+    load: null,
     slow: Math.round(people * 0.4),
     err: Math.round(people * 0.05),
     save: 5,

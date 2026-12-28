@@ -181,7 +181,7 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
               ? '진짜 게임이 열쇠를 받아 주지 않았다'
               : `진짜 게임이 지표를 주지 못했다 (${code}). 잠시 뒤에 다시 읽는다`,
         );
-      return { data: READ[what](x, q), upto: n0(x.upto), share: n0(x.share) };
+      return { data: READ[what](x, q), upto: n0(x.upto), share: n0(x.share), trial: x.trial === true };
     });
     kept.set(path, { at: now(), value });
     value.catch(() => kept.delete(path)); // 막힌 답은 기억하지 않는다
@@ -201,6 +201,7 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
     const fake = !!why;
     let live = null, // 「오늘」은 방금까지의 숫자이다
       upto = null,
+      trial = false, // 시험 계정에만 켜 둔 때. 서버와의 약속은 아직 제안이다
       share = null;
     const closed = [];
     const read = async (what, q = {}) => {
@@ -217,10 +218,11 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
       }
       if (what === 'now') live = r.upto;
       else if (r.upto !== null) upto = upto === null ? r.upto : Math.min(upto, r.upto);
+      trial ||= r.trial === true;
       if (r.share !== null) share = share === null ? r.share : Math.min(share, r.share);
       return r.data;
     };
-    return { at, read, end: () => ({ fake, why, upto: live ?? upto, share, closed }) };
+    return { at, read, end: () => ({ fake, why, upto: live ?? upto, share, trial, closed }) };
   }
   const nameOf = () => {
     const x = names() ?? {},
@@ -325,7 +327,7 @@ export const pooled = (cohorts) =>
     }),
   );
 /** 눈여겨볼 것. 숫자가 무엇인지만 말하고 까닭을 짐작하지 않는다. 바로 고칠 것, 사람의 건강, 사람 수의 차례 */
-export function watch({ live, yesterday, before, week, prior, today, share, at }) {
+export function watch({ live, yesterday, before, week, prior, today, share, trial, at }) {
   const l = [],
     add = (tone, text, go) => l.push({ tone, text, go }),
     late = at - (start(today) - KST) > HOUR; // 밤사이 모으기는 0시 10분에 돈다
@@ -333,7 +335,7 @@ export function watch({ live, yesterday, before, week, prior, today, share, at }
   if (week?.err != null && live?.err && live.err > week.err / 168 && differs(live.err, week.err / 168))
     add('warn', `최근 한 시간의 화면 오류가 ${many(live.err)}번으로 여느 때보다 많다`, 'health');
   if (yesterday && yesterday.dau === null && late) add('warn', '어제의 숫자가 아직 모이지 않았다', 'people');
-  if (share !== null && share < 0.7)
+  if (share !== null && share < 0.7 && !trial)
     add('warn', `기록을 보낸 사람이 ${Math.round(share * 100)}%뿐이라 숫자가 실제보다 적다`, 'people');
   for (const [k, t] of [
     ['long', '하루 세 시간을 넘긴 사람'],
@@ -362,7 +364,9 @@ export function brief(v) {
   const top = {
       ...(v.fake
         ? { 연습용: `지어낸 숫자이다. ${v.why}. 진짜 게임에서 일어난 일처럼 말하지 않는다` }
-        : { 자료: '진짜 게임의 숫자' }),
+        : v.trial
+          ? { 자료: '시험 계정에서만 온 숫자이다. 모든 이용자의 일처럼 말하지 않는다' }
+          : { 자료: '진짜 게임의 숫자' }),
       화면: VIEWS[v.view],
       언제까지: v.upto === null ? '모름' : `${sayDay(dayAt(v.upto))} ${clock(v.upto)}`,
       '기록을 보낸 사람': v.share === null ? '모름' : `${Math.round(v.share * 100)}%`,
@@ -387,7 +391,7 @@ export function brief(v) {
       },
     well = (h) =>
       h && {
-        '여는 데 걸린 시간(1/1000초)': h.load,
+        ...(h.load === null ? {} : { '여는 데 걸린 시간(1/1000초)': h.load }),
         '끊긴 장면': h.slow,
         '화면 오류': h.err,
         '저장 실패': h.save,

@@ -308,3 +308,12 @@ test('시험 계정은 찾아서 본 곳만 빼고, 이미 뺀 곳은 다시 넣
   assert.deepEqual([...f.skip], [p.id]);
   assert.deepEqual(puts()[0].m, { player: p.id, skip: true });
 });
+test('시험 계정에만 켜 둔 때는 진짜 숫자라도 그렇게 적는다', async () => {
+  const { s } = open(() => ({ trial: true, share: 0.01, online: 2 })),
+    v = await s.view();
+  assert.deepEqual([v.fake, v.trial], [false, true]);
+  assert.ok(!v.watch.some((w) => /보낸 사람/.test(w.text)));
+  assert.match((await s.forAgent({ view: 'people' })).자료, /시험 계정에서만/);
+  const { s: all } = open(() => ({ online: 2 }));
+  assert.equal((await all.view()).trial, false);
+});

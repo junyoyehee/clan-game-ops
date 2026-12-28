@@ -173,6 +173,10 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
     /5명/.test(await p.textContent('[data-big=online]')) && /모름/.test(await p.textContent('[data-big=play]')),
   );
   await shot(p, 's-part');
+  f.stats = (what, q) => ({ ...practice(what, q, {}), trial: true });
+  await p.click('#sagain');
+  await p.waitForSelector('.fakenote');
+  check('시험 계정에만 켠 때를 적는다', /시험 계정에서만/.test(await p.textContent('.fakenote')));
   f.stats = () => 500;
   await p.click('#sagain');
   await p.waitForSelector('#smain .empty button');

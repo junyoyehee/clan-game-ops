@@ -569,7 +569,10 @@ function health() {
         ),
         row('화면 오류', null, week.err, prior?.err, (v) => n(v, '번')),
         row('끊긴 장면', null, week.slow, prior?.slow, (v) => n(v, '번')),
-        row('여는 데 걸린 시간', null, week.load, prior?.load, (v) => `${(v / 1000).toFixed(1)}초`),
+        // 게임이 재지 않는 동안에는 칸을 두지 않는다
+        week.load === null
+          ? null
+          : row('여는 데 걸린 시간', null, week.load, prior?.load, (v) => `${(v / 1000).toFixed(1)}초`),
       ),
     ),
   ];
@@ -626,7 +629,14 @@ function draw() {
                   badge('연습용', 'warn', 'flag'),
                   h('span', {}, h('b', {}, '지어낸 숫자이다. '), `${x.why}. 진짜 숫자가 오면 저절로 바뀐다.`),
                 )
-              : '',
+              : x.trial
+                ? h(
+                    'div',
+                    { class: 'fakenote', role: 'note' },
+                    badge('시험 중', 'warn', 'flag'),
+                    h('span', {}, h('b', {}, '시험 계정에서만 온 숫자이다. '), '모든 이용자의 숫자로 읽지 않는다.'),
+                  )
+                : '',
             ...DRAW[view]().flat(),
           ]
         : [h('div', { class: 'empty' }, icon('loader'), '읽는 중')]),
