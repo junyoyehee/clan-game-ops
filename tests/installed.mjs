@@ -27,10 +27,17 @@ git(from, 'init', '-q', '-b', 'main');
 git(from, 'add', '-A');
 git(from, 'commit', '-qm', 'x');
 execFileSync('git', ['clone', '-q', '--no-checkout', from, game]);
+// 부른 프로그램이 멈추면 끝없이 기다리지 않고, 어디서 멈췄는지 말한다
+const go = (what, file, args, ms = 180000) => {
+  const x = spawnSync(file, args, { timeout: ms, killSignal: 'SIGKILL' });
+  if (x.error)
+    throw new Error(`${what}: ${x.error.code === 'ETIMEDOUT' ? `${ms / 1000}초 안에 끝나지 않았다` : x.error.message}`);
+  return x.status;
+};
 // 1. 깐다
 const exe = resolve(process.argv[2]),
   silent = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'];
-assert.equal(spawnSync(exe, [...silent, `/DIR=${app}`, `/LOG=${join(d, 'log.txt')}`]).status, 0);
+assert.equal(go('깔기', exe, [...silent, `/DIR=${app}`, `/LOG=${join(d, 'log.txt')}`]), 0);
 for (const f of ['start.cmd', 'node/node.exe', 'node/npm.cmd', 'installed.txt', 'apps/launch/setup/village.svg'])
   assert.ok(existsSync(join(app, f)), f);
 assert.ok(!existsSync(join(app, 'tests')) && !existsSync(join(app, 'workspace')));
@@ -57,7 +64,7 @@ const url = 'http://127.0.0.1:5170',
     }
     throw new Error(`늦다: ${what}\n${said}`);
   },
-  state = async () => (await fetch(url + '/api/state')).json(),
+  state = async () => (await fetch(url + '/api/state', { signal: AbortSignal.timeout(10000) })).json(),
   post = async (k, m) =>
     (
       await fetch(`${url}/api/setup/${k}`, {
@@ -80,7 +87,7 @@ try {
   assert.equal((await (await fetch(url + '/api/agents')).json()).settings.engine, 'codex');
   console.log('합격   담긴 Node로 켜지고, 처음 설정이 끝나면 작업대가 열린다');
 } finally {
-  spawnSync('taskkill', ['/pid', String(p.pid), '/t', '/f']);
+  go('첫 화면 끄기', 'taskkill', ['/pid', String(p.pid), '/t', '/f'], 60000);
 }
 await new Promise((y) => setTimeout(y, 1500));
 // 바로가기가 하는 그대로, 검은 창 없이 켠다
@@ -90,6 +97,7 @@ const ps = (t) =>
       ['-NoProfile', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${t}; exit 0`],
       {
         encoding: 'utf8',
+        timeout: 60000,
         env: { ...process.env, SHOT: resolve('dist/look/app.png') },
       },
     ).trim(),
@@ -108,7 +116,8 @@ const ps = (t) =>
       stdio: 'ignore',
       detached: true,
     }).unref();
-spawnSync('taskkill', ['/im', 'msedge.exe', '/t', '/f']); // 앞에서 연 화면이 숨은 창으로 남아 새로 켠 것에 붙는 일이 있다
+go('Edge 끄기', 'taskkill', ['/im', 'msedge.exe', '/t', '/f'], 60000); // 앞에서 연 화면이 숨은 창으로 남아 새로 켠 것에 붙는 일이 있다
+console.log('       아이콘으로 켠다');
 icon();
 await until(up, '검은 창 없이 켜기');
 await until(
@@ -146,13 +155,14 @@ try {
   throw e;
 }
 console.log('합격   창을 닫으면 운영툴도 꺼진다');
+console.log('       다시 켜고 덮어 깐다');
 icon();
 await until(up, '다시 켜기');
 // 3. 켜 둔 채로 덮어 깔아도 설정이 남고, 지워도 쌓은 것은 남는다
-assert.equal(spawnSync(exe, [...silent, `/DIR=${app}`]).status, 0);
+assert.equal(go('덮어 깔기', exe, [...silent, `/DIR=${app}`]), 0);
 assert.ok(await down());
 assert.ok(existsSync(join(app, 'workspace/agents.json')));
-spawnSync(join(app, 'unins000.exe'), silent);
+go('지우기', join(app, 'unins000.exe'), silent);
 await until(async () => !existsSync(join(app, 'start.cmd')) && !existsSync(link), '지우기');
 assert.ok(existsSync(join(app, 'workspace/agents.json')));
 console.log('합격   덮어 깔아도, 지워도 초안과 설정은 남는다');
