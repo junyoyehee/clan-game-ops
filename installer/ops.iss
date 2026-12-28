@@ -1,19 +1,19 @@
 ﻿; 「부족의 신 운영툴」 설치 파일 (Inno Setup 6). 짓는 곳은 .github/workflows/installer.yml
 ; 담는 것: 이 저장소의 운영툴과 Node.js. 게임, 열쇠, Claude와 Codex는 담지 않는다. 게임은 처음 켤 때 앉은 사람의 GitHub 로그인으로 받는다
-#ifndef Files
-  #define Files "..\dist\files"
+#ifndef OpsFiles
+  #define OpsFiles "..\dist\files"
 #endif
-#ifndef Ver
-  #define Ver "0.1.0"
+#ifndef OpsVer
+  #define OpsVer "0.1.0"
 #endif
-#define Name "부족의 신 운영툴"
+#define OpsName "부족의 신 운영툴"
 [Setup]
 AppId={{7C0B1B7E-51D5-4C6B-9C0E-5E1B0A7D3F42}
-AppName={#Name}
-AppVersion={#Ver}
+AppName={#OpsName}
+AppVersion={#OpsVer}
 AppPublisher=부족의 신
 DefaultDirName={localappdata}\Programs\ClanGameOps
-DefaultGroupName={#Name}
+DefaultGroupName={#OpsName}
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 DisableDirPage=no
@@ -23,11 +23,11 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 WizardStyle=modern
 WizardSizePercent=120,120
-WizardImageFile={#Files}\..\side.bmp
-WizardSmallImageFile={#Files}\..\small.bmp
+WizardImageFile={#OpsFiles}\..\side.bmp
+WizardSmallImageFile={#OpsFiles}\..\small.bmp
 SetupIconFile=ops.ico
 UninstallDisplayIcon={app}\installer\ops.ico
-UninstallDisplayName={#Name}
+UninstallDisplayName={#OpsName}
 OutputDir=..\dist
 OutputBaseFilename=ClanGameOps-Setup
 Compression=lzma2
@@ -54,11 +54,11 @@ Type: filesandordirs; Name: "{app}\packages"
 Type: filesandordirs; Name: "{app}\node"
 Type: filesandordirs; Name: "{app}\node_modules"
 [Files]
-Source: "{#Files}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#OpsFiles}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Icons]
-Name: "{group}\{#Name}"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
+Name: "{group}\{#OpsName}"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
 Name: "{group}\처음 설정 다시 하기"; Filename: "{app}\start.cmd"; Parameters: "--setup"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
-Name: "{autodesktop}\{#Name}"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"; Tasks: desktop
+Name: "{autodesktop}\{#OpsName}"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"; Tasks: desktop
 [Run]
 Filename: "{app}\start.cmd"; Description: "지금 켜고 하나씩 정하기"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent shellexec
 [UninstallDelete]

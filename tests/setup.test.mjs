@@ -72,7 +72,7 @@ test('하나씩 정하고 닫는다', async (t) => {
 });
 test('처음 켠 때에만 묻는다', async (t) => {
   const work = room(t),
-    none = { argv: [], ci: undefined, force: undefined },
+    none = { argv: [], ci: '', force: '' },
     put = (x) => writeFileSync(join(work, 'launch.json'), JSON.stringify(x));
   assert.equal(await isNew(work, none), true);
   assert.equal(await isNew(work, { ...none, ci: 'true' }), false);
