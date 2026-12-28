@@ -189,7 +189,9 @@ async function main(env, renew = false, first = false) {
   const { s, old } = await openBuilt(c, { service: at.service });
   if (old) say('    새 게임이 지어지지 않아 지난번에 잘 된 게임으로 켰다');
   await shortcut(c.work);
-  say(`\n켜졌다: ${s.studio}\n이 창을 닫으면 운영툴도 꺼진다.`);
+  say(
+    `\n켜졌다: ${s.studio}\n이제 브라우저에서 쓴다. 이 창에서는 더 할 일이 없다.\n이 창은 그대로 둔다. 닫으면 운영툴도 꺼진다.\n`,
+  );
   if (!fresh) show(s.studio); // 설정을 하던 화면이 저절로 작업대로 바뀐다
   return { s, vault, saved: at.saved };
 }
@@ -199,8 +201,8 @@ export async function tend({ vault, saved }, { ask, say }) {
     const a = (
       await ask(
         saved
-          ? '열쇠를 바꾸려면 1, 저장한 열쇠를 지우려면 2를 누르고 Enter: '
-          : '열쇠를 새로 넣으려면 1을 누르고 Enter: ',
+          ? '(열쇠를 바꾸고 싶을 때만 1, 지우고 싶을 때만 2를 누르고 Enter) '
+          : '(진짜 게임의 열쇠를 넣고 싶을 때만 1을 누르고 Enter) ',
       )
     ).trim();
     if (a === '1') return true;
