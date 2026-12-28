@@ -554,3 +554,52 @@ button.danger {
   color: var(--warn);
   font-weight: 700;
 }
+/* 낮은 판 막기 */
+#alparts {
+  display: flex;
+  margin-bottom: 10px;
+}
+#alparts button {
+  white-space: nowrap;
+}
+#fllive:empty {
+  display: none;
+}
+.flcard {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+}
+.flcard p {
+  margin: 0;
+}
+#flbox {
+  display: grid;
+  gap: 8px;
+}
+#fllands li {
+  display: grid;
+  grid-template-columns: 5.5em 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.flbar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--rule);
+}
+.flbar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--dim);
+}
+.flbar.hit i {
+  background: var(--warn);
+}
+#flpast li {
+  display: grid;
+}

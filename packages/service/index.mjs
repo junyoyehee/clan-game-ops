@@ -2,7 +2,7 @@
 // 보내기는 두 걸음이다. ready가 보낼 한 장을 굳혀 보여 주고, 사람이 그것을 눌러야 send가 보낸다. 담당(에이전트)의 도구에는 없다.
 import { randomBytes } from 'node:crypto';
 import { refuseRule } from '../audience/index.mjs';
-import { MODES, STAYS, callDoc, refuseCall, wild } from '../calls/index.mjs';
+import { MODES, STAYS, callDoc, isLand, refuseCall, refuseFloor, wild } from '../calls/index.mjs';
 import { bigGift, dayOf, giftDoc, refuseDay, refuseGift, refuseItems } from '../gifts/index.mjs';
 export class ServiceError extends Error {}
 const no = (t) => {
@@ -54,7 +54,8 @@ export function openService(
     seen = new Map(), // 찾아서 본 곳의 이름. 기억에만 두고 파일에 적지 않는다
     crowds = new Map(), // 몇 곳인지 세어 본 조건
     held = new Map(), // 사람의 허락을 기다리는 선물
-    waiting = new Map(); // 사람의 허락을 기다리는 급한 알림
+    waiting = new Map(), // 사람의 허락을 기다리는 급한 알림
+    walls = new Map(); // 사람의 허락을 기다리는 막기
   let rich = false, // 진짜 게임이 조건 고르기와 멈추기를 열었는가
     total = null,
     cert = false, // 인증서를 믿지 못해 닿지 못했는가
@@ -455,6 +456,81 @@ export function openService(
     if (code !== 200) callSorry(code);
     return { id };
   }
+  // ── 낮은 판 막기 ── 약속은 clan-game #90. 이력 한 줄의 모양은 아직 제안이다
+  const floorSorry = (code) =>
+    no(
+      code === 404
+        ? '진짜 게임이 낮은 판 막기를 아직 열지 않았다'
+        : code === 400
+          ? '진짜 게임이 받지 않는다. 지금 배포된 땅보다 높은지 다시 본다'
+          : sorry(code),
+    );
+  /** 지금 막고 있는 것, 배포된 땅, 켜 둔 화면의 땅별 수, 이력 */
+  async function floor() {
+    const [a, b] = await Promise.all([call('min'), call('lands')]);
+    if (a.code !== 200) floorSorry(a.code);
+    // 모르는 모양을 「막지 않는다」로 읽지 않는다
+    if (!a.x || !(a.x.min === null || isLand(a.x.min))) no('진짜 게임의 답을 읽지 못했다. 운영툴을 새 버전으로 바꾼다');
+    const fine =
+      b.code === 200 &&
+      isLand(b.x?.now) &&
+      Array.isArray(b.x.list) &&
+      b.x.list.every((r) => (r?.land === null || isLand(r?.land)) && Number.isInteger(r.n) && r.n >= 0);
+    return {
+      min: a.x.min,
+      // 땅별 수를 못 읽어도 막고 있는 것은 보이고 풀 수 있다
+      now: fine ? b.x.now : null,
+      lands: fine ? b.x.list.map(({ land, n }) => ({ land, n })).sort((p, q) => (q.land ?? 0) - (p.land ?? 0)) : null,
+      why: fine ? '' : '켜 둔 화면의 수를 읽지 못했다. 읽힐 때까지 새로 막을 수 없다',
+      list: (Array.isArray(a.x.list) ? a.x.list : [])
+        .filter((r) => r?.min === null || isLand(r?.min))
+        .map((r) => ({ min: r.min, at: time(r.created), by: str(r.actor) }))
+        .sort((p, q) => q.at - p.at)
+        .slice(0, 20),
+    };
+  }
+  /** 막기 전에 보일 것을 굳힌다 */
+  async function floorReady({ min } = {}) {
+    if (why) no(why);
+    const x = await floor(),
+      bad = refuseFloor(min, x.now);
+    if (bad) no(bad);
+    if (min === x.min) no('이미 그렇게 막고 있다');
+    const id = randomBytes(8).toString('hex');
+    for (const [k, v] of walls) if (now() - v.at > HOLD) walls.delete(k);
+    walls.set(id, { min, was: x.min, at: now() });
+    return { id, min, was: x.min, now: x.now, lands: x.lands, host };
+  }
+  async function floorSend({ id, sure } = {}) {
+    const t = walls.get(id);
+    if (!t || now() - t.at > HOLD) no('막을 것을 다시 본다');
+    if (sure !== true) no('막기 전에 한 번 더 묻는다');
+    const x = await floor(),
+      bad = refuseFloor(t.min, x.now);
+    // 보는 사이에 배포나 막기가 바뀌었으면 다시 보게 한다. 앞서 누른 것이 이미 닿았으면 그것으로 된 것이다
+    if (bad || (x.min !== t.was && x.min !== t.min)) {
+      walls.delete(id);
+      no(bad ?? '보는 사이에 막는 판이 바뀌었다. 다시 본다');
+    }
+    if (x.min !== t.min) {
+      const { code } = await call('min', { min: t.min });
+      if (code !== 200 && code !== 201) {
+        const lost = code === 0 || code >= 500;
+        if (!lost) floorSorry(code);
+        if ((await floor().catch(() => null))?.min !== t.min)
+          return { id, sent: false, why: '답을 받지 못했다. 다시 눌러도 된다' };
+      }
+    }
+    walls.delete(id);
+    return { id, sent: true };
+  }
+  /** 풀기는 묻지 않고 바로 한다. 답이 끊기면 정말 풀렸는지 읽어 본다 */
+  async function floorFree() {
+    const { code } = await call('min', { min: null });
+    if (code === 200 || code === 201) return { min: null };
+    if ((code === 0 || code >= 500) && (await floor().catch(() => null))?.min === null) return { min: null };
+    return code === 0 ? no('답을 받지 못했다. 아직 막고 있을 수 있다. 다시 누른다') : floorSorry(code);
+  }
   async function revoke({ id } = {}) {
     if (!ID.test(id ?? '')) no('거둘 선물을 고른다');
     const { code } = await call('gifts/revoke', { id });
@@ -478,6 +554,10 @@ export function openService(
     callReady,
     callSend,
     callRevoke,
+    floor,
+    floorReady,
+    floorSend,
+    floorFree,
     open,
     crowd,
     reach,

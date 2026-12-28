@@ -1,6 +1,7 @@
 // 진짜 게임에 선물을 보내는 길. 흉내 서버에만 닿는다
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { floors, tally } from '../packages/calls/index.mjs';
 import { openService, takeKey } from '../packages/service/index.mjs';
 import { TEAM } from '../packages/protocol/agents.mjs';
 import { idsIn, refuseRule, sayRule } from '../packages/audience/index.mjs';
@@ -319,4 +320,59 @@ test('이력을 못 읽어도 나가 있는 알림은 보여 거둘 수 있고, 
   assert.equal((await s.calls()).live.id, 'call-1');
   x = { call: { id: 'call-1', mode: 'boom' } };
   await assert.rejects(s.calls(), /모르는 모양/);
+});
+
+const WALL = () => ({
+  now: 60,
+  min: null,
+  list: [],
+  lands: [
+    { land: 60, n: 12 },
+    { land: null, n: 3 },
+    { land: 59, n: 4 },
+    { land: 58, n: 2 },
+  ],
+});
+test('낮은 판 막기: 배포된 땅보다 높게 막지 못하고, 본 것만 막고, 늘 풀 수 있다', async (t) => {
+  const [f, s] = await open(t);
+  await assert.rejects(s.floor(), /아직 열지/);
+  f.wall = WALL();
+  const x = await s.floor();
+  assert.deepEqual([x.now, x.min, x.lands.at(-1).land], [60, null, null]);
+  for (const min of [61, 57, null, '59', 59.5]) await assert.rejects(s.floorReady({ min }));
+  const a = await s.floorReady({ min: 60 });
+  await assert.rejects(s.floorSend({ id: a.id }), /한 번 더/);
+  await assert.rejects(s.floorSend({ id: 'x', sure: true }), /다시 본다/);
+  assert.equal(f.wall.min, null, '보기만 해서는 막지 않는다');
+  f.down = 'before';
+  assert.equal((await s.floorSend({ id: a.id, sure: true })).sent, false);
+  f.down = 'after';
+  assert.equal((await s.floorSend({ id: a.id, sure: true })).sent, true);
+  f.down = '';
+  assert.deepEqual([f.wall.min, f.wall.list.length], [60, 1]);
+  await assert.rejects(s.floorReady({ min: 60 }), /이미/);
+  // 보는 사이에 배포를 되돌렸거나 다른 사람이 바꾸었다
+  const b = await s.floorReady({ min: 59 });
+  f.wall.now = 58;
+  await assert.rejects(s.floorSend({ id: b.id, sure: true }), /들어올 수 없다/);
+  f.wall.now = 60;
+  const c = await s.floorReady({ min: 59 });
+  f.wall.min = null;
+  await assert.rejects(s.floorSend({ id: c.id, sure: true }), /바뀌었다/);
+  f.wall.min = 60;
+  // 땅별 수를 못 읽어도 풀 수 있다
+  f.wall.blind = true;
+  assert.equal((await s.floor()).min, 60);
+  await assert.rejects(s.floorReady({ min: 59 }), /읽지 못했다/);
+  f.down = 'before';
+  await assert.rejects(s.floorFree(), /아직 막고 있을 수/);
+  f.down = 'after';
+  await s.floorFree();
+  assert.equal(f.wall.min, null);
+});
+test('막히는 화면과 막을 수 없는 옛 화면을 갈라 센다', () => {
+  assert.deepEqual(tally(WALL().lands, 60), { hit: 6, deaf: 3, rest: 12 });
+  assert.deepEqual(floors(60), [60, 59, 58]);
+  assert.deepEqual(floors(57), []);
+  assert.deepEqual(floors(null), []);
 });

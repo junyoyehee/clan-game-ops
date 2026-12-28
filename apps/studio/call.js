@@ -2,6 +2,7 @@
 import { FORMS, MODES, STAYS, fitOf, refuseCall, saySeconds, story, wild } from '/calls.mjs';
 import { $, api, btn, field, h, modal, options, say } from './dom.js';
 import { run } from './game.js';
+import { drawFloor, lookFloor } from './floor.js';
 import { badge, icon } from './icons.js';
 import { linkBtn } from './life.js';
 import { S } from './store.js';
@@ -9,6 +10,7 @@ import { S } from './store.js';
 const PIC = { force: 'refresh-cw', ask: 'message-square', tell: 'bell' },
   WAITS = [30, 60, 120, 300, 600];
 const now = { ...FORMS.fix.call, stay: FORMS.fix.stay };
+let part = 'call'; // 보고 있는 쪽: 급한 창이나 낮은 판 막기
 let real = { live: null, list: [], why: '' }, // 진짜 게임에 나가 있는 것과 이력
   known = false,
   busy = false,
@@ -50,7 +52,11 @@ export function startCalls(open) {
   show = open;
   $('oncall').onclick = () => show();
   lookCalls();
-  setInterval(() => (real.live || (S.panel === 'call' && S.tab === 'game')) && lookCalls(), 60000);
+  setInterval(() => {
+    const here = S.panel === 'call' && S.tab === 'game';
+    if (real.live || here) lookCalls();
+    if (here) lookFloor();
+  }, 60000);
 }
 async function hold(f) {
   if (busy) return;
@@ -206,7 +212,22 @@ async function before() {
     );
 }
 export function callPanel() {
-  const box = h('div', { id: 'albox' }),
+  const parts = () =>
+    [
+      ['call', '급한 창'],
+      ['floor', '낮은 판 막기'],
+    ].map(([k, t]) =>
+      btn(
+        t,
+        () => {
+          part = k;
+          paint();
+        },
+        { 'data-part': k, 'aria-pressed': part === k },
+      ),
+    );
+  const tabs = h('div', { class: 'chips', id: 'alparts' }),
+    box = h('div', { id: 'albox' }),
     fit = fitOf(S.callKit);
   const check = () => {
     const no = refuseCall(now, S.callKit);
@@ -222,6 +243,11 @@ export function callPanel() {
   };
   paint = () => {
     if (!box.isConnected) return;
+    tabs.replaceChildren(...parts());
+    if (part === 'floor') {
+      box.replaceChildren(h('div', { id: 'flbox' }));
+      return drawFloor();
+    }
     box.replaceChildren(
       h('ul', { id: 'allive' }),
       h(
@@ -322,6 +348,7 @@ export function callPanel() {
   queueMicrotask(() => {
     paint();
     lookCalls();
+    lookFloor();
   });
-  return [h('h2', {}, '알림'), h('p', { class: 'dim' }, '켜 둔 게임 위에 바로 뜨는 급한 창이다.'), box];
+  return [h('h2', {}, '알림'), h('div', { id: 'fllive' }), tabs, box];
 }

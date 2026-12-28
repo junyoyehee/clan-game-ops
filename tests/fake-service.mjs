@@ -147,6 +147,17 @@ export async function openFake({ count = 250 } = {}) {
       x.revoked = Date.now();
       return give(200, { id: m.id });
     }
+    // 낮은 판 막기. wall이 있으면 연 것이다. 이력 한 줄의 모양은 아직 제안이다
+    if (st.wall && path === 'lands')
+      return st.wall.blind ? give(500, null) : give(200, { now: st.wall.now, list: st.wall.lands });
+    if (st.wall && path === 'min' && q.method === 'GET') return give(200, { min: st.wall.min, list: st.wall.list });
+    if (st.wall && path === 'min') {
+      if (st.down === 'before') return r.destroy();
+      if (m.min !== null && m.min > st.wall.now) return give(400, null);
+      st.wall.min = m.min;
+      st.wall.list.unshift({ min: m.min, actor: '지은 운영자', created: Date.now() });
+      return st.down === 'after' ? r.destroy() : give(200, { min: m.min });
+    }
     if (path === 'names' && q.method === 'GET') return st.named ? give(200, { ready: true }) : give(404, null);
     if (st.rich && path === 'audience') {
       const l = crowd(m);

@@ -87,3 +87,22 @@ export const story = (c) => [
       ? ['「조금 뒤에」를 누르면 10분 뒤 다시 묻는다.']
       : []),
 ];
+// ── 낮은 판 막기 ── 약속은 clan-game #90. 「땅 57 이하를 막는다」는 min 58이다
+/** 막기를 알아듣는 첫 땅. 이보다 낮은 화면은 제 번호도 보내지 않고 막히지도 않는다 */
+export const HEARS = 58;
+const land = (n) => Number.isInteger(n) && n > 0 && n < 100000;
+export const isLand = land;
+/** 고를 수 있는 min. 지금 배포된 땅보다 높으면 아무도 못 들어오므로 고를 수 없다 */
+export const floors = (now) =>
+  land(now) ? Array.from({ length: Math.max(0, Math.min(10, now - HEARS + 1)) }, (_, i) => now - i) : [];
+export function refuseFloor(min, now) {
+  if (!land(now)) return '지금 배포된 땅을 읽지 못했다';
+  if (!land(min) || min < HEARS) return '막을 땅을 고른다';
+  return min > now ? '지금 배포된 땅까지 막으면 아무도 들어올 수 없다' : null;
+}
+/** 지금 켜 둔 화면 가운데 막히는 것(hit), 옛 판이라 막히지 않는 것(deaf), 그대로인 것(rest) */
+export function tally(lands, min) {
+  const r = { hit: 0, deaf: 0, rest: 0 };
+  for (const x of lands) r[x.land === null || x.land < HEARS ? 'deaf' : x.land < min ? 'hit' : 'rest'] += x.n;
+  return r;
+}

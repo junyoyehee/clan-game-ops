@@ -56,7 +56,7 @@ place({
 });
 place({ on: () => game('note'), own: '#ntext', sources: [memory({ name: '적던 한마디', ...noted }), village] });
 place({
-  on: () => game('call'),
+  on: () => game('call') && !!document.getElementById('altitle'),
   own: '#altitle, #altext',
   sources: [memory({ name: '적던 알림', ...calling }), village],
 });

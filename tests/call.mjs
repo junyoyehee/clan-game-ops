@@ -160,6 +160,83 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   check('게임이 거절하면 까닭을 보인다', true);
   await p.close();
 }
+// 3. 낮은 판 막기
+{
+  const p = await open(s);
+  await p.click('[data-part=floor]');
+  await p.waitForSelector('#flbox [role=alert]');
+  check(
+    '서버가 열지 않았으면 막을 수 없다',
+    /아직 열지 않았다/.test(await p.textContent('#flbox')) && !(await p.$('#flready')),
+  );
+  f.wall = {
+    now: 60,
+    min: null,
+    list: [],
+    lands: [
+      { land: 60, n: 12 },
+      { land: 59, n: 4 },
+      { land: null, n: 3 },
+    ],
+  };
+  await p.click('#flagain');
+  await p.waitForSelector('#flpick');
+  const opts = await p.$$eval('#flpick option', (l) => l.map((o) => o.textContent));
+  check(
+    '배포된 땅까지 막는 것은 고를 수 없다',
+    opts.length === 3 && !opts.includes('땅 60 이하') && opts.includes('땅 59 이하'),
+    opts,
+  );
+  check(
+    '땅마다 막히는지 보인다',
+    (await p.$$eval('#fllands li', (l) => l.map((x) => x.lastChild.textContent).join())) ===
+      '그대로,막힌다,막을 수 없다',
+  );
+  await shot(p, 'f-panel');
+  await p.click('#flready');
+  await p.waitForSelector('#floorpop[open]');
+  const t = await p.textContent('#floorpop');
+  check('막기 전에 몇 화면이 걸리는지 보인다', /땅 59 이하/.test(t) && /화면 4개/.test(t) && /화면 3개/.test(t), t);
+  check('보기만 해서는 막지 않는다', f.wall.min === null);
+  await shot(p, 'f-ask');
+  await p.click('#flsend');
+  await p.waitForSelector('#flfree');
+  check('막는다', f.wall.min === 60);
+  await p.click('[data-part=call]');
+  check('급한 창을 볼 때도 풀기가 보인다', await p.isVisible('#flfree'));
+  await p.click('[data-part=floor]');
+  check(
+    '막는 중이면 표도 그렇게 말하고, 같은 것을 다시 막지 못한다',
+    (await p.$$eval('#fllands li', (l) => l.map((x) => x.lastChild.textContent).join())) ===
+      '그대로,막는 중,막을 수 없다' && (await p.isDisabled('#flready')),
+  );
+  await p.selectOption('#flpick', '59');
+  check('덜 막으면 풀리는 판을 알린다', /풀린다/.test(await p.textContent('#fllands')));
+  await p.selectOption('#flpick', '60');
+  await shot(p, 'f-live');
+  f.wall.now = 59;
+  await p.click('#flagain');
+  await p.waitForSelector('#fllive [role=alert]');
+  check('배포를 되돌려 모두 막히게 되면 붉게 알린다', /바로 푼다/.test(await p.textContent('#fllive')));
+  await p.click('#flfree');
+  await p.waitForFunction(() => !document.getElementById('flfree'));
+  check('풀고, 이력에 남는다', f.wall.min === null && /풀었다/.test(await p.textContent('#flpast')));
+  f.wall.min = 59;
+  f.wall.now = 60;
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#flagain');
+  await p.waitForSelector('#flfree');
+  check(
+    '휴대폰 너비에서 넘치지 않는다',
+    await p.evaluate(() =>
+      ['albox', 'fllands'].every(
+        (i) => document.getElementById(i).scrollWidth <= document.getElementById(i).clientWidth + 1,
+      ),
+    ),
+  );
+  await shot(p, 'f-phone');
+  await p.close();
+}
 {
   const p = await open(s, { size: { width: 390, height: 844 } });
   await p.waitForSelector('#alrevoke');
