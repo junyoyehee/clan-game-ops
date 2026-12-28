@@ -1,9 +1,8 @@
 // 아래의 행사 달력과 일한 기록
-import { TEAM } from '/agents.mjs';
 import { spanOf } from '/events.mjs';
 import { $, btn, day, h, iso, kept } from './dom.js';
 import { run } from './game.js';
-import { AGENT, badge, icon } from './icons.js';
+import { timeline } from './flow-time.js';
 import { drawGm } from './look.js';
 import { openNews } from './news-panel.js';
 import { setPanel } from './panels.js';
@@ -28,33 +27,8 @@ const shift = (d, n) => {
 export function drawBelow() {
   $('below').classList.toggle('low', low && S.tab !== 'team');
   if (S.tab === 'team') {
-    const l = S.team.events
-        .filter((e) => e.type === 'started')
-        .slice(-30)
-        .reverse(),
-      end = (r) => S.team.events.find((e) => e.run === r && ['finished', 'failed'].includes(e.type));
-    return $('below').replaceChildren(
-      h('h2', {}, '일한 기록'),
-      h('small', {}, l.length ? '' : '아직 한 일이 없다'),
-      h(
-        'div',
-        { class: 'runs' },
-        l.map((e) => {
-          const x = end(e.run);
-          return h(
-            'div',
-            {},
-            h('b', {}, icon(AGENT[e.agent]), TEAM.find((a) => a.id === e.agent).name),
-            !x
-              ? h('span', { class: 'working' }, '일하는 중')
-              : x.type === 'failed'
-                ? badge('못 함', 'bad', 'circle-x')
-                : badge('끝', 'good', 'circle-check'),
-            h('span', {}, `${e.task}${x ? ` (${Math.round((x.at - e.at) / 1000)}초)` : ''}`),
-          );
-        }),
-      ),
-    );
+    $('below').replaceChildren(...timeline().flat().filter(Boolean));
+    return;
   }
   const now = S.gm?.look ? iso(S.gm.look.now) : null,
     turn = (k) => {

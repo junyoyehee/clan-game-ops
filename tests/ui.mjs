@@ -479,13 +479,58 @@ await shot('11-chat');
 await p.click('#clear');
 await gmsay('치웠다');
 await p.click('[data-tab=team]');
+await p.locator('[data-agent=lead] .s-done').waitFor({ timeout: 3000 });
 check(
   '운영팀 탭에 한 일이 남는다',
-  (await p.locator('.runs div').count()) === 1 &&
+  (await p.locator('.track .run').count()) === 1 &&
     (await p.locator('.node').count()) === 4 &&
-    (await p.locator('[data-agent=lead] .done').count()) === 1,
+    (await p.locator('[data-agent=lead] .s-done').count()) === 1,
 );
 await shot('12-team');
+await p.click('[data-side=act]');
+check(
+  '부른 도구와 답이 차례로 보인다',
+  /GM 명령|날씨/.test(await p.textContent('#sidebody')) && (await p.locator('#sidebody [data-call]').count()) === 2,
+  await p.textContent('#sidebody'),
+);
+await p.click('#tprev');
+await p.click('#tprev');
+await p
+  .locator('[data-agent=lead] .s-working')
+  .waitFor({ timeout: 3000 })
+  .catch(() => {});
+check(
+  '다시 보면 노드도 그때로 돌아간다',
+  (await p.locator('[data-agent=lead] .s-working').count()) === 1 && (await p.isVisible('#tlive')),
+);
+await p.click('#tlive');
+await p.locator('[data-agent=lead] .s-done').waitFor({ timeout: 3000 });
+const zoomed = () => p.textContent('#flowfoot');
+await p.mouse.move(500, 500);
+const before = await zoomed();
+await p.mouse.wheel(0, -300);
+await p.waitForTimeout(100);
+const near = await zoomed();
+await p.keyboard.press('0');
+check('휠로 키우고 0으로 전체를 본다', near !== before && (await zoomed()) === before, [before, near]);
+await p.click('[data-flow=set]');
+await p.click('[data-engine=codex] input[value=own]');
+await p.fill('[data-dir=codex]', join(process.cwd(), 'docs'));
+await p.click('#agentsave');
+await p.waitForFunction(() => /운영툴 폴더 안/.test(document.querySelector('#agentpop .msg').textContent));
+await p.fill('[data-dir=codex]', '');
+await p.click('#aadd');
+await p.fill('#aname', '행사 도우미');
+await p.selectOption('#aengine', 'codex');
+await shot('12b-agents');
+await p.click('#agentsave');
+await p.waitForFunction(() => document.querySelectorAll('.node').length === 5);
+const kept = JSON.parse(readFileSync(join(work, 'agents.json'), 'utf8'));
+check(
+  '담당을 더하고 엔진과 홈 폴더를 고른 것이 남는다',
+  kept.team.at(-1).engine === 'codex' && kept.team.at(-1).name === '행사 도우미' && kept.codex.home === 'own',
+  kept,
+);
 await s.gm.run({ type: 'event_step', id: 'dawn', step: 'middle' }, '행사·맵');
 await p.click('[data-tab=game]');
 await p.waitForFunction(() => document.querySelector('#eventbox h3')?.textContent === '새해 손님');

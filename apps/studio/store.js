@@ -1,8 +1,12 @@
+import { TEAM } from '/agents.mjs';
 // 화면이 함께 보는 지금의 상태. 여러 파일이 같은 것을 읽고 고친다
 export const S = {
   st: null, // 값과 초안 (서버의 /api/state)
   gm: null, // 시험 마을과 GM 기록
-  team: { chat: [], events: [], engine: null, working: false },
+  team: { team: TEAM, chat: [], events: [], engines: null, working: false },
+  at: null, // 다시 보는 때. null이면 실시간
+  live: {}, // 담당마다 지금 흘러나오는 말 { text, think }. 남기지 않는다
+  cut: false, // 서버와 끊겼는가
   size: innerWidth < 760 ? 'tall' : 'wide',
   tab: 'game',
   base: 'game', // 큰 창 뒤에 있는 캔버스

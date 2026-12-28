@@ -168,6 +168,8 @@ const WORDS = {
   '시험 마을에서 받아 보기': 'tent',
   '보따리로 적어 두기': 'package',
   '묻는 창 치우기': 'x',
+  '에이전트 설정': 'settings-2',
+  '일한 기록': 'history',
   '게임 켜기': 'power',
   '게임 끄기': 'power',
 };

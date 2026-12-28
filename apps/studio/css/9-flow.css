@@ -1,0 +1,515 @@
+/* 「운영팀」: 노드 캔버스, 현황과 활동, 타임라인, 에이전트 설정. 담당의 색은 색상각(--hue)만 다르다 */
+#teamtab {
+  position: absolute;
+  inset: 0;
+}
+#flow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0/22px 22px var(--bg);
+  touch-action: none;
+}
+#flow.held {
+  cursor: grabbing;
+}
+#flow.lens,
+#flow.lens .node {
+  cursor: zoom-in;
+}
+#world {
+  position: absolute;
+  transform-origin: 0 0;
+}
+#world > svg {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.wire {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+.wire.hot {
+  stroke: oklch(0.68 0.15 var(--hue));
+  stroke-width: 3;
+}
+.dot {
+  fill: oklch(0.78 0.16 var(--hue));
+}
+.node {
+  position: absolute;
+  display: block !important;
+  width: 264px;
+  height: auto;
+  padding: 0 0 9px;
+  overflow: hidden;
+  text-align: left;
+  font-weight: 400;
+  background: var(--pan);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-big);
+  box-shadow: var(--sh-card);
+  touch-action: none;
+}
+.node:is([aria-pressed='true'], [aria-pressed='true']:hover, :hover:not(:disabled)) {
+  background: var(--pan);
+  font-weight: 400;
+}
+.node[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--hit);
+}
+.node.busy {
+  overflow: visible;
+  border-color: transparent;
+}
+/* 일하는 노드는 테두리가 돈다 */
+@property --turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.node.busy::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px;
+  border-radius: calc(var(--r-big) + 3px);
+  background: conic-gradient(from var(--turn), var(--good), transparent 35%, transparent 65%, var(--good));
+  animation: turn 1.6s linear infinite;
+}
+@keyframes turn {
+  to {
+    --turn: 360deg;
+  }
+}
+.how.s-working > .i,
+.act.live > .i {
+  animation: spin 1.4s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .node.busy::before,
+  .how.s-working > .i,
+  .act.live > .i {
+    animation: none;
+  }
+}
+.node strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: var(--r-big) var(--r-big) 0 0;
+  font-weight: 600;
+  color: #fff;
+  background: oklch(0.42 0.09 var(--hue));
+}
+.node strong small {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-weight: 400;
+  color: #fff;
+  background: #ffffff26;
+}
+.node > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px 0;
+}
+.node .what {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding-top: 8px;
+}
+.node .how {
+  font-size: var(--fs-small);
+  color: var(--wait);
+}
+.how .i {
+  width: 14px;
+  height: 14px;
+}
+.how.s-working {
+  color: var(--good) !important;
+}
+.how.s-done {
+  color: var(--done) !important;
+}
+.how.s-failed {
+  color: var(--bad) !important;
+}
+.how.s-waiting {
+  color: var(--warn) !important;
+}
+.node .marks:empty {
+  display: none;
+}
+.marks i {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  font-style: normal;
+  font-size: var(--fs-small);
+  color: var(--dim);
+  background: var(--pan2);
+}
+.marks i.on {
+  color: var(--good);
+}
+.marks .i {
+  width: 12px;
+  height: 12px;
+}
+#flowfoot {
+  display: flex;
+  gap: 16px;
+}
+#flowfoot[hidden] {
+  display: none;
+}
+#flowfoot .i {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+}
+#flowfoot .good {
+  color: var(--good);
+}
+#flowfoot .bad {
+  color: var(--bad);
+}
+
+/* 오른쪽: 현황, 알림, 활동 */
+.subtabs {
+  display: flex;
+  gap: 2px;
+  margin: -4px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.subtabs [role='tab'] {
+  flex: 1;
+  padding: 0 6px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 6px;
+  padding: 7px 9px;
+  border-radius: var(--r-pan);
+  background: var(--pan2);
+}
+.tile b {
+  font-size: var(--fs-head);
+  text-align: right;
+}
+.tile span {
+  grid-column: 1/3;
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.tile.good .i {
+  color: var(--good);
+}
+.tile.info .i {
+  color: var(--done);
+}
+.tile.bad .i {
+  color: var(--bad);
+}
+.who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.who h2 {
+  margin: 0;
+}
+.who h2 > .i {
+  color: oklch(0.65 0.14 var(--hue));
+}
+#sidebody > .badges {
+  margin: 8px 0;
+}
+#sidebody .box p {
+  margin: 3px 0;
+}
+.only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--dim);
+}
+.act {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.act > .i {
+  margin-top: 2px;
+  color: oklch(0.65 0.14 var(--hue, 255));
+}
+.act.bad > .i {
+  color: var(--bad);
+}
+.act b {
+  display: block;
+  font-size: var(--fs-small);
+}
+.act p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.act :is(time, small) {
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.act details small {
+  display: block;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border-radius: var(--r);
+  background: var(--pan2);
+}
+.act details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.act summary {
+  padding: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+#talk p.pass {
+  color: var(--dim);
+}
+#talk p[style] > b {
+  color: oklch(0.65 0.14 var(--hue));
+}
+#talk .live::after {
+  content: '▍';
+  color: var(--hit);
+}
+
+/* 아래 타임라인 */
+.thead {
+  position: sticky;
+  z-index: 2;
+  top: -8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: -8px -12px 4px;
+  padding: 6px 12px;
+  background: var(--pan);
+}
+.thead :is(button, select) {
+  min-height: var(--h-small);
+  padding: 0 8px;
+}
+.lanes {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+.lane {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  align-items: center;
+}
+.lane b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+}
+.lane b .i {
+  color: oklch(0.65 0.14 var(--hue));
+}
+.track {
+  position: relative;
+  height: 22px;
+  border-radius: var(--r);
+  background: var(--pan2);
+  cursor: pointer;
+}
+.run {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 4px;
+  border-radius: var(--r-in);
+  background: oklch(0.52 0.11 var(--hue));
+}
+.run.now {
+  background: var(--good);
+}
+.run.bad {
+  background: var(--bad);
+}
+.run i {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: #ffffffb0;
+}
+.heads {
+  position: absolute;
+  inset: 0 0 0 128px;
+  pointer-events: none;
+}
+#head {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--hit);
+}
+.taller {
+  position: absolute;
+  z-index: 3;
+  left: 8px;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+}
+.taller:is(:hover, :focus-visible, .held) {
+  background: var(--hit);
+  outline: 0;
+}
+body.bare .taller {
+  display: none;
+}
+
+/* 에이전트 설정 */
+#agentpop .phead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#agentpop .acts {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0;
+  background: var(--pan);
+}
+#agentpop {
+  width: min(920px, calc(100vw - 32px));
+}
+.engines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  margin: 10px 0 18px;
+}
+.engine {
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pan);
+}
+.engine h3 {
+  margin: 0 0 8px;
+}
+.engine h4,
+.aform h4 {
+  margin: 12px 0 6px;
+}
+.engine code {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: var(--r);
+  font-family: var(--mono);
+  background: var(--pan2);
+  user-select: all;
+}
+.way {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 5px 0;
+}
+.way small {
+  display: block;
+  color: var(--dim);
+}
+.engine .row {
+  margin-top: 10px;
+}
+.teamset {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 8px;
+}
+.mates {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.mates button {
+  justify-content: flex-start;
+}
+.mates [data-mate] > .i {
+  color: oklch(0.65 0.14 var(--hue));
+}
+.mates small {
+  margin-left: auto;
+  color: var(--dim);
+}
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.atools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 10px;
+  margin-bottom: 12px;
+}
+.atools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .teamset {
+    grid-template-columns: 1fr;
+  }
+  .taller {
+    display: none;
+  }
+}

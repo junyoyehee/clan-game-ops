@@ -156,16 +156,42 @@ hear('game', (m) => {
     });
 });
 hear('chat', (m) => {
+  if (S.live[m.from]) S.live[m.from].text = '';
   if (!S.team.chat.some((x) => x.id === m.id)) S.team.chat.push(m);
   drawTeam();
 });
 hear('event', (e) => {
   S.team.events.push(e);
-  S.team.working = !['finished', 'failed'].includes(e.type) && (S.team.working || e.type === 'started');
+  if (e.type === 'finished' || e.type === 'failed') delete S.live[e.agent];
+  if (e.type === 'started') S.team.working = true;
+  drawTeam();
+});
+hear('live', (x) => {
+  const l = (S.live[x.agent] ??= { text: '', think: '' });
+  if (x.type === 'think') l.think = (l.think + x.text).slice(-2000);
+  else l.text += x.text;
+  drawTeam();
+});
+hear('team', (x) => {
+  S.team.team = x.team;
+  drawTeam();
+});
+hear('engines', (x) => {
+  S.team.engines = x;
   drawTeam();
 });
 hear('idle', () => {
+  S.live = {};
   S.team.working = false;
   drawTeam();
 });
-live.onerror = () => say('서버와 끊겼다. 다시 잇는 중이다');
+live.onerror = () => {
+  S.cut = true;
+  say('서버와 끊겼다. 다시 잇는 중이다');
+  drawTeam();
+};
+live.onopen = () => {
+  if (S.cut) say('다시 이어졌다');
+  S.cut = false;
+  drawTeam();
+};

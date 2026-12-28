@@ -6,7 +6,7 @@ body {
   background: radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0/22px 22px var(--bg);
 }
 header,
-#tools,
+:is(#tools, #ftools),
 #dock,
 #below {
   background: var(--pan);
@@ -122,7 +122,7 @@ main {
   transform-origin: 0 0;
 }
 
-#tools {
+:is(#tools, #ftools) {
   position: absolute;
   z-index: 3;
   left: 8px;
@@ -132,10 +132,10 @@ main {
   gap: 3px;
   padding: 5px;
 }
-#tools.held {
+:is(#tools, #ftools).held {
   box-shadow: var(--sh-big);
 }
-#tools button {
+:is(#tools, #ftools) button {
   position: relative;
   flex: none;
   display: grid;
@@ -146,21 +146,21 @@ main {
   border: 0;
   background: none;
 }
-#tools button:hover {
+:is(#tools, #ftools) button:hover {
   background: var(--lift);
 }
-#tools button[aria-pressed='true'] {
+:is(#tools, #ftools) button[aria-pressed='true'] {
   background: var(--press);
   color: var(--hit);
 }
-#tools .i {
+:is(#tools, #ftools) .i {
   width: 19px;
   height: 19px;
 }
-#tools span {
+:is(#tools, #ftools) span {
   display: none;
 }
-#tools hr {
+:is(#tools, #ftools) hr {
   width: 70%;
   margin: 2px auto;
   border: 0;
@@ -177,7 +177,7 @@ main {
 .held #grip {
   cursor: grabbing !important;
 }
-#tools [data-tip]:is(:hover, :focus-visible)::after {
+:is(#tools, #ftools) [data-tip]:is(:hover, :focus-visible)::after {
   content: attr(data-tip);
   position: absolute;
   left: calc(100% + 10px);
@@ -192,11 +192,11 @@ main {
   white-space: nowrap;
   pointer-events: none;
 }
-#tools.left [data-tip]::after {
+:is(#tools, #ftools).left [data-tip]::after {
   left: auto !important;
   right: calc(100% + 10px);
 }
-#tools.held [data-tip]::after {
+:is(#tools, #ftools).held [data-tip]::after {
   display: none;
 }
 
@@ -226,7 +226,7 @@ main {
 }
 #below {
   grid-column: 1;
-  height: 164px;
+  height: var(--low, 164px);
   margin-left: 8px;
   padding: 8px 12px;
   overflow: auto;
@@ -277,7 +277,15 @@ main {
 body.alone #chat {
   display: none;
 }
-body.bare :is(#below, .atdock, #dock, #tools hr, #tools button:not(#hide, #grip)) {
+body.bare
+  :is(
+    #below,
+    .atdock,
+    #dock,
+    :is(#tools, #ftools) hr,
+    #tools button:not(#hide, #grip),
+    #ftools button:not([data-flow='hide'])
+  ) {
   display: none;
 }
 body.bare main {
@@ -328,25 +336,25 @@ body.bare main {
   #gametab.full {
     inset: 2px;
   }
-  #tools {
+  :is(#tools, #ftools) {
     flex-direction: row;
     max-width: calc(100% - 8px);
     overflow-x: auto;
   }
-  #tools button {
+  :is(#tools, #ftools) button {
     width: auto;
     min-width: 42px;
     height: 42px;
     padding: 3px 6px;
   }
-  #tools span {
+  :is(#tools, #ftools) span {
     display: block;
     font-size: 11px;
     line-height: 1.2;
     white-space: nowrap;
   }
-  #tools hr,
-  #tools [data-tip]::after {
+  :is(#tools, #ftools) hr,
+  :is(#tools, #ftools) [data-tip]::after {
     display: none;
   }
   #tools #grip {

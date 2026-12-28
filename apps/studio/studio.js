@@ -6,7 +6,7 @@ import { closeSheet, gift, setPanel } from './panels.js';
 import { icon, iconOf, relabel } from './icons.js';
 import './side.js';
 import { S } from './store.js';
-import { drawTeam } from './team.js';
+import { drawTeam, startFlow } from './team.js';
 import { face, placeTools } from './tools.js';
 import { openHomes } from './homes.js';
 import { skies, tune } from './values.js';
@@ -27,6 +27,7 @@ function setTab(k) {
   setPanel(S.panel);
   drawTeam();
   placeTools();
+  $('where').hidden = k === 'team';
   if (k === 'homes') openHomes();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => {
@@ -92,6 +93,7 @@ const hide = () => {
   placeTools();
 };
 $('hide').onclick = hide;
+startFlow(hide);
 addEventListener('keydown', (e) => {
   if (
     e.code === 'KeyF' &&

@@ -51,11 +51,12 @@ npm run open
 열쇠를 파일, 이슈, 대화에 적지 않는다.
 
 ## 운영팀과 이야기하기
-이 컴퓨터에 [Claude Code](https://code.claude.com/docs/en/setup)를 설치하고 본인이 직접 로그인한다. 없어도 GM 판은 쓸 수 있다.
+이 컴퓨터에 깔린 [Claude Code](https://code.claude.com/docs/en/setup)나 [Codex](https://github.com/openai/codex)를 켜서 쓴다. 하나만 있어도 되고, 담당마다 다르게 고를 수도 있다. 없어도 GM 판은 쓸 수 있다.
 
-1. 설치: 윈도우 PowerShell은 `irm https://claude.ai/install.ps1 | iex`, 맥과 리눅스는 `curl -fsSL https://claude.ai/install.sh | bash`
-2. 새 창에서 `claude`를 켜 브라우저로 로그인한다. 유료 구독이나 Console 계정이 필요하다.
-3. 작업대를 껐다 켠다. 대화 칸에 「눈 오는 날에 괴물 셋 불러 줘」라고 말한다. 본인 구독의 사용량이 쓰인다.
+1. 깔기 (윈도우 PowerShell): Claude는 `irm https://claude.ai/install.ps1 | iex`, Codex는 `irm https://chatgpt.com/codex/install.ps1 | iex`
+2. 작업대를 켜고 「운영팀」 탭의 「에이전트 설정」에서 엔진과 홈 폴더를 고른다. 데스크톱과 같이 쓰면 이미 한 로그인을 그대로 쓰고, 따로 쓰면 「로그인 창 열기」로 한 번 더 로그인한다.
+3. 대화 칸에 「눈 오는 날에 괴물 셋 불러 줘」라고 말한다. 본인 계정의 사용량이 쓰인다.
+4. 「운영팀」 탭에서 누가 무엇을 하는지 실시간으로 보고, 아래 「일한 기록」에서 다시 본다.
 
 ## 서버 없이 GM 판만 열기
 `npm run page`가 `workspace/page`에 게임과 GM 판을 한 벌로 짓는다. 본인만 보는 비공개 아티팩트로 올려 쓴다. 비공개인 게임이 통째로 들어 있으므로 이 저장소에 올리거나 남에게 공개하지 않는다. 대화, 카메라 값, 이슈 보내기는 여기에 없다. 고친 뒤에는 `node tests/page.mjs`로 눌러 본다.

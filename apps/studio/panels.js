@@ -1,12 +1,12 @@
 // 오른쪽 판을 고르고 그린다. GM, 하늘, 카메라의 짜임이 여기 있다
-import { TEAM, TOOLS } from '/agents.mjs';
 import { GUEST } from '/events.mjs';
 import { BEAST, ERA, GOODS, LIGHT, MISSING, SEASON, WEATHER } from '/gm.mjs';
 import { $, btn, count, day, fold, h, iso, pick, say } from './dom.js';
 import { run } from './game.js';
 import { openGift } from './gift.js';
 import { liveBar } from './live-bar.js';
-import { AGENT, badge, icon } from './icons.js';
+import { sidePanel } from './flow-side.js';
+import { icon } from './icons.js';
 import { drawGm } from './look.js';
 import { mapPanel } from './map.js';
 import { notePanel } from './note.js';
@@ -199,7 +199,7 @@ export function setPanel(k) {
   if (k !== 'gift' || S.tab !== 'game') gift.leave();
   S.panel = k;
   $('dock').classList.toggle('long', k !== 'camera' && S.tab === 'game');
-  $('panel').replaceChildren(...(S.tab === 'team' ? agentPanel() : PANEL[k]()));
+  $('panel').replaceChildren(...(S.tab === 'team' ? sidePanel() : PANEL[k]()));
   if (S.gm?.look) {
     const d = $('day');
     if (d) d.value = iso(S.gm.look.now);
@@ -207,35 +207,6 @@ export function setPanel(k) {
   gift.draw();
   draw();
   drawGm();
-}
-function agentPanel() {
-  const a = TEAM.find((x) => x.id === S.to);
-  return [
-    h('h2', {}, icon(AGENT[a.id]), a.name),
-    h('p', {}, a.job),
-    h('h3', {}, '쓸 수 있는 도구'),
-    h(
-      'ul',
-      {},
-      a.tools.filter((t) => !TOOLS[t].soon).map((t) => h('li', {}, icon('circle-check'), TOOLS[t].name)),
-    ),
-    h('h3', {}, '아직 만들지 않은 도구'),
-    h(
-      'ul',
-      {},
-      a.tools
-        .filter((t) => TOOLS[t].soon)
-        .map((t) =>
-          h(
-            'li',
-            { class: 'dim' },
-            icon('circle-dashed'),
-            TOOLS[t].name,
-            TOOLS[t].ask ? badge('사람이 허락', 'warn', 'hand') : null,
-          ),
-        ),
-    ),
-  ];
 }
 export const gift = openGift({
   h,

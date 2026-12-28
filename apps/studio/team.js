@@ -1,107 +1,94 @@
-// 운영팀 탭과 대화
-import { TEAM, TOOLS, stateOf } from '/agents.mjs';
+// 운영팀과의 대화, 그리고 「운영팀」 화면을 한데 묶는다
+import { setupAgents } from './agents-set.js';
 import { drawBelow } from './calendar.js';
 import { $, api, btn, h, say } from './dom.js';
-import { AGENT, icon } from './icons.js';
-import { setPanel } from './panels.js';
+import { ENGINE, drawFlow, hue, mate, openFlow, team } from './flow.js';
+import { drawSide } from './flow-side.js';
+import { nameOf, onTime } from './flow-time.js';
 import { S } from './store.js';
 
-const SPOT = { lead: [0, 160], event: [400, 0], balance: [400, 160], news: [400, 320] },
-  STATE = { idle: '쉬는 중', working: '일하는 중', waiting: '허락 기다림', done: '끝', failed: '못 함' };
-const STATEPIC = { idle: 'moon', working: 'loader', waiting: 'hand', done: 'circle-check', failed: 'circle-x' };
+let waiting = false;
+/** 소식이 몰려와도 한 화면에 한 번만 그린다 */
 export function drawTeam() {
-  const s = stateOf(S.team.events),
-    line = (id) => {
-      const [x, y] = SPOT[id];
-      return `M260 215C330 215 330 ${y + 55} ${x} ${y + 55}`;
-    };
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const id of ['event', 'balance', 'news']) {
-    const p = document.createElementNS(svg.namespaceURI, 'path');
-    p.setAttribute('d', line(id));
-    p.setAttribute('fill', 'none');
-    p.setAttribute('stroke', 'var(--edge)');
-    p.setAttribute('stroke-width', 2);
-    svg.append(p);
-  }
-  $('teamtab').replaceChildren(
-    h(
-      'div',
-      { id: 'nodes' },
-      svg,
-      TEAM.map((a) => {
-        const x = s[a.id] ?? { state: 'idle' };
-        return btn(
-          '',
-          () => {
-            S.to = a.id;
-            setPanel(S.panel);
-            drawTeam();
-          },
-          {
-            class: 'node',
-            'data-agent': a.id,
-            'aria-pressed': String(S.to === a.id),
-            style: `left:${SPOT[a.id][0]}px;top:${SPOT[a.id][1]}px`,
-          },
-        );
-      }),
-    ),
-  );
-  for (const a of TEAM) {
-    const x = s[a.id] ?? { state: 'idle' };
-    document
-      .querySelector(`[data-agent=${a.id}]`)
-      .append(
-        h('strong', { class: 'c-' + a.id }, icon(AGENT[a.id]), a.name, h('small', {}, 'Claude')),
-        h('span', {}, x.task ?? a.job),
-        h(
-          'span',
-          { class: x.state },
-          icon(STATEPIC[x.state]),
-          STATE[x.state] + (x.tool ? ` · ${TOOLS[x.tool].name}` : ''),
-        ),
-      );
-  }
-  const near = $('talk').scrollHeight - $('talk').scrollTop - $('talk').clientHeight < 60,
-    note = S.team.engine
-      ? null
-      : h(
-          'p',
-          { class: 'dim', id: 'noengine' },
-          '이 컴퓨터에서 Claude Code를 찾지 못했다. 설치하고 로그인한 뒤 작업대를 다시 켜면 여기서 이야기할 수 있다. GM 판은 그대로 쓸 수 있다.',
-        );
-  const hint =
-    !note && !S.team.chat.length
-      ? h('p', { class: 'dim' }, '하고 싶은 일을 말하면 담당이 시험 마을에서 바로 보여 준다.')
-      : null;
-  $('talk').replaceChildren(
+  if (waiting) return;
+  waiting = true;
+  requestAnimationFrame(() => {
+    waiting = false;
+    drawNow();
+  });
+}
+function drawNow() {
+  if (!team().length) return; // 서버 없이 여는 GM 판에는 운영팀이 없다
+  if (!mate(S.to)) S.to = team()[0].id;
+  if (S.tab === 'team') {
+    drawFlow();
+    drawSide();
+    drawBelow();
+  } else $('flowfoot').hidden = true;
+  drawTalk();
+}
+function drawTalk() {
+  const a = mate(S.to),
+    e = S.team.engines?.[a.engine],
+    sick = e && !e.version,
+    talk = $('talk'),
+    near = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
+  talk.replaceChildren(
     ...[
-      note,
-      hint,
+      sick
+        ? h(
+            'div',
+            { class: 'box', id: 'noengine' },
+            h(
+              'p',
+              {},
+              `이 컴퓨터에서 ${ENGINE[a.engine]}를 찾지 못했다. 깔고 로그인하면 여기서 이야기할 수 있다. GM 판은 그대로 쓸 수 있다.`,
+            ),
+            btn('에이전트 설정', () => setupAgents()),
+          )
+        : null,
+      !sick && !S.team.chat.length
+        ? h('p', { class: 'dim' }, '하고 싶은 일을 말하면 담당이 시험 마을에서 바로 보여 준다.')
+        : null,
       ...S.team.chat.map((m) =>
         m.from === 'person'
           ? h('p', { class: 'me' }, m.text)
-          : h('p', { class: m.bad ? 'bad' : '' }, h('b', {}, TEAM.find((a) => a.id === m.from)?.name ?? ''), m.text),
+          : h(
+              'p',
+              { class: (m.to ? 'pass ' : '') + (m.bad ? 'bad' : ''), style: `--hue:${hue(m.from)}` },
+              h('b', {}, m.to ? `${nameOf(m.from)} → ${nameOf(m.to)}` : nameOf(m.from)),
+              m.text,
+            ),
       ),
+      ...Object.entries(S.live)
+        .filter(([, x]) => x.text)
+        .map(([id, x]) => h('p', { class: 'live', style: `--hue:${hue(id)}` }, h('b', {}, nameOf(id)), x.text)),
     ].filter(Boolean),
   );
-  if (near) $('talk').scrollTop = 1e6;
+  if (near) talk.scrollTop = 1e6;
+  const names = JSON.stringify(team().map((a) => [a.id, a.name]));
+  if ($('to').dataset.key !== names) {
+    $('to').dataset.key = names;
+    $('to').replaceChildren(...team().map((a) => h('option', { value: a.id }, a.name)));
+  }
   $('to').value = S.to;
   $('stop').hidden = !S.team.working;
-  $('sendtext').disabled = S.team.working || !S.team.engine;
-  if (S.tab === 'team') drawBelow();
+  $('sendtext').disabled = S.team.working || !!sick;
 }
-$('to').append(...TEAM.map((a) => h('option', { value: a.id }, a.name)));
-$('to').onchange = () => {
-  S.to = $('to').value;
-  if (S.tab === 'team') setPanel(S.panel);
+const choose = (id) => {
+  S.to = id;
   drawTeam();
 };
+export const startFlow = (hide) => {
+  openFlow({ choose, setup: () => setupAgents(), hide });
+  onTime(drawTeam);
+};
+$('to').onchange = () => choose($('to').value);
 $('form').onsubmit = async (e) => {
   e.preventDefault();
   const t = $('text').value.trim();
   if (!t || S.team.working) return;
+  S.at = null; // 새 부탁은 실시간으로 본다
   try {
     await api('/api/say', { to: S.to, text: t });
     $('text').value = '';
@@ -113,3 +100,5 @@ $('text').onkeydown = (e) => {
   if (e.code === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) $('form').requestSubmit();
 };
 $('stop').onclick = () => api('/api/stop', {}).catch((e) => say(e.message));
+// 일하는 동안에는 걸린 시간이 흐른다
+setInterval(() => S.team.working && S.at === null && !document.hidden && drawTeam(), 1000);
