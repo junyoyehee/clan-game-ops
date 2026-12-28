@@ -1,5 +1,6 @@
 // 「지표」: 오늘, 사람, 놀 거리, 마을, 건강. 숫자는 모은 것뿐이고 사람마다의 기록은 없다. 세는 규칙과 읽는 일은 packages/stats에 있다
 import {
+  AGES,
   FEW,
   SPANS,
   VIEWS,
@@ -7,14 +8,14 @@ import {
   clock,
   dayAt,
   doneOf,
+  eachDay,
   eachOf,
   groupName,
   many,
   part,
-  per100,
   percent,
+  reachOf,
   sayDay,
-  sayRate,
   sayTime,
   timesOf,
   weekday,
@@ -114,7 +115,7 @@ function today() {
         live.was === null ? null : than(live.online, live.was, `${wd} 이맘때`, n),
       ),
       big('dau', '오늘 온 사람', n(live.dau), beside('dau')),
-      big('fresh', '오늘 새로 시작한 사람', n(live.fresh), beside('fresh')),
+      big('fresh', '오늘 새로 온 사람', n(live.fresh), beside('fresh')),
       big(
         'play',
         '어제 손을 댄 시간',
@@ -184,7 +185,7 @@ function months() {
     put = (l) => Array.from({ length: size }, (_, i) => l[i]?.n ?? null),
     [a, b] = [name(now.list), name(was.list)];
   return card(
-    '달마다 온 사람 (MAU)',
+    '달마다 온 사람',
     `${a} 들어 ${n(at(now.list))}, ${b}에는 모두 ${n(at(was.list))}. 그달에 한 번이라도 온 사람을 1일부터 쌓는다.`,
     legend([
       [a, 'c1'],
@@ -231,6 +232,11 @@ function people() {
       ['peak', '가장 많을 때', 'c1'],
       ['avg', '평균', 'c2'],
     ],
+    wide = [
+      ['wau', '이레', 'c1'],
+      ['mau', '서른 날', 'c2'],
+    ],
+    both = days.findLast((d) => d.dau !== null && d.mau),
     most = Math.max(0, ...(first ?? []).map((s) => s.n)),
     split = (title, l) =>
       l?.length
@@ -270,27 +276,59 @@ function people() {
           ? [
               two([
                 [, '온 사람', 'c1'],
-                [, '새로 시작한 사람', 'c2'],
+                [, '새로 온 사람', 'c2'],
               ]),
               draw('하루에 온 사람', [
                 ['dau', '온 사람', 'c1'],
-                ['fresh', '새로 시작한 사람', 'c2'],
+                ['fresh', '새로 온 사람', 'c2'],
               ]),
             ]
           : none(shut('sums')),
         asTable(
-          ['날', '온 사람', '새로 시작', '들어온 횟수', '켜 둔 시간', '동접 최고'],
+          ['날', '온 사람', '새로 온', '이레', '서른 날', '들어온 횟수', '켜 둔 시간', '동접 최고'],
           days
             .toReversed()
             .map((d) => [
               `${sayDay(d.day)} ${weekday(d.day)}`,
-              ...['dau', 'fresh', 'came'].map((k) => (d[k] === null ? '모름' : many(d[k]))),
+              ...['dau', 'fresh', 'wau', 'mau', 'came'].map((k) => (d[k] === null ? '모름' : many(d[k]))),
               sayTime(d.on),
               d.peak === null ? '모름' : many(d.peak),
             ]),
         ),
       ),
+      card(
+        '이레와 서른 날에 온 사람 (WAU·MAU)',
+        both
+          ? `하루에 온 사람은 서른 날에 온 사람의 ${part(both.dau, both.mau)}. 높을수록 날마다 온다.`
+          : '그날까지 이레, 서른 날 안에 한 번이라도 온 사람. 모은 날이 그만큼 쌓이면 나온다.',
+        some('wau') ? [two(wide), draw('이레와 서른 날에 온 사람', wide)] : none('아직 이레가 쌓이지 않았다'),
+        some('wau') && days.some((d) => d.dau === null)
+          ? h('p', { class: 'dim' }, '모으지 못한 날이 끼면 실제보다 적게 나온다.')
+          : null,
+      ),
+    ),
+    keeps(),
+    h(
+      'div',
+      { class: 'two' },
       x.month && some('dau') ? months() : null,
+      x.gaps?.length
+        ? card(
+            '며칠 만에 왔나',
+            '이 기간에 온 사람을 날마다 세어 더했다. 쉬었다가도 돌아오는지 본다.',
+            bars(
+              '며칠 만에 왔나',
+              x.gaps.map(([name, v]) => ({
+                name,
+                n: v,
+                text: part(
+                  v,
+                  x.gaps.reduce((a, b) => a + b[1], 0),
+                ),
+              })),
+            ),
+          )
+        : null,
     ),
     h(
       'div',
@@ -336,6 +374,48 @@ function people() {
   ];
 }
 const nameOf = (k) => x.names.play[k] ?? k;
+/** 잔존율 한 칸. 진할수록 높다 */
+const heat = (v, of) =>
+  v === null
+    ? h('td', { class: 'dim', title: '아직 그날이 오지 않았거나 모으지 못했다' }, '·')
+    : h(
+        'td',
+        {
+          class: 'heat',
+          style: of >= FEW ? `--p:${Math.min(60, Math.round((v / of) * 100))}%` : '',
+          title: `${of}명 가운데 ${v}명`,
+        },
+        part(v, of),
+      );
+const keeps = () =>
+  card(
+    '잔존율',
+    `${x.cohorts?.length ? `${sayDay(x.cohorts[0].day)}부터 ` : ''}처음 온 사람이 꼭 그날 뒤에 다시 온 비율. ${FEW}명보다 적으면 몇 명인지로 적는다. 다른 기기로 돌아온 사람은 돌아온 것으로 세지 못해 실제보다 낮게 나온다.`,
+    x.cohorts?.length
+      ? table(
+          ['처음 온 날', '사람', ...AGES.map((a) => `${a}일 뒤`)],
+          [
+            h(
+              'tr',
+              { class: 'sum' },
+              h('th', { scope: 'row' }, '모두'),
+              h('td', {}, many(x.cohorts.reduce((a, c) => a + c.size, 0))),
+              AGES.map((a) => heat(x.kept[a]?.n ?? null, x.kept[a]?.of)),
+            ),
+            ...x.cohorts.toReversed().map((c) =>
+              h(
+                'tr',
+                {},
+                h('th', { scope: 'row' }, `${sayDay(c.day)} ${weekday(c.day)}`),
+                h('td', {}, many(c.size)),
+                AGES.map((a) => heat(c.kept[a], c.size)),
+              ),
+            ),
+          ],
+          'keeps',
+        )
+      : none('이 기간에 새로 온 사람이 아직 없다'),
+  );
 function play() {
   const { rows, come } = x;
   if (!rows) return [none(shut('sums'))];
@@ -344,7 +424,7 @@ function play() {
     l = rows.filter((r) => !kind || r.key.startsWith(kind + '.')),
     both = l.filter((r) => r.how === 'both'),
     // 닫힌 횟수가 적으면 한 번이 비율을 크게 흔들므로 그림에 놓지 않는다
-    sure = come ? both.filter((r) => r.done + r.skip >= FEW) : [],
+    sure = come ? both.filter((r) => r.users !== null && r.done + r.skip >= FEW) : [],
     one = rows.find((r) => r.key === picked);
   return [
     h(
@@ -365,26 +445,23 @@ function play() {
     ),
     both.length
       ? card(
-          '무엇을 많이 열고, 무엇을 끝까지 하나',
-          '왼쪽 위는 적게 열지만 열면 끝까지 하는 것, 오른쪽 아래는 많이 열지만 그만두는 것이다. 점선은 이 가운데의 값이다.',
+          '몇 사람이 하고, 끝까지 하나',
+          '왼쪽 위는 적은 사람이 하지만 끝까지 하는 것, 오른쪽 아래는 많은 사람이 열지만 그만두는 것이다. 점선은 이 가운데의 값이다.',
           sure.length > 1
             ? scatter(
                 '놀 거리의 두 축',
                 sure.map((r) => ({
                   key: r.key,
                   name: nameOf(r.key),
-                  x: per100(r, come),
+                  x: (r.users / come) * 100,
                   y: r.done / (r.done + r.skip),
-                  lines: [
-                    `하루에 온 사람 100명마다 ${sayRate(per100(r, come))} 열었다`,
-                    `닫은 것 가운데 ${doneOf(r)}가 끝까지 갔다`,
-                  ],
+                  lines: [`온 사람 가운데 ${reachOf(r, come)}가 했다`, `닫은 것 가운데 ${doneOf(r)}가 끝까지 갔다`],
                 })),
                 {
-                  xName: '온 사람 100명마다 연 횟수',
+                  xName: '온 사람 가운데 한 비율',
                   yName: '끝까지 간 비율',
-                  xSay: many,
-                  corners: ['적게·끝까지', '많이·끝까지', '적게·그만둠', '많이·그만둠'],
+                  xSay: (v) => `${v}%`,
+                  corners: ['적은 사람·끝까지', '많은 사람·끝까지', '적은 사람·그만둠', '많은 사람·그만둠'],
                   picked,
                   onpick: (k) => ((picked = k), draw()),
                 },
@@ -403,7 +480,7 @@ function play() {
           h(
             'p',
             { class: 'dim' },
-            '몇 사람이 했는지는 세지 않는다. 한 사람이 여러 번 해도 여러 번이다. 늦게 열리는 놀이는 적게 나온다. 숫자가 낮아도 좋아하는 사람이 있으니 숫자만으로 놀이를 없애지 않는다.',
+            '사람은 날마다 따로 센다. 이틀 하면 두 번 들어간다. 늦게 열리는 놀이는 낮게 나온다. 숫자가 낮아도 좋아하는 사람이 있으니 숫자만으로 놀이를 없애지 않는다.',
           ),
         )
       : null,
@@ -417,7 +494,8 @@ function play() {
             { class: 'facts' },
             [
               ['모두', n(timesOf(one), '번')],
-              ['하루에 온 사람 100명마다', sayRate(per100(one, come))],
+              ['온 사람 가운데', reachOf(one, come)],
+              ['한 사람이 하루에', eachDay(one)],
               ['끝까지 갔다', doneOf(one)],
               ['한 번에 (평균)', eachOf(one)],
             ]
@@ -447,7 +525,7 @@ function play() {
       '놀 거리마다',
       '많이 한 차례이다. 이름을 누르면 자세히 본다.',
       table(
-        ['이름', '횟수', '온 사람 100명마다', '끝까지', '한 번에 (평균)'],
+        ['이름', '횟수', '온 사람 가운데', '끝까지', '한 번에 (평균)'],
         l.map((r) =>
           h(
             'tr',
@@ -461,7 +539,7 @@ function play() {
                 icon: null,
               }),
             ),
-            [many(timesOf(r)), sayRate(per100(r, come)), doneOf(r), eachOf(r)].map((t) =>
+            [many(timesOf(r)), reachOf(r, come), doneOf(r), eachOf(r)].map((t) =>
               t === '세지 않음' ? h('td', { class: 'dim', title: t }, '·') : h('td', {}, t),
             ),
           ),

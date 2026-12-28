@@ -78,7 +78,7 @@ test('모으지 않은 날은 0이 아니라 null이고, 이상한 값은 거른
   assert.equal(v.fake, false);
   const paths = asked.map((a) => decodeURIComponent(a));
   assert.ok(
-    paths.some((a) => a.startsWith('stats/sums?from=20261221&to=20261227&kind=come')),
+    paths.some((a) => a.startsWith('stats/sums?from=20261101&to=20261227&kind=come')),
     paths.join(),
   );
 });
@@ -136,7 +136,7 @@ test('모르는 화면과 기간은 받지 않는다', async () => {
 });
 test('달마다 온 사람은 1일부터 쌓고, 빈 날이 있으면 그렇다고 알린다', async () => {
   const { s } = open((what, q) =>
-      what === 'sums' && q.get('from') === '20261101'
+      what === 'sums'
         ? [
             { day: 20261130, add: { 'come.month': [7, 0, 0, 0] } },
             { day: 20261201, add: { 'come.month': [5, 0, 0, 0] } },
@@ -152,6 +152,69 @@ test('달마다 온 사람은 1일부터 쌓고, 빈 날이 있으면 그렇다�
   assert.equal(month.now.list.length, 27);
   assert.equal(month.was.list.length, 30);
   assert.deepEqual([month.was.list.at(-1).n, month.now.whole], [7, false]);
+});
+test('이레와 서른 날에 온 사람은 겹치지 않게 세고, 잔존율은 그날이 온 사람만 센다', async () => {
+  // 사람을 하나하나 흉내 내어 합친 수를 만들고, 진짜로 센 것과 견준다
+  const all = Array.from({ length: 60 }, (_, i) => St.addDays(20261227, i - 59)),
+    gone = 41, // 모으지 못한 날이 아니라 모두 모은 때를 본다
+    came = Array.from({ length: gone }, (_, p) => all.map((_, i) => i >= p && (i * 5 + p) % (2 + (p % 9)) === 0)),
+    sums = all.map((day) => ({ day, add: { 'come.day': [0, 0, 0, 0, 0] } })),
+    plus = (i, k) => ((sums[i].add[k] ??= [0, 0, 0, 0, 0])[0] += 1);
+  for (const p of came) {
+    let first = -1,
+      last = -1;
+    p.forEach((here, i) => {
+      if (!here) return;
+      if (first < 0) first = i;
+      const age = i - first,
+        gap = i - last;
+      plus(i, 'come.day');
+      plus(i, age > 30 ? 'keep.more' : `keep.d${age}`);
+      plus(i, last < 0 ? 'gap.none' : gap > 30 ? 'gap.more' : `gap.d${gap}`);
+      last = i;
+    });
+  }
+  const { s, asked } = open((what) => (what === 'sums' ? sums : {})),
+    v = await s.view({ view: 'people', span: 30 }),
+    truth = (i, size) => came.filter((p) => p.slice(i - size + 1, i + 1).some(Boolean)).length;
+  v.days.forEach((d, i) => assert.deepEqual([d.wau, d.mau], [truth(30 + i, 7), truth(30 + i, 30)], String(d.day)));
+  const from = all.indexOf(20261030), // 서른 날 앞까지 묻는다
+    fresh = came.map((p) => p.indexOf(true)).map((first, p) => ({ first, p })),
+    known = fresh.filter(({ first }) => first >= from && first + 7 < 60);
+  assert.ok(v.kept[7].n > 0 && v.kept[7].n < v.kept[7].of);
+  assert.deepEqual(
+    v.kept[7],
+    known.length ? { n: known.filter(({ first, p }) => came[p][first + 7]).length, of: known.length } : null,
+  );
+  // 앞의 날까지 묻되 한 번에 92일을 넘지 않는다
+  await s.view({ view: 'people', span: 90 });
+  for (const a of asked.filter((a) => a.includes('sums'))) {
+    const q = new URLSearchParams(a.split('?')[1]);
+    assert.ok(St.daysOf(+q.get('from'), +q.get('to')).length <= 92, a);
+  }
+});
+test('아직 그날이 오지 않은 사람은 잔존율에서 빼고, 모은 날이 모자라면 서른 날을 적지 않는다', async () => {
+  const { s } = open((what) =>
+      what === 'sums'
+        ? [
+            { day: 20261220, add: { 'keep.d0': [10, 0, 0, 0, 0], 'gap.none': [10, 0, 0, 0, 0] } },
+            ...[21, 22, 23, 24, 25, 26].map((d) => ({ day: 20261200 + d, add: {} })),
+            {
+              day: 20261227,
+              add: {
+                'keep.d0': [90, 0, 0, 0, 0],
+                'keep.d7': [4, 0, 0, 0, 0],
+                'gap.d7': [4, 0, 0, 0, 0],
+                'gap.none': [90, 0, 0, 0, 0],
+              },
+            },
+          ]
+        : {},
+    ),
+    v = await s.view({ view: 'people', span: 30 });
+  assert.deepEqual([v.kept[7], v.kept[14]], [{ n: 4, of: 10 }, null]);
+  assert.equal(v.cohorts.length, 2);
+  assert.deepEqual([v.days.at(-1).wau, v.days.at(-1).mau, v.days.at(-3).wau], [94, null, null]);
 });
 test('건강은 모은 날만 더하고, 밤에 논 비율과 나간 비율을 낸다', async () => {
   const add = {
@@ -197,7 +260,7 @@ test('눈여겨볼 것은 급한 차례로 셋까지이고 까닭을 짐작하�
   assert.match(St.watch({ ...calm, yesterday: { ...day(null) } })[0].text, /모이지/);
   assert.deepEqual(St.watch({ ...calm, live: null, yesterday: null, before: null, week: null, prior: null }), []);
 });
-test('답만 오는 물음도 한 줄로 묶고, 100명마다 몇 번인지 센다', async () => {
+test('답만 오는 물음도 한 줄로 묶고, 모르는 사람 수는 지어내지 않는다', async () => {
   const { s } = open((what) =>
       what === 'sums'
         ? [
@@ -220,8 +283,8 @@ test('답만 오는 물음도 한 줄로 묶고, 100명마다 몇 번인지 센�
       ['no', 1],
     ],
   );
-  assert.equal(St.sayRate(St.per100(r, v.come)), '12번');
-  assert.equal(St.per100(r, 0), null);
+  assert.equal(r.users, null, '하루에 두 답을 고른 사람이 있을 수 있어 더하지 않는다');
+  assert.equal(St.reachOf(r, v.come), '세지 않음');
 });
 test('세로줄은 그 기간의 소식과 행사만 긋고, 해를 넘긴 행사도 찾는다', () => {
   const l = marksOf(20261220, 20270105, {
@@ -345,7 +408,8 @@ test('셀 수 없는 비율은 지어내지 않고, 끝까지 간 비율은 닫�
               add: {
                 'one.a': [0, 44, 0, 0],
                 'menu.a': [90, 0, 0, 0],
-                'trip.a': [50, 25, 15, 400],
+                'come.day': [40, 0, 0, 0],
+                'trip.a': [50, 25, 15, 400, 20],
                 'trip.b': [40, 0, 30, 60],
                 'first.a': [9, 0, 0, 0],
                 'sad.seen': [9, 0, 0, 0],
@@ -362,6 +426,7 @@ test('셀 수 없는 비율은 지어내지 않고, 끝까지 간 비율은 닫�
   assert.deepEqual(say('one.a'), [44, x, x]);
   assert.deepEqual(say('menu.a'), [90, x, x]);
   assert.deepEqual(say('trip.a'), [50, '63%', '10초']);
+  assert.deepEqual([St.reachOf(of('trip.a'), 40), St.eachDay(of('trip.a'))], ['50%', '2.5번']);
   assert.deepEqual(say('trip.b'), [40, '0%', '2초']);
 });
 test('시험 계정은 찾아서 본 곳만 빼고, 이미 뺀 곳은 다시 넣을 수 있다', async (t) => {

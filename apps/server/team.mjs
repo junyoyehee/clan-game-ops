@@ -120,7 +120,7 @@ export function toolsOf(agent, { gm, customers, stats, team = TEAM, hand }) {
   add(
     'read_stats',
     'read_stats',
-    `게임 지표를 읽는다. 누구의 것인지 모르는 합친 숫자뿐이다. 잔존율과 놀이마다의 사람 수는 없다. today: 지금과 어제, 눈여겨볼 것. people: 날마다 온 사람, 동접, 시간, 첫걸음. play: 놀 거리마다의 횟수. village: 마을의 형편. health: 오류, 켜 둔 시간, 밤에 논 비율. span은 며칠치인지이고 people은 ${SPANS.people.join(', ')}, play는 ${SPANS.play.join(', ')}만 된다. 나머지에는 듣지 않는다`,
+    `게임 지표를 읽는다. 누구의 것인지 모르는 합친 숫자뿐이다. 사람은 기기로 센다. today: 지금과 어제, 눈여겨볼 것. people: 날마다, 이레, 서른 날에 온 사람, 잔존율, 동접, 시간, 첫걸음. play: 놀 거리마다의 사람과 횟수. village: 마을의 형편. health: 오류, 켜 둔 시간, 밤에 논 비율. span은 며칠치인지이고 people은 ${SPANS.people.join(', ')}, play는 ${SPANS.play.join(', ')}만 된다. 나머지에는 듣지 않는다`,
     box({ view: { type: 'string', enum: Object.keys(VIEWS) }, span: { type: 'integer', enum: SPANS.people } }),
     (a) => stats.forAgent({ view: a.view, span: SPANS[a.view] ? a.span : undefined }),
   );

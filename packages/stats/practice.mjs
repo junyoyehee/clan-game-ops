@@ -39,6 +39,9 @@ const STEPS = [
     ['see.b', '연습 볼거리 나', 0.11, null],
     ['trip.new', '연습 새 여행지', 0.004, 0.6, 300],
   ],
+  // 처음 온 날에서 며칠 뒤에 다시 오는 몫과, 며칠 만에 오는 몫
+  back = (n) => 0.42 / n ** 0.55,
+  rest = (n) => (n === 1 ? 0.56 : 0.2 / n ** 1.5),
   KINDS = {
     trip: '여행지',
     arena: '경기',
@@ -79,7 +82,9 @@ function sums(day, today, names, gone = 1) {
   const { age, dau: all, fresh } = one(day, today),
     dau = Math.round(all * gone),
     add = {},
-    put = (k, i, n) => n > 0 && ((add[k] ??= [0, 0, 0, 0])[i] += Math.round(n)),
+    put = (k, i, n) => n > 0 && ((add[k] ??= [0, 0, 0, 0, 0])[i] += Math.round(n)),
+    // 작은 수를 반올림하면 모두 0이 되므로 주사위로 올리거나 내린다
+    drop = (k, n) => put(k, 0, Math.floor(n + dice(day, k))),
     on = dau * (1900 + dice(day, 'on') * 500),
     // 요즘 이레에 밤에 노는 사람이 늘었다고 지어낸다. 눈여겨볼 것이 나오는지 보려는 것이다
     hour = HOURS.map((n, h) => n * (h < 6 && age <= 7 ? 6 : 1) * (0.8 + dice(day, h) * 0.4)),
@@ -87,6 +92,17 @@ function sums(day, today, names, gone = 1) {
   put('come.day', 0, dau);
   put('come.month', 0, dau * Math.max(0.12, 1 - (day % 100) * 0.09));
   put('come.in', 0, dau * 1.9);
+  put('keep.d0', 0, fresh * gone);
+  put('gap.none', 0, fresh * gone);
+  let old = dau - fresh * gone;
+  for (let n = 1; n <= 30; n++) {
+    const came = one(num(ms(day) - n * DAY), today).fresh * gone * back(n);
+    drop(`keep.d${n}`, came);
+    old -= came;
+    drop(`gap.d${n}`, dau * rest(n));
+  }
+  put('keep.old', 0, old);
+  put('gap.more', 0, dau * 0.01);
   put('time.on', 3, on);
   put('time.play', 3, on * (0.62 + dice(day, 'pl') * 0.08));
   hour.forEach((n, h) => put(`hour.h${String(h).padStart(2, '0')}`, 3, (on * n) / sum));
@@ -110,9 +126,15 @@ function sums(day, today, names, gone = 1) {
       put(k, 2, n * 0.97 * (1 - done));
       put(k, 3, n * 0.97 * sec);
     }
+    put(k, 4, Math.min(n, dau * (1 - Math.exp(-n / dau / 1.3))));
   }
-  put('ask.a:yes', 1, dau * 0.3);
-  put('ask.a:no', 1, dau * 0.12);
+  for (const [k, r] of [
+    ['ask.a:yes', 0.3],
+    ['ask.a:no', 0.12],
+  ]) {
+    put(k, 1, dau * r);
+    put(k, 4, dau * r * 0.9);
+  }
   return add;
 }
 export function practice(what, q = {}, { now = Date.now(), names = {} } = {}) {

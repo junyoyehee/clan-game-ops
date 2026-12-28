@@ -76,17 +76,20 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
       (await p.locator('.fakenote').count()) === 1 && !(await wide(p)).length,
       await wide(p),
     );
+    check(`${k}: 글이 아닌 것이 글로 나오지 않는다`, !/\[object|undefined|NaN/.test(await p.textContent('#smain')));
     await shot(p, `s-${k}`);
     if (k === 'people') {
       check('소식의 세로줄이 있다', (await p.locator('.sfig .when').count()) > 0);
       check('모으지 못한 날은 비워 둔다', (await p.locator('.sfig .nothing').count()) > 0);
       check('이달과 지난달을 견준다', /\d+월 들어 .*\d+월에는 모두/.test(await p.textContent('#smain')));
-      check('셀 수 없는 것은 화면에 없다', !/잔존율|서른 날|가운데 사람/.test(await p.textContent('#smain')));
+      check('셀 수 없는 것은 화면에 없다', !/가운데 사람/.test(await p.textContent('#smain')));
+      check('작은 묶음은 몇 명인지로 적는다', /\d+명 가운데 \d+명/.test(await p.textContent('#keeps')));
+      check('이레와 서른 날에 온 사람이 있다', /서른 날에 온 사람의 \d+%/.test(await p.textContent('#smain')));
       await p.locator('.sfig').first().focus();
       await p.keyboard.press('ArrowLeft');
       const tip = await p.locator('.sfig .tip').first().textContent();
       check('화살표로 그날의 값을 짚는다', /월 .*온 사람/.test(tip), tip);
-      await p.evaluate(() => (document.getElementById('smain').scrollTop = 620));
+      await p.evaluate(() => (document.getElementById('smain').scrollTop = 300));
       await shot(p, 's-people2');
       await p.evaluate(() => (document.getElementById('smain').scrollTop = 5000));
       await shot(p, 's-people3');

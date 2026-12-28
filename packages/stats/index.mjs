@@ -44,13 +44,13 @@ const n0 = (x) => (Number.isFinite(x) && x >= 0 ? x : null),
   KEY = /^[a-z0-9]{1,10}\.[a-z0-9_-]{1,24}(:[a-z0-9_-]{1,16})?$/,
   arr = (x) => (Array.isArray(x) ? x : []),
   listOf = (x) => (Array.isArray(x) ? x : (x?.list ?? x?.rows ?? x?.days ?? [])),
-  // 열쇠마다 [열림, 끝남, 건너뜀, 걸린 초]. 통째로 없으면 모으지 않은 것이다
+  // 열쇠마다 [열림, 끝남, 건너뜀, 걸린 초, 그날 처음 한 사람]. 통째로 없으면 모으지 않은 것이다
   cells = (x) =>
     x && typeof x === 'object' && !Array.isArray(x)
       ? Object.fromEntries(
           Object.entries(x)
             .filter(([k, v]) => KEY.test(k) && Array.isArray(v))
-            .map(([k, v]) => [k, [0, 1, 2, 3].map((i) => n0(v[i]) ?? 0)]),
+            .map(([k, v]) => [k, [0, 1, 2, 3, 4].map((i) => n0(v[i]) ?? 0)]),
         )
       : null,
   each = (x, q, f) => {
@@ -71,11 +71,13 @@ const READ = {
   online: (x, q) => each(x, q, (d) => ({ peak: n0(d.peak), avg: n0(d.avg) })),
 };
 // ── 합친 수에서 뜻을 꺼내기 ──
+/** 며칠 뒤에 다시 왔는지 볼 날 */
+export const AGES = [1, 3, 7, 14, 30];
 const at = (add, k, i = 0) => add?.[k]?.[i] ?? 0,
   kindOf = (k) => k.split('.')[0],
   /** 놀 거리가 아닌 종류. 저마다 볼 곳이 따로 있다 */
-  META = ['come', 'time', 'hour', 'dev', 'lang', 'town', 'bad', 'first', 'sad'],
-  WELL = 'come,time,hour,bad,sad,first';
+  META = ['come', 'time', 'hour', 'dev', 'lang', 'town', 'bad', 'first', 'sad', 'keep', 'gap'],
+  WELL = 'come,time,hour,bad,sad,keep';
 /** 하루. 모으지 않은 날은 모두 null이다 */
 const dayOf = ({ day, add }) => {
   const dau = add && at(add, 'come.day'),
@@ -83,7 +85,7 @@ const dayOf = ({ day, add }) => {
   return {
     day,
     dau,
-    fresh: add && at(add, 'first.enter'),
+    fresh: add && at(add, 'keep.d0'),
     came: add && at(add, 'come.in'),
     on: mean('time.on'),
     play: mean('time.play'),
@@ -95,8 +97,60 @@ const pile = (days) => {
   if (!got.length) return null;
   const m = {};
   for (const { add } of got)
-    for (const [k, v] of Object.entries(add)) v.forEach((n, i) => ((m[k] ??= [0, 0, 0, 0])[i] += n));
+    for (const [k, v] of Object.entries(add)) v.forEach((n, i) => ((m[k] ??= [0, 0, 0, 0, 0])[i] += n));
   return { days: got.length, add: m };
+};
+/**
+ * 그날까지 size일 안에 한 번이라도 온 사람. 날마다 온 사람 가운데 그 기간에 처음 온 것만 더하면 겹치지 않는다.
+ * 기간의 첫날에서 k일 지난 날이면 k일보다 오래 쉬었다 온 사람이 그렇다. 모으기 전의 날이 끼면 아직 모른다
+ */
+const rolling = (all, i, size) => {
+  const from = i - size + 1,
+    since = all.findIndex((d) => d.add);
+  if (!all[i].add || since < 0 || from < since) return null;
+  let sum = 0;
+  for (let k = 0; k < size; k++) {
+    const { add } = all[from + k];
+    for (let g = k + 1; g <= 30; g++) sum += at(add, `gap.d${g}`);
+    sum += at(add, 'gap.more') + at(add, 'gap.none');
+  }
+  return sum;
+};
+/** 처음 온 날마다, 꼭 며칠 뒤에 다시 온 사람. 그날이 아직 오지 않았거나 모으지 못했으면 null이다 */
+const cohortsOf = (all) =>
+  all.flatMap(({ day, add }, i) =>
+    !at(add, 'keep.d0')
+      ? []
+      : [
+          {
+            day,
+            size: at(add, 'keep.d0'),
+            kept: Object.fromEntries(AGES.map((n) => [n, all[i + n]?.add ? at(all[i + n].add, `keep.d${n}`) : null])),
+          },
+        ],
+  );
+/** 처음 온 날이 다른 사람들을 모은 잔존율. 아직 그날이 오지 않은 사람은 나누는 수에서도 뺀다 */
+const pooled = (l) =>
+  Object.fromEntries(
+    AGES.map((n) => {
+      const got = l.filter((c) => c.kept[n] !== null);
+      return [
+        n,
+        got.length ? { n: got.reduce((a, c) => a + c.kept[n], 0), of: got.reduce((a, c) => a + c.size, 0) } : null,
+      ];
+    }),
+  );
+/** 며칠 만에 왔나. 세기 전부터 하던 사람과 처음 온 사람은 며칠 만인지 알 수 없어 함께 둔다 */
+const gapsOf = (add) => {
+  const sum = (a, b) =>
+    Array.from({ length: b - a + 1 }, (_, i) => at(add, `gap.d${a + i}`)).reduce((x, y) => x + y, 0);
+  return [
+    ['어제도 왔다', sum(1, 1)],
+    ['2~3일 만에', sum(2, 3)],
+    ['4~7일 만에', sum(4, 7)],
+    ['이레 넘게 쉬고', sum(8, 30) + at(add, 'gap.more')],
+    ['이 기기로는 처음', at(add, 'gap.none')],
+  ].filter(([, n]) => n);
 };
 const HOURS = Array.from({ length: 24 }, (_, h) => `hour.h${String(h).padStart(2, '0')}`);
 /** 이용자와 게임의 건강 */
@@ -152,27 +206,35 @@ export const doneOf = (r) => (r.how === 'both' ? part(r.done, r.done + r.skip, '
 export const timesOf = (r) => (r.how === 'once' ? r.done : r.n);
 export const eachOf = (r) =>
   r.how === 'both' ? (r.done + r.skip ? sayTime(r.sec / (r.done + r.skip)) : '모름') : '세지 않음';
-/** 하루에 온 사람 100명마다 몇 번. 기간의 길이가 달라도 견줄 수 있다 */
-export const per100 = (r, come) => (come ? (timesOf(r) / come) * 100 : null);
-export const sayRate = (n) => (n === null ? '모름' : `${n < 10 ? Math.round(n * 10) / 10 : many(Math.round(n))}번`);
+/** 온 사람 가운데 그 놀이를 한 사람. 날마다 센 사람을 더해 날마다 온 사람의 합으로 나누므로 기간이 달라도 견줄 수 있다 */
+export const reachOf = (r, come) => (r.users === null ? '세지 않음' : part(r.users, come));
+/** 한 사람이 하루에 몇 번 */
+export const eachDay = (r) => {
+  const n = r.users ? timesOf(r) / r.users : null;
+  return n === null ? '세지 않음' : `${n < 10 ? Math.round(n * 10) / 10 : many(Math.round(n))}번`;
+};
 export const percent = (r) => (r === null || r === undefined ? '모름' : `${Math.round(r * 100)}%`);
 /** 놀 거리마다의 줄 */
 const rowsOf = (add) => {
   const rows = new Map(),
     row = (key) => {
-      if (!rows.has(key)) rows.set(key, { key, n: 0, done: 0, skip: 0, sec: 0, answers: [], bare: true });
+      if (!rows.has(key)) rows.set(key, { key, n: 0, done: 0, skip: 0, sec: 0, users: null, answers: [], bare: true });
       return rows.get(key);
     };
-  for (const [k, [n, done, skip, sec]] of Object.entries(add)) {
+  for (const [k, [n, done, skip, sec, users]] of Object.entries(add)) {
     if (META.includes(kindOf(k))) continue;
     const [base, answer] = k.split(':');
-    if (answer) row(base).answers.push({ key: k, answer, n: done || n });
-    else Object.assign(row(base), { n, done, skip, sec, bare: false });
+    if (answer) row(base).answers.push({ key: k, answer, n: done || n, users });
+    else Object.assign(row(base), { n, done, skip, sec, users, bare: false });
   }
   const l = [...rows.values()];
-  // 물음은 고른 답만 온다. 답을 모두 더하면 물음에 답한 횟수이다
+  // 물음은 고른 답만 온다. 답을 모두 더하면 물음에 답한 횟수이다.
+  // 사람은 답마다 세므로 더하면 하루에 두 답을 고른 사람이 두 번 들어간다. 답이 하나일 때만 안다
   for (const r of l) {
-    if (r.bare) r.done = r.answers.reduce((a, b) => a + b.n, 0);
+    if (r.bare) {
+      r.done = r.answers.reduce((a, b) => a + b.n, 0);
+      if (r.answers.length === 1) r.users = r.answers[0].users;
+    }
     delete r.bare;
     r.answers.sort((a, b) => b.n - a.n);
   }
@@ -280,16 +342,33 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
         to = addDays(today, -1),
         first = Math.floor(to / 100) * 100 + 1, // 어제가 든 달의 첫날
         before = Math.floor(addDays(first, -1) / 100) * 100 + 1,
-        [sums, online, come] = await Promise.all([
-          read('sums', { from, to, kind: 'come,time,hour,dev,lang,first' }),
+        // 서른 날에 온 사람을 세려면 앞의 날도 있어야 한다. 서버는 한 번에 92일까지 주므로 나누어 묻는다
+        start = Math.min(addDays(from, -29), before),
+        cut = addDays(to, -89),
+        ask = (from, to) => read('sums', { from, to, kind: 'come,time,hour,dev,lang,first,keep,gap' }),
+        [online, ...parts] = await Promise.all([
           read('online', { from, to }),
-          read('sums', { from: before, to, kind: 'come' }),
+          ...(start < cut ? [ask(start, addDays(cut, -1))] : []),
+          ask(start < cut ? cut : start, to),
         ]),
+        all = parts.every((l) => l) ? parts.flat() : null,
+        sums = all?.slice(-span),
+        come = all?.filter((d) => d.day >= before),
+        cohorts = all && cohortsOf(all), // 서른 날 뒤까지 보려면 고른 기간보다 앞에 온 사람도 있어야 한다
         p = pile(sums);
       return {
         span,
         days:
-          sums?.map((d, i) => ({ ...dayOf(d), peak: online?.[i].peak ?? null, avg: online?.[i].avg ?? null })) ?? null,
+          sums?.map((d, i) => ({
+            ...dayOf(d),
+            wau: rolling(all, all.length - span + i, 7),
+            mau: rolling(all, all.length - span + i, 30),
+            peak: online?.[i].peak ?? null,
+            avg: online?.[i].avg ?? null,
+          })) ?? null,
+        cohorts,
+        kept: cohorts && pooled(cohorts),
+        gaps: p && gapsOf(p.add),
         month: come && { now: grow(come.filter((d) => d.day >= first)), was: grow(come.filter((d) => d.day < first)) },
         first: p && binsOf(p.add, 'first').map(([key, n]) => ({ key, n })),
         // 그 시간에 켜 둔 사람의 평균. 본 초를 모두 더해 한 시간으로 나눈다
@@ -381,7 +460,7 @@ export function watch({ live, yesterday, before, week, prior, today, at: now }) 
     add('warn', `슬픈 장면 바로 뒤에 나간 비율이 ${percent(b.n / b.of)}에서 ${percent(a.n / a.of)}로 늘었다`, 'health');
   for (const [k, t] of [
     ['dau', '온 사람'],
-    ['fresh', '새로 시작한 사람'],
+    ['fresh', '새로 온 사람'],
   ])
     if (yesterday && before && differs(yesterday[k], before[k]))
       add(
@@ -403,7 +482,7 @@ export function brief(v) {
       화면: VIEWS[v.view],
       언제까지: v.upto === null ? '모름' : `${sayDay(dayAt(v.upto))} ${clock(v.upto)}`,
       '세는 법':
-        '사람은 기기로 센다. 두 기기를 쓰면 둘이다. 누가 다시 왔는지(잔존율)와 놀이마다 몇 사람이 했는지는 세지 않는다',
+        '사람은 기기로 센다. 두 기기를 쓰면 둘이고, 브라우저 자료를 지우면 새 사람이 된다. 한 사람마다의 흐름과 가운데 값은 없다',
       ...(v.closed.length ? { '아직 열리지 않은 것': v.closed } : {}),
     },
     name = (k) => v.names.play[k] ?? k,
@@ -414,7 +493,8 @@ export function brief(v) {
           ? { 숫자: '아직 모으지 않았다' }
           : {
               '온 사람': d.dau,
-              '새로 시작한 사람': d.fresh,
+              '새로 온 사람': d.fresh,
+              ...(d.wau === undefined ? {} : { '이레 안에 온 사람': d.wau, '서른 날 안에 온 사람': d.mau }),
               '들어온 횟수': d.came,
               '한 사람이 켜 둔 시간(평균)': sayTime(d.on),
               '한 사람이 손을 댄 시간(평균)': sayTime(d.play),
@@ -436,7 +516,7 @@ export function brief(v) {
         지금: {
           '켜 둔 사람': v.live.online,
           '오늘 온 사람(지금까지)': v.live.dau,
-          '오늘 새로 시작한 사람(지금까지)': v.live.fresh,
+          '오늘 새로 온 사람(지금까지)': v.live.fresh,
           '오늘 최고 동접': v.live.peak?.n ?? null,
         },
         어제: day(v.yesterday),
@@ -447,6 +527,12 @@ export function brief(v) {
       }),
       people: () => ({
         날마다: v.days?.map(day),
+        '잔존율(처음 온 사람이 꼭 며칠 뒤에 다시 온 비율)': v.kept
+          ? Object.fromEntries(
+              Object.entries(v.kept).map(([n, k]) => [`${n}일 뒤`, k ? part(k.n, k.of) : '아직 모른다']),
+            )
+          : '모름',
+        '며칠 만에 왔나': v.gaps?.map(([t, n]) => `${t}: ${n}`),
         '이달 들어 온 사람': v.month?.now.list.findLast((d) => d.n !== null)?.n ?? null,
         '지난달에 온 사람': v.month?.was.list.findLast((d) => d.n !== null)?.n ?? null,
         ...(v.month && !(v.month.now.whole && v.month.was.whole)
@@ -459,7 +545,8 @@ export function brief(v) {
         '놀 거리': v.rows?.slice(0, 40).map((r) => ({
           이름: name(r.key),
           횟수: timesOf(r),
-          '하루에 온 사람 100명마다(늦게 열리는 놀이는 낮게 나온다)': sayRate(per100(r, v.come)),
+          '온 사람 가운데 한 비율(늦게 열리는 놀이는 낮게 나온다)': reachOf(r, v.come),
+          '한 사람이 하루에': eachDay(r),
           '끝까지 간 비율': doneOf(r),
           '한 번에 걸린 시간(평균)': eachOf(r),
         })),
