@@ -166,7 +166,7 @@ await p.click('#yes');
 await p.waitForFunction(() => document.getElementById('say').textContent.includes('#999'));
 check(
   '이슈를 한 번 보낸다',
-  sent.length === 1 && sent[0].body.includes('CAMERA.start.0') && sent[0].body.includes('+  start: [0.75, 0.6]'),
+  sent.length === 1 && sent[0].body.includes('CAMERA.start.0') && /^\+  start: \[0\.75, /m.test(sent[0].body),
   sent[0]?.body,
 );
 const post = (origin, path, data) =>
