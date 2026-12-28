@@ -61,7 +61,7 @@ export async function openBuilt(c, opt, begin = start) {
     if (e.code === 'EADDRINUSE')
       throw new Stop(`포트 ${e.port}을 다른 프로그램이 쓰고 있다. 그 프로그램을 끄고 다시 해 본다`);
     if (!/^[0-9a-f]{40}$/.test(good ?? '')) throw new Stop(`게임을 열지 못했다: ${e.message.slice(0, 300)}`);
-    return { s: await once({ ...c, ref: good }), old: true };
+    return { s: await once({ ...c, ref: good, want: c.ref }), old: true };
   }
 }
 /** 이미 켜 둔 작업대가 있는가 */

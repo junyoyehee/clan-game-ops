@@ -1,0 +1,176 @@
+/* 「버전」: 머리글의 버전 단추, 왼쪽은 지금 쓰는 판, 오른쪽은 달라진 것 */
+#ver {
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 8px;
+  color: var(--dim);
+}
+#ver[hidden] {
+  display: none;
+}
+#ver .badge {
+  min-height: 18px;
+}
+#vtab {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+#vtab[hidden] {
+  display: none;
+}
+#vside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 16px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--pan2);
+}
+#vside p {
+  margin: 0;
+}
+#vside .box p {
+  margin-top: 6px;
+}
+.vnow {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.vacts {
+  display: grid;
+  gap: 8px;
+}
+.vacts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#vmain {
+  overflow: auto;
+  padding: 18px 28px 40px;
+}
+#vmain > * {
+  max-width: 860px;
+  margin-inline: auto;
+}
+.vtop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-right: 32px;
+}
+.vtop h1 {
+  flex: 1;
+  margin: 0;
+}
+.vkinds {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+.vone {
+  margin-top: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-big);
+}
+.vone.now {
+  border: 2px solid var(--good);
+}
+.vone header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.vone h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.vone time {
+  margin-left: auto;
+  color: var(--dim);
+}
+.vone ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vone li {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.vone li .badge {
+  justify-self: start;
+}
+.vgo {
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-small);
+}
+@media (max-width: 760px) {
+  /* 좁은 화면의 머리글에는 그림만 두고, 새것이 있으면 색으로 알린다 */
+  #ver {
+    padding: 0 4px;
+  }
+  #ver span {
+    display: none;
+  }
+  #ver.news {
+    color: var(--warn);
+  }
+  #vtab {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+  #vmain {
+    overflow: visible;
+    padding: 14px;
+  }
+  .vone li {
+    grid-template-columns: 1fr;
+  }
+}
+.vone li.plain {
+  grid-template-columns: 1fr;
+}
+.vone code {
+  color: var(--dim);
+}
+#vside .pairs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+#vside .pairs > div {
+  display: flex;
+  justify-content: space-between;
+}
+#vside .box button {
+  margin-top: 8px;
+}
+/* 글자는 읽어 주는 이름으로만 남긴다 */
+@media (max-width: 760px) {
+  #power {
+    width: 34px;
+    padding: 0 9px;
+    overflow: hidden;
+    justify-content: flex-start;
+    color: transparent;
+  }
+  #power .i {
+    flex: none;
+    color: var(--ink);
+  }
+}

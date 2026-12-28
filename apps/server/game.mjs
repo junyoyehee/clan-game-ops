@@ -9,7 +9,7 @@ import { unpack } from './unpack.mjs';
 const exec = promisify(execFile),
   big = { maxBuffer: 64e6 };
 // 게임 코드를 돌릴 때는 그 폴더만 읽고 dist에만 쓰게 하고, 이 컴퓨터의 환경 변수(열쇠)를 넘기지 않는다
-const caged = (dir, args) =>
+export const caged = (dir, args) =>
   exec(process.execPath, ['--permission', `--allow-fs-read=${dir}`, `--allow-fs-write=${join(dir, 'dist')}`, ...args], {
     cwd: dir,
     env: { SystemRoot: process.env.SystemRoot ?? '' },

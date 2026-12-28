@@ -11,6 +11,8 @@ import { openCatalog } from './catalog.mjs';
 import { learnWeather } from '../../packages/gm/index.mjs';
 import { openGm } from './gm.mjs';
 import { openKnow } from './know.mjs';
+import { openVersion } from './version.mjs';
+import { openGameVersion } from './game-version.mjs';
 import { answer, openTeam } from './team.mjs';
 import { openClaude } from '../../packages/agents/claude.mjs';
 import { openCodex } from '../../packages/agents/codex.mjs';
@@ -23,18 +25,48 @@ import { PAGES } from '../studio/files.mjs';
 import { openService, ServiceError, takeKey } from '../../packages/service/index.mjs';
 import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
 const HOST = '127.0.0.1';
-export async function start(
-  c = config(),
-  { send = sendIssue, engine = null, engines = null, service = openService(takeKey()) } = {},
+/** 작업대를 연다. 새 게임을 받으면 같은 주소에서 다시 열고, 열리지 않으면 쓰던 게임으로 돌아온다 */
+export async function start(c = config(), { service = openService(takeKey()), ...opt } = {}) {
+  const want = c.want ?? c.ref;
+  let cur;
+  const swap = async (to) => {
+    const at = { ...c, want, port: +new URL(cur.studio).port, gamePort: +new URL(cur.play).port },
+      old = cur.game.commit;
+    await cur.close();
+    try {
+      cur = await open({ ...at, ref: want }, { ...opt, service, swap, tried: { to, ok: true } });
+      const r = await fetch(cur.play, { signal: AbortSignal.timeout(180000) });
+      await r.arrayBuffer();
+      if (!r.ok) {
+        await cur.close();
+        throw new Error('새 게임이 열리지 않는다');
+      }
+    } catch (e) {
+      console.error(`새 게임을 열지 못해 쓰던 게임으로 돌아간다: ${e.message}`);
+      cur = await open({ ...at, ref: old }, { ...opt, service, swap, tried: { to, ok: false } });
+    }
+  };
+  cur = await open(c, { ...opt, service, swap });
+  return Object.defineProperties(
+    {},
+    Object.fromEntries(Object.keys(cur).map((k) => [k, { enumerable: true, get: () => cur[k] }])),
+  );
+}
+async function open(
+  c,
+  { send = sendIssue, find, engine = null, engines = null, service, swap, tried = null, live = service.version },
 ) {
   const game = await openGame(c),
     cat = await openCatalog(game, c.work),
+    version = await openVersion({ root: ROOT, work: c.work, find }),
+    plays = await openGameVersion({ c, game, live }),
     know = await openKnow(join(c.work, 'know')),
     draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat);
   learnWeather(cat.weather);
   let html = null,
     builtKey = null,
-    sending = false;
+    sending = false,
+    changing = false;
   const built = async () => {
     const key = draft.key();
     if (key !== builtKey) {
@@ -160,6 +192,12 @@ export async function start(
           engines: ready,
           own: Object.fromEntries(ENGINES.map((k) => [k, join(c.work, 'home', k)])),
         });
+      if (path === '/api/version')
+        return json(r, 200, {
+          ...version.state(),
+          game: { ...plays.state(), tried },
+          engines: Object.fromEntries(ENGINES.map((k) => [k, ready[k].version])),
+        });
       if (path === '/api/help') return json(r, 200, cat.help ?? {});
       if (path === '/api/issue') return json(r, 200, await issue());
       if (path === '/api/live') {
@@ -218,6 +256,29 @@ export async function start(
         past: () => service.past(m ?? {}),
       }[path.slice(13)];
       return act ? json(r, 200, await act()) : json(r, 404, { why: '없다' });
+    }
+    if (path === '/api/version/look') return json(r, 200, await version.look());
+    if (path === '/api/version/auto') return json(r, 200, await version.auto(m?.on === true));
+    if (path === '/api/version/game/look') return json(r, 200, { game: { ...(await plays.look()), tried } });
+    // 새 게임으로 바꾸기. 먼저 옆에서 지어 보고, 되면 답한 뒤에 다시 연다
+    if (path === '/api/version/game/take') {
+      const to = plays.state().next?.to;
+      if (!to || m?.to !== to) throw new Refused('새 게임을 다시 살핀 뒤에 한다');
+      if (team.working()) throw new Refused('운영팀이 일하는 중이다. 끝나거나 멈춘 뒤에 바꾼다');
+      if (sending || changing) throw new Refused('다른 일이 끝난 뒤에 한다');
+      changing = true;
+      try {
+        const x = await openGame({ ...c, ref: to });
+        await openCatalog(x, c.work);
+        await x.build({});
+      } catch (e) {
+        console.error(e);
+        changing = false;
+        throw new Refused('새 게임이 지어지지 않아 쓰던 게임을 그대로 쓴다');
+      }
+      json(r, 200, { to });
+      setTimeout(() => swap(to).catch((e) => (console.error(e), process.exit(1))), 100);
+      return;
     }
     // 지식. 앉은 사람이 쓴 글이고 에이전트에게는 주지 않는다
     if (path.startsWith('/api/know/')) {

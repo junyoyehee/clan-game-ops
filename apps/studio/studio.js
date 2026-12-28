@@ -9,6 +9,7 @@ import { S } from './store.js';
 import { drawTeam, startFlow } from './team.js';
 import { face, placeTools } from './tools.js';
 import { openHomes } from './homes.js';
+import { openVersion, startVersion } from './version.js';
 import { openKnow, themeKnow } from './know.js';
 import { skies, tune } from './values.js';
 
@@ -19,7 +20,8 @@ function setTab(k) {
   $('ttab').hidden = k !== 'tune';
   $('htab').hidden = k !== 'homes';
   $('ktab').hidden = k !== 'know';
-  const over = ['tune', 'homes', 'know'].includes(k); // 게임을 덮는 큰 판
+  $('vtab').hidden = k !== 'version';
+  const over = ['tune', 'homes', 'know', 'version'].includes(k); // 게임을 덮는 큰 판
   for (const e of ['gametab', 'teamtab', 'dock', 'below']) $(e).inert = over;
   document.body.classList.toggle('over', over);
   $('gundo').hidden = $('gredo').hidden = over;
@@ -32,6 +34,7 @@ function setTab(k) {
   $('where').hidden = k === 'team';
   if (k === 'homes') openHomes();
   if (k === 'know') openKnow();
+  if (k === 'version') openVersion();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => {
   b.onclick = () => setTab(b.dataset.tab);
@@ -128,6 +131,7 @@ api('/api/state').then(
     for (const k of ['homes', 'know']) document.querySelector(`[data-tab=${k}]`).hidden = !!S.st.page;
     document.querySelector('[data-panel=sky]').hidden = !skies().length;
     placeTools();
+    startVersion(setTab);
     setTab('game');
     reload();
     api('/api/help').then(tune.learn, (e) => say(e.message));

@@ -30,7 +30,7 @@ foreach ($n in 'side', 'small') {
 # 5. compile
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 is missing: https://jrsoftware.org/isdl.php' }
-$ver = (git log -1 --format=%cd --date=format:%Y.%m.%d).Trim()
+$ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
 & $iscc /Q "/DOpsFiles=$files" "/DOpsVer=$ver" "$PSScriptRoot\ops.iss"
 if ($LASTEXITCODE) { throw 'ISCC failed' }
 Get-Item "$dist\ClanGameOps-Setup.exe" | Select-Object Name, Length

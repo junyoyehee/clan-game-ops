@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { config, ROOT } from '../server/config.mjs';
 import { openGame } from '../server/game.mjs';
+import { openGameVersion } from '../server/game-version.mjs';
 import { openSources } from '../server/catalog.mjs';
 import { makeCatalog } from '../../packages/schema/make.mjs';
 import { CSS, FONTS, SHARED, UI } from '../studio/files.mjs';
@@ -32,9 +33,10 @@ await put(
     ['e.origin !== STUDIO || ', ''],
   ),
 );
+const { next, open, ...played } = (await openGameVersion({ c, game })).state();
 await put(
   'seed.js',
-  `export const SEED = ${JSON.stringify({ ref: game.ref, commit: game.commit, save: game.save, repo: c.repo, ...files })};\n`,
+  `export const SEED = ${JSON.stringify({ ref: game.ref, commit: game.commit, save: game.save, repo: c.repo, versions: JSON.parse(await read('packages/versions/list.json')), played, ...files })};\n`,
 );
 await put('refused.js', 'export class Refused extends Error {}\n');
 await put('disk.js', await read('apps/page/disk.js'));

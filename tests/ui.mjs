@@ -644,6 +644,31 @@ await shot('13-light');
     await up();
   }
 }
+// 버전: 지금 쓰는 판을 늘 보이고, 운영툴과 게임에서 달라진 것을 본다. 살피기는 누르지 않는다(바깥에 묻는다)
+{
+  const own = JSON.parse(readFileSync(new URL('../packages/versions/list.json', import.meta.url))),
+    now = own[0].v;
+  check('버전이 늘 보인다', (await p.textContent('#ver')).includes(`v${now}`));
+  await p.click('#ver');
+  check('누르면 달라진 것이 나온다', (await p.locator('.vone').count()) === own.length);
+  check('지금 쓰는 버전을 알린다', (await p.locator('.vone.now').getAttribute('data-v')) === now);
+  await shot('v1-ops');
+  await p.click('[data-kind=fix]');
+  check(
+    '갈래로 고른다',
+    (await p.locator('.vone li').count()) === own.flatMap((v) => v.items).filter((i) => i.kind === 'fix').length,
+  );
+  await p.click('[data-kind=""]');
+  await p.fill('#vfind', '선물 보따리');
+  check('말로 찾는다', (await p.locator('.vone').count()) === 1);
+  await p.click('[data-which=game]');
+  check('게임의 판이 보인다', (await p.textContent('#vside')).includes(s.game.commit.slice(0, 7)));
+  await shot('v2-game');
+  await p.click('[data-kind=log]');
+  check('게임의 작업 기록이 보인다', (await p.locator('.vone li').count()) > 0);
+  await p.keyboard.press('Escape');
+  check('버전 창도 Esc로 닫는다', !(await p.isVisible('#vtab')));
+}
 // 큰 창과 팝업
 {
   await p.click('[data-tab=game]');

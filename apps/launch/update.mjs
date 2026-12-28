@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { boxEnv } from '../../packages/agents/run.mjs';
+import { refuseList } from '../../packages/versions/index.mjs';
 import { unpack } from '../server/unpack.mjs';
 export const REPO = 'junyoyehee/clan-game-ops';
 const SHA = /^[0-9a-f]{40}$/,
@@ -38,6 +39,14 @@ export async function newest(now, get = fetch) {
   if (!to || to === now) return null;
   if (now && (await ask(`compare/${now}...${to}`)).status !== 'ahead') return null;
   return to;
+}
+/** 그 판에 적힌 버전의 목록. 자료로만 읽는다 */
+export async function notesOf(sha, get = fetch) {
+  if (!SHA.test(sha)) throw new Error('판의 이름이 아니다');
+  const r = await get(`https://raw.githubusercontent.com/${REPO}/${sha}/packages/versions/list.json`, {
+    signal: AbortSignal.timeout(6000),
+  });
+  return r.ok ? refuseList(await r.json()) : [];
 }
 const run = (bin, args, { cwd, env, ms = 300000, shell = false }) =>
   new Promise((ok, no) =>

@@ -92,6 +92,17 @@ export function openService(
               ? '진짜 게임이 이 기능을 아직 열지 않았다. 게임이 먼저 나가고 선물은 뒤에 나갈 수 있다'
               : `진짜 게임이 거절했다 (${code})`,
     );
+  /** 공개된 게임이 스스로 알리는 판의 지문. 누구나 읽는 것이라 열쇠를 보내지 않는다 */
+  async function version() {
+    if (!origin) return null;
+    try {
+      const r = await fetch(origin + '/api/version', { redirect: 'error', signal: AbortSignal.timeout(wait) }),
+        v = r.ok ? (await r.json())?.version : null;
+      return /^[0-9a-f]{24}$/.test(v) ? v : null;
+    } catch {
+      return null;
+    }
+  }
   /** 이름으로 받을 곳을 끝까지 찾는다 */
   async function find({ by, name } = {}) {
     if (
@@ -351,6 +362,7 @@ export function openService(
   }
   return {
     state: () => ({ on: !why, why, host }),
+    version,
     find,
     ready,
     send,
