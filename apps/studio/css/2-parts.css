@@ -241,7 +241,7 @@ main:has(> #bench > :is(#tools[hidden], .full)) > :is(.window, .sheet) {
   background: var(--bg);
   text-align: center;
 }
-#gone svg {
+#gone > div > svg {
   width: var(--h);
   height: var(--h);
 }

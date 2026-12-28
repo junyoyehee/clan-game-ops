@@ -123,9 +123,23 @@ const black = ps(
 );
 assert.equal(black, '');
 console.log('합격   검은 창 없이 운영툴의 창만 뜬다');
-// 처음 설정을 하던 탭도 떠 있어, 창마다 닫는다. 그 탭은 새로 켠 것에 붙지 않는다
-const shutAll = () => ps(`${window1} | ForEach-Object { [void]$_.CloseMainWindow() }`);
-await until(async () => (await down()) || (shutAll(), false), '창을 닫으면 꺼지기');
+// 붙어 있는 것과 뜬 창. 막혔을 때 무엇 때문인지 말한다
+const who = () =>
+  ps(
+    'Get-NetTCPConnection -LocalPort 5170 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.State) $($_.RemotePort)" }; Get-NetTCPConnection -RemotePort 5170 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.State) $($_.LocalPort) $((Get-Process -Id $_.OwningProcess).ProcessName)" }; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" }',
+  );
+console.log(who());
+let tries = 0;
+try {
+  await until(async () => {
+    if (await down()) return true;
+    if (tries++ % 20 === 0) ps(`${window1} | ForEach-Object { [void]$_.CloseMainWindow() }`); // 창마다 하나씩
+    return false;
+  }, '창을 닫으면 꺼지기');
+} catch (e) {
+  console.log(who());
+  throw e;
+}
 console.log('합격   창을 닫으면 운영툴도 꺼진다');
 icon();
 await until(up, '다시 켜기');

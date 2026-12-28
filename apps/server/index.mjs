@@ -96,7 +96,7 @@ async function open(
   let studio, play;
   // 서버에서 화면으로 흐르는 소식(SSE). 시험 마을은 가장 나중에 연 화면 하나에만 시킨다
   const pages = [];
-  let seen = Date.now() + 5 * 60000; // 처음에는 창이 뜰 때까지 넉넉히 기다린다
+  let seen = Date.now() + 90000; // 처음에는 창이 뜰 때까지 넉넉히 기다린다
   const push = (r, type, x) => r.write(`event: ${type}\ndata: ${JSON.stringify(x)}\n\n`),
     tell = (type, x) => pages.forEach((r) => push(r, type, x));
   const gm = await openGm(
