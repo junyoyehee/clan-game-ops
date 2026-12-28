@@ -3,6 +3,7 @@
 import { BY, sayItem } from '/gifts.mjs';
 import { $, api, btn, h, say } from './dom.js';
 import { toGame } from './game.js';
+import { drawPlace } from './look.js';
 import { S } from './store.js';
 const TABS = { sum: '한눈에', town: '살림과 건물', folk: '주민', news: '선물과 소식', raw: '원본과 이력' },
   LIMIT = { warn: '경고', alone: '함께 놀기 막기', out: '접속 막기', ever: '계속 막기' },
@@ -69,12 +70,16 @@ async function find() {
 async function open(id) {
   const my = ++turn;
   Object.assign(st, { home: null, sheet: null, past: null, q: '', all: false });
+  S.home = null;
+  drawPlace();
   $('hmain').replaceChildren(dim('여는 중이다…'));
   try {
     const home = await api('/api/service/village', { id });
     const sheet = await ask(home.save);
     if (my !== turn) return;
     Object.assign(st, { home, sheet });
+    S.home = { id: home.id, tribe: home.tribe, god: home.god, online: home.online };
+    drawPlace();
     say('마을을 열었다');
   } catch (e) {
     if (my === turn) $('hmain').replaceChildren(dim(e.message));
@@ -341,7 +346,7 @@ function body() {
     ...(need
       ? [
           dim(
-            '게임이 이 저장본을 풀지 못했다. 「게임」 탭의 게임이 떠 있는지 보고 다시 연다. 「원본과 이력」에서는 볼 수 있다',
+            '게임이 이 저장본을 풀지 못했다. 위의 단추로 게임을 껐으면 켜고 다시 연다. 「원본과 이력」에서는 볼 수 있다',
           ),
         ]
       : PART[st.tab](st).filter(Boolean)),
@@ -385,7 +390,7 @@ function main() {
 export function openHomes() {
   if (S.st.service?.on) {
     document.body.classList.add('realgame');
-    $('place').textContent = '진짜 게임의 자료';
+    drawPlace();
   }
   if ($('hside').children.length) return;
   const s = S.st.service;

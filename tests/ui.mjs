@@ -564,6 +564,41 @@ await shot('13-light');
     await up();
   }
 }
+// 게임 끄기와 켜기
+{
+  await p.click('[data-tab=game]');
+  check(
+    '어느 서버의 누구 마을인지 위에 보인다',
+    /시험 마을 \(이 컴퓨터\) · \S+/.test(await p.textContent('#place')),
+    await p.textContent('#place'),
+  );
+  const save = () => JSON.stringify([s.gm.world().save.people, s.gm.world().off, s.gm.state().event]),
+    had = save(),
+    blank = () => p.waitForFunction(() => document.getElementById('game').src === 'about:blank');
+  await p.click('#power');
+  await blank();
+  check('게임을 끄면 게임이 내려간다', (await p.isVisible('#wake')) && !(await p.isVisible('#frame')));
+  await shot('o1-off');
+  await p.click('[data-panel=gm]');
+  await p.click('[data-wx=rain]');
+  await p.waitForFunction(() => document.getElementById('say').textContent.includes('게임을 꺼 두었다'));
+  check('꺼 둔 동안의 명령은 까닭을 말하고 마을을 두고 간다', save() === had);
+  await p.click('[data-size=tall]');
+  await p.waitForTimeout(300);
+  check('크기를 바꾸어도 꺼진 채이다', await p.evaluate(() => document.getElementById('game').src === 'about:blank'));
+  await p.click('[data-size=wide]');
+  await p.click('[data-tab=tune]');
+  check('다른 탭에서도 켤 수 있다', await p.isVisible('#power'));
+  await p.click('[data-tab=game]');
+  await p.click('#wake');
+  await up();
+  check('다시 켜면 그 마을이다', save() === had);
+  await p.click('#power');
+  await p.click('#power');
+  await up();
+  await p.waitForTimeout(800);
+  check('껐다가 바로 켜도 켜진 채이다', await p.evaluate(() => document.getElementById('game').src !== 'about:blank'));
+}
 // 오른쪽 판의 폭
 {
   await p.setViewportSize({ width: 1440, height: 900 });

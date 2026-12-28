@@ -1,7 +1,7 @@
 // 작업대의 틀: 탭, 단추, 밝기. 모든 것이 여기서 시작한다
 import { learnWeather } from '/gm.mjs';
 import { $, api, kept, say } from './dom.js';
-import { reload, run, setSize } from './game.js';
+import { power, reload, run, setSize } from './game.js';
 import { setPanel } from './panels.js';
 import './side.js';
 import { S } from './store.js';
@@ -35,6 +35,8 @@ document.querySelectorAll('[data-panel]').forEach((b) => {
 document.querySelectorAll('[data-size]').forEach((b) => {
   b.onclick = () => setSize(b.dataset.size);
 });
+$('power').onclick = () => power(S.off);
+$('wake').onclick = () => power(true);
 $('gundo').onclick = () => run({ type: 'undo' }, '되돌렸다');
 $('gredo').onclick = () => run({ type: 'redo' }, '다시 했다');
 const hide = () => {

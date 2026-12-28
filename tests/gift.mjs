@@ -349,13 +349,19 @@ check(
   check(
     '진짜 게임의 자료라고 말한다',
     (await p.textContent('#hside')).includes('진짜 게임의 자료다') &&
-      (await p.textContent('#place')) === '진짜 게임의 자료',
+      /^진짜 게임 \(.+\)$/.test(await p.textContent('#place')),
   );
   await p.fill('#hname', '솔방울');
   await p.press('#hname', 'Enter');
   await says('2곳을 찾았다');
   await p.click(`[data-home="${id(250)}"]`);
   await says('마을을 열었다');
+  const whose = await p.textContent('#place');
+  check(
+    '어느 서버의 누구 마을인지 위에 보인다',
+    whose.startsWith('진짜 게임 (') && whose.includes(id(250).slice(0, 8)) && /접속/.test(whose),
+    whose,
+  );
   const sum = await text();
   check(
     '한눈에: 이름, 때, 사람 수, 접속, 제한',
@@ -393,6 +399,7 @@ check(
   const seen = f.calls.filter((c) => c.path === `village/${id(250)}`).length;
   await p.click('[data-tab=game]');
   await p.click('[data-tab=homes]');
+  check('돌아와도 누구 마을인지 보인다', (await p.textContent('#place')) === whose);
   check('탭을 오가도 저절로 다시 읽지 않는다', f.calls.filter((c) => c.path === `village/${id(250)}`).length === seen);
 }
 const files = [],

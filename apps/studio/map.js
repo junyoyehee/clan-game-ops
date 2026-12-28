@@ -737,7 +737,15 @@ export function drawMap(force) {
   if (!box || S.tab !== 'game') return fit();
   if (!kit()) {
     box.replaceChildren(
-      h('p', { class: 'dim' }, S.ready ? '이 판의 게임에는 맵을 입힐 길이 없다.' : '게임이 뜨는 중이다.'),
+      h(
+        'p',
+        { class: 'dim' },
+        S.ready
+          ? '이 판의 게임에는 맵을 입힐 길이 없다.'
+          : S.off
+            ? '게임을 꺼 두었다. 켜면 나온다.'
+            : '게임이 뜨는 중이다.',
+      ),
     );
     return fit();
   }

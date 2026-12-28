@@ -358,3 +358,16 @@ body.bare main {
     overflow: visible;
   }
 }
+#place {
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#offnote {
+  position: absolute;
+  text-align: center;
+}
+#offnote[hidden] {
+  display: none;
+}

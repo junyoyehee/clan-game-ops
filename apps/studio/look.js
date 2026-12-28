@@ -9,13 +9,24 @@ import { drawMap } from './map.js';
 import { gift } from './panels.js';
 import { S, events, notices } from './store.js';
 
+// 지금 보는 것이 어느 서버의 누구 마을인지 늘 보인다. 진짜 이용자의 것은 붉게 보인다
+export function drawPlace() {
+  const l = S.gm?.look,
+    v = S.tab === 'homes' && S.home;
+  let t;
+  if (v)
+    t = `진짜 게임 (${S.st.service.host}) · ${v.tribe || '이름 없는 부족'} · 신 ${v.god} · 번호 ${v.id.slice(0, 8)} · ${v.online ? '접속 중' : '접속하지 않음'}`;
+  else if (document.body.classList.contains('realgame')) t = `진짜 게임 (${S.st.service.host})`;
+  else
+    t = ['시험 마을 (이 컴퓨터)', l?.names?.tribe, l?.dated && `${day(l.now)}로 보는 중`].filter(Boolean).join(' · ');
+  $('place').textContent = $('place').title = t;
+}
 export function drawGm() {
   const l = S.gm?.look;
   $('gundo').disabled = !S.gm?.canUndo;
   $('gredo').disabled = !S.gm?.canRedo;
   $('gundo').title = S.gm?.canUndo ? `되돌릴 것: ${S.gm.canUndo}` : '';
-  if (!document.body.classList.contains('realgame'))
-    $('place').textContent = l?.dated ? `시험 마을 · ${day(l.now)}로 보는 중` : '시험 마을';
+  drawPlace();
   $('place').classList.toggle('dated', !!l?.dated);
   $('frame').classList.toggle('dated', !!l?.dated);
   // 답하지 않은 카드는 마을을 가린다. 어느 판에서든 바로 치울 수 있게 맨 위에 둔다

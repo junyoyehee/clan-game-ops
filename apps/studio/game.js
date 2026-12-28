@@ -21,7 +21,22 @@ export function fit() {
 export function reload() {
   S.ready = false;
   fit();
+  if (S.off) return; // 켤 때 새로 읽는다
   $('game').src = S.st.page ?? `${S.st.game}/?t=${Date.now()}`;
+}
+// 끄면 가리기만 하지 않고 게임을 내린다. 방금 논 것은 다리가 0.4초 뒤에 알려 오므로 그만큼 기다렸다 내린다
+export function power(on) {
+  S.off = !on;
+  $('power').textContent = on ? '게임 끄기' : '게임 켜기';
+  $('frame').style.visibility = on ? '' : 'hidden'; // 크기를 0으로 만들면 게임의 그림이 깨진다
+  $('offnote').hidden = on;
+  if (on) reload();
+  else {
+    S.ready = false;
+    setTimeout(() => S.off && ($('game').src = 'about:blank'), 600);
+  }
+  drawGm();
+  say(on ? '게임을 켜는 중이다' : '게임을 껐다');
 }
 export const toGame = (m) => $('game').contentWindow.postMessage({ tag: TAG, ...m }, S.st.page ? '*' : S.st.game),
   of = (id) => S.st.values.find((v) => v.id === id);
@@ -65,6 +80,7 @@ addEventListener('message', (e) => {
   if (e.origin !== S.st?.game || e.source !== $('game').contentWindow || !forStudio(e.data)) return;
   const m = e.data;
   if (m.type === 'ready') {
+    if (S.off) return;
     S.ready = true;
     S.maps = m.maps ?? null;
     forgetMap();
@@ -127,7 +143,15 @@ hear('gm', (x) => {
 });
 hear('game', (m) => {
   if (S.ready) toGame(m);
-  else inGame({ tag: TAG, type: 'no', n: m.n, why: '게임이 아직 뜨는 중이다. 잠시 뒤에 다시 한다' });
+  else
+    inGame({
+      tag: TAG,
+      type: 'no',
+      n: m.n,
+      why: S.off
+        ? '게임을 꺼 두었다. 위의 「게임 켜기」를 누른 뒤에 한다'
+        : '게임이 아직 뜨는 중이다. 잠시 뒤에 다시 한다',
+    });
 });
 hear('chat', (m) => {
   if (!S.team.chat.some((x) => x.id === m.id)) S.team.chat.push(m);

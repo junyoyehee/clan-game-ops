@@ -7,6 +7,8 @@ export const S = {
   tab: 'game',
   panel: 'gm',
   ready: false, // 게임이 떴는가
+  off: false, // 게임을 꺼 두었는가. 끄면 게임이 아예 돌지 않는다
+  home: null, // 「이용자」 탭에서 열어 본 마을의 이름과 번호
   asked: null, // 방금 사람이 고친 값. 게임이 받았다고 하면 그것만 알린다
   seen: null, // 미리 본 이슈
   to: 'lead', // 말을 거는 담당
