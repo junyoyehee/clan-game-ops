@@ -16,6 +16,7 @@ const HOST = '127.0.0.1',
     '/': ['apps/launch/setup/index.html', 'text/html; charset=utf-8'],
     '/setup.js': ['apps/launch/setup/setup.js', js],
     '/setup.css': ['apps/launch/setup/setup.css', 'text/css; charset=utf-8'],
+    '/icon.ico': ['installer/ops.ico', 'image/x-icon'],
     '/village.svg': ['apps/launch/setup/village.svg', 'image/svg+xml'],
     '/fonts/PretendardVariable.woff2': ['apps/studio/fonts/PretendardVariable.woff2', 'font/woff2'],
   };
@@ -33,8 +34,8 @@ export const whyNot = (t) =>
       ? 'GitHub 로그인이 끝나지 않았어요. 다시 누르면 로그인 창이 떠요'
       : /resolve host|connect|timed out|network/i.test(t)
         ? '인터넷에 닿지 않아요. 연결을 보고 다시 해 봐요'
-        : '게임을 받지 못했어요. 검은 창에 적힌 까닭을 봐요';
-const fetching = (env) =>
+        : '게임을 받지 못했어요. 잠시 뒤에 다시 해 봐요';
+export const fetching = (env) =>
   new Promise((ok) =>
     execFile(process.execPath, [join(ROOT, 'apps/server/fetch.mjs')], { env, maxBuffer: 1e7 }, (e, out, err) => {
       if (e) console.error(err);
@@ -50,6 +51,7 @@ export async function setup(
     env = process.env,
     open = (k) => (k === 'claude' ? openClaude : openCodex)({ command: c[k], dir: join(c.work, 'agent') }),
     run = openLogin,
+    app = false, // 검은 창 없이 켰는가
     ready = () => {},
   } = {},
 ) {
@@ -72,6 +74,7 @@ export async function setup(
   };
   const state = () => ({
     setup: true,
+    app,
     installed: existsSync(join(ROOT, 'installed.txt')),
     game,
     engines: seen,
@@ -146,7 +149,7 @@ export async function setup(
       json(r, 200, { ...state(), ...x });
     } catch (e) {
       if (!(e instanceof No)) console.error(e);
-      if (!r.headersSent) json(r, 400, { why: e instanceof No ? e.message : '잘못되었어요. 검은 창을 봐요' });
+      if (!r.headersSent) json(r, 400, { why: e instanceof No ? e.message : '잘못되었어요. 다시 해 봐요' });
     }
   });
   await new Promise((ok, no) => s.on('error', no).listen(c.port, HOST, ok));

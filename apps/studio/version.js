@@ -2,6 +2,8 @@
 import { GO, KINDS } from '/versions.mjs';
 import { $, api, btn, h, kept, say } from './dom.js';
 import { badge, icon } from './icons.js';
+import { linkBtn, quitApp } from './life.js';
+import { S } from './store.js';
 
 const SEEN = 'version';
 let x = null,
@@ -101,12 +103,17 @@ function sideOps() {
       ...Object.entries(x.engines ?? {}).map(([k, v]) =>
         row(k === 'claude' ? 'Claude' : 'Codex', /\d[\d.]*/.exec(v ?? '')?.[0] ?? '깔리지 않음'),
       ),
+      S.st?.app ? row('진짜 게임', S.st.service?.on ? S.st.service.host : '잇지 않음') : null,
     ),
+    S.st?.app
+      ? h('div', { class: 'vacts' }, linkBtn(), btn('운영툴 끄기', quitApp, { id: 'quitapp', icon: 'power' }))
+      : null,
   ];
 }
 // 새 게임으로 바꾸면 서버가 같은 주소에서 다시 열린다. 열릴 때까지 묻고, 열리면 화면을 새로 읽는다
 async function take(to) {
   busy = 'take';
+  S.hold = true; // 다시 열리는 동안 꺼졌다고 알리지 않는다
   draw();
   try {
     await api('/api/version/game/take', { to });
@@ -117,11 +124,12 @@ async function take(to) {
       kept((l) => l.setItem('took', now.game.tried.ok ? '1' : '0'));
       return location.reload();
     }
-    throw new Error('게임이 다시 열리지 않는다. 운영툴의 검은 창을 본다');
+    throw new Error('게임이 다시 열리지 않는다. 운영툴을 껐다 켠다');
   } catch (e) {
     say(e.message);
   }
   busy = '';
+  S.hold = false;
   draw();
 }
 function sideGame() {

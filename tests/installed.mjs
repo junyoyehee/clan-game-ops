@@ -83,8 +83,54 @@ try {
   spawnSync('taskkill', ['/pid', String(p.pid), '/t', '/f']);
 }
 await new Promise((y) => setTimeout(y, 1500));
-// 3. 덮어 깔아도 설정이 남고, 지워도 쌓은 것은 남는다
+// 바로가기가 하는 그대로, 검은 창 없이 켠다
+const ps = (t) =>
+    execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${t}`],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, SHOT: resolve('dist/look/app.png') },
+      },
+    ).trim(),
+  up = async () => typeof (await state()).game === 'string' && (await state()).app === true,
+  down = () =>
+    state().then(
+      () => false,
+      () => true,
+    ),
+  window1 =
+    "Get-Process msedge, chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*부족의 신*'",
+  icon = () =>
+    spawn('wscript.exe', [join(app, 'apps/launch/open.wsf')], {
+      cwd: d,
+      env: { ...env, OPS_SETUP: '' },
+      stdio: 'ignore',
+      detached: true,
+    }).unref();
+icon();
+await until(up, '검은 창 없이 켜기');
+await until(
+  async () => ps(`(${window1}).Count`) !== '0' && ps(`(${window1} | Select-Object -First 1).MainWindowTitle`),
+  '운영툴의 창',
+);
+await new Promise((y) => setTimeout(y, 8000));
+ps(
+  'Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [Drawing.Point]::Empty, $s.Size); $b.Save($env:SHOT)',
+);
+const black = ps(
+  "Get-Process cmd, node, conhost, WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match 'start\\.cmd|운영 툴' } | ForEach-Object MainWindowTitle",
+);
+assert.equal(black, '');
+console.log('합격   검은 창 없이 운영툴의 창만 뜬다');
+ps(`${window1} | ForEach-Object { [void]$_.CloseMainWindow() }`);
+await until(down, '창을 닫으면 꺼지기');
+console.log('합격   창을 닫으면 운영툴도 꺼진다');
+icon();
+await until(up, '다시 켜기');
+// 3. 켜 둔 채로 덮어 깔아도 설정이 남고, 지워도 쌓은 것은 남는다
 assert.equal(spawnSync(exe, [...silent, `/DIR=${app}`]).status, 0);
+assert.ok(await down());
 assert.ok(existsSync(join(app, 'workspace/agents.json')));
 spawnSync(join(app, 'unins000.exe'), silent);
 await until(async () => !existsSync(join(app, 'start.cmd')) && !existsSync(link), '지우기');

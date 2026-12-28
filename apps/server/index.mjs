@@ -28,8 +28,10 @@ const HOST = '127.0.0.1';
 /** 작업대를 연다. 새 게임을 받으면 같은 주소에서 다시 열고, 열리지 않으면 쓰던 게임으로 돌아온다 */
 export async function start(c = config(), { service = openService(takeKey()), ...opt } = {}) {
   const want = c.want ?? c.ref;
-  let cur;
+  let cur,
+    busy = false; // 새 게임으로 다시 여는 중인가
   const swap = async (to) => {
+    busy = true;
     const at = { ...c, want, port: +new URL(cur.studio).port, gamePort: +new URL(cur.play).port },
       old = cur.game.commit;
     await cur.close();
@@ -44,17 +46,32 @@ export async function start(c = config(), { service = openService(takeKey()), ..
     } catch (e) {
       console.error(`새 게임을 열지 못해 쓰던 게임으로 돌아간다: ${e.message}`);
       cur = await open({ ...at, ref: old }, { ...opt, service, swap, tried: { to, ok: false } });
+    } finally {
+      busy = false;
     }
   };
   cur = await open(c, { ...opt, service, swap });
   return Object.defineProperties(
     {},
-    Object.fromEntries(Object.keys(cur).map((k) => [k, { enumerable: true, get: () => cur[k] }])),
+    {
+      ...Object.fromEntries(Object.keys(cur).map((k) => [k, { enumerable: true, get: () => cur[k] }])),
+      idle: { value: () => (busy ? 0 : cur.idle()) }, // 열린 화면이 하나도 없은 지 얼마나 되었나
+    },
   );
 }
 async function open(
   c,
-  { send = sendIssue, find, engine = null, engines = null, service, swap, tried = null, live = service.version },
+  {
+    send = sendIssue,
+    find,
+    engine = null,
+    engines = null,
+    service,
+    swap,
+    tried = null,
+    live = service.version,
+    app = null,
+  },
 ) {
   const game = await openGame(c),
     cat = await openCatalog(game, c.work),
@@ -79,6 +96,7 @@ async function open(
   let studio, play;
   // 서버에서 화면으로 흐르는 소식(SSE). 시험 마을은 가장 나중에 연 화면 하나에만 시킨다
   const pages = [];
+  let seen = Date.now() + 5 * 60000; // 처음에는 창이 뜰 때까지 넉넉히 기다린다
   const push = (r, type, x) => r.write(`event: ${type}\ndata: ${JSON.stringify(x)}\n\n`),
     tell = (type, x) => pages.forEach((r) => push(r, type, x));
   const gm = await openGm(
@@ -119,7 +137,7 @@ async function open(
       tell,
       url: () => studio + '/mcp',
     });
-  const here = () => ({ game: play, weather: cat.weather, service: service.state() });
+  const here = () => ({ game: play, weather: cat.weather, service: service.state(), app: !!app });
   const whole = () => ({ gm: gm.state(), ...team.state(), engines: ready });
   const listen = (port, handler) =>
     new Promise((ok, no) => {
@@ -127,7 +145,7 @@ async function open(
         handler(q, r).catch((e) => {
           const soft = e instanceof Refused || e instanceof ServiceError;
           if (!soft) console.error(e);
-          json(r, soft ? 400 : 500, { why: soft ? e.message : '서버에서 잘못되었다. 서버 창의 기록을 본다' });
+          json(r, soft ? 400 : 500, { why: soft ? e.message : '운영툴에서 잘못되었다. 다시 해 본다' });
         }),
       );
       s.on('error', no);
@@ -208,6 +226,7 @@ async function open(
         r.on('close', () => {
           clearInterval(beat);
           pages.splice(pages.indexOf(r), 1);
+          seen = Date.now();
         });
         return;
       }
@@ -311,6 +330,15 @@ async function open(
       });
       return json(r, 200, x);
     }
+    // 앱처럼 켰을 때만: 끄기, 진짜 게임에 다시 잇기. 앉은 사람만 누른다
+    if (path === '/api/app/quit' || path === '/api/app/link') {
+      if (!app) throw new Refused('검은 창으로 켰을 때는 그 창에서 한다');
+      if (sending || changing) throw new Refused('다른 일이 끝난 뒤에 한다');
+      if (path.endsWith('link') && team.working()) throw new Refused('운영팀이 일하는 중이다. 끝나거나 멈춘 뒤에 한다');
+      json(r, 200, {});
+      setTimeout(app[path.slice(9)], 100);
+      return;
+    }
     if (path === '/api/stop') return json(r, 200, { stopped: team.stop() });
     if (path === '/api/command') return json(r, 200, { ...(await draft.run(m)), ...here() });
     if (path === '/api/issue') {
@@ -341,6 +369,7 @@ async function open(
     game,
     gm,
     team,
+    idle: () => (pages.length ? 0 : Date.now() - seen),
     close: () =>
       (ENGINES.forEach((k) => engines[k].close?.()), team.stop(), gm.idle()).then(() =>
         Promise.all(

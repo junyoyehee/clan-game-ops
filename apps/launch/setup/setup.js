@@ -39,7 +39,7 @@ const work = (name, f) => async () => {
   try {
     await f();
   } catch (e) {
-    no = e instanceof TypeError ? '검은 창이 닫혔어요. 바로가기를 다시 눌러 켜요' : e.message;
+    no = e instanceof TypeError ? '운영툴이 꺼졌어요. 바로가기를 다시 눌러 켜요' : e.message;
   }
   busy = '';
   draw();
@@ -290,7 +290,9 @@ function gate() {
         ? h(
             'p',
             { className: 'box' },
-            '열쇠는 이 화면에 적지 않아요. 마지막에 「마을 열기」를 누르면 함께 떠 있는 검은 창이 물어봐요. 저장할지도 거기서 골라요.',
+            S.app
+              ? '마지막에 「마을 열기」를 누르면 주소와 열쇠를 물어요. 저장할지도 거기서 골라요.'
+              : '열쇠는 이 화면에 적지 않아요. 마지막에 「마을 열기」를 누르면 함께 떠 있는 검은 창이 물어봐요. 저장할지도 거기서 골라요.',
           )
         : null,
     ],
@@ -303,14 +305,10 @@ function last() {
     title: sent ? '마을을 짓고 있어요' : '준비가 끝났어요',
     body: sent
       ? [
-          real
+          real && !S.app
             ? h('p', { className: 'box' }, h('b', {}, '검은 창을 봐요. '), '진짜 게임의 주소와 열쇠를 물어보고 있어요.')
             : null,
-          h(
-            'p',
-            { className: 'wait' },
-            '1분쯤 걸려요. 다 되면 이 화면이 저절로 작업실로 바뀌어요. 오래 걸리면 검은 창에 적힌 말을 봐요.',
-          ),
+          h('p', { className: 'wait' }, '1분쯤 걸려요. 다 되면 이 화면이 저절로 작업실로 바뀌어요.'),
         ]
       : [
           h(
@@ -333,7 +331,17 @@ function last() {
               'div',
               {},
               h('dt', {}, '진짜 게임'),
-              h('dd', {}, real ? '검은 창에서 이어요' : '나중에 해요. 검은 창에서 1을 누르면 언제든 이어요'),
+              h(
+                'dd',
+                {},
+                real
+                  ? S.app
+                    ? '다음 화면에서 이어요'
+                    : '검은 창에서 이어요'
+                  : S.app
+                    ? '나중에 해요. 「선물」에서 언제든 이어요'
+                    : '나중에 해요. 검은 창에서 1을 누르면 언제든 이어요',
+              ),
             ),
           ),
           S.installed
@@ -349,7 +357,11 @@ function last() {
                 ),
               )
             : null,
-          h('p', { className: 'dim' }, '검은 창은 운영툴의 심장이에요. 닫으면 운영툴도 꺼져요.'),
+          h(
+            'p',
+            { className: 'dim' },
+            S.app ? '창을 닫으면 운영툴도 꺼져요.' : '검은 창은 운영툴의 심장이에요. 닫으면 운영툴도 꺼져요.',
+          ),
         ],
     next: sent
       ? null
@@ -414,7 +426,7 @@ setInterval(async () => {
   if (S?.game.state !== 'working' && !sent) return;
   try {
     const x = await (await fetch('/api/state')).json();
-    if (typeof x.game === 'string') return location.reload(); // 작업대가 켜졌다
+    if (typeof x.game === 'string' || x.door) return location.reload(); // 작업대나 켜는 화면이 떴다
     if (sent || !x.setup) return;
     S = x;
     if (S.game.state !== 'working') draw();

@@ -230,3 +230,18 @@ main:has(> #bench > :is(#tools[hidden], .full)) > :is(.window, .sheet) {
   height: 40px;
   stroke-width: 1.5;
 }
+
+/* 운영툴이 꺼졌을 때 온 화면을 덮는 알림 */
+#gone {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  text-align: center;
+}
+#gone svg {
+  width: var(--h);
+  height: var(--h);
+}

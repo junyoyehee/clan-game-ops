@@ -43,8 +43,8 @@ ko.SelectDirLabel3=작업실을 놓을 자리예요.
 ko.SelectDirBrowseLabel=여기에 게임과 초안, 기록도 함께 쌓여요. 자리가 1GB쯤 남은 곳이 좋아요. 잘 모르겠으면 그대로 두고 「다음」을 눌러요.
 ko.SelectTasksLabel2=켜는 법을 정해요. 나중에 바꿔도 돼요.
 ko.FinishedHeadingLabel=작업실을 놓았어요
-ko.FinishedLabel=이제 마을을 열 차례예요. 함께 뜨는 검은 창은 운영툴의 심장이라 닫으면 운영툴도 꺼져요.
-ko.FinishedLabelNoIcons=이제 마을을 열 차례예요. 함께 뜨는 검은 창은 운영툴의 심장이라 닫으면 운영툴도 꺼져요.
+ko.FinishedLabel=이제 마을을 열 차례예요. 처음에는 부품을 받느라 검은 창이 잠깐 떠요. 그다음부터는 운영툴 창 하나만 뜨고, 그 창을 닫으면 꺼져요.
+ko.FinishedLabelNoIcons=이제 마을을 열 차례예요. 처음에는 부품을 받느라 검은 창이 잠깐 떠요. 그다음부터는 운영툴 창 하나만 뜨고, 그 창을 닫으면 꺼져요.
 [Tasks]
 Name: "desktop"; Description: "바탕화면에 바로가기 두기 (두 번 눌러 켜요. 빼면 시작 메뉴에서 켜요)"
 [InstallDelete]
@@ -56,11 +56,12 @@ Type: filesandordirs; Name: "{app}\node_modules"
 [Files]
 Source: "{#OpsFiles}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Icons]
-Name: "{group}\{#OpsName}"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
-Name: "{group}\처음 설정 다시 하기"; Filename: "{app}\start.cmd"; Parameters: "--setup"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
-Name: "{autodesktop}\{#OpsName}"; Filename: "{app}\start.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"; Tasks: desktop
+Name: "{group}\{#OpsName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\apps\launch\open.wsf"""; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
+Name: "{group}\처음 설정 다시 하기"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\apps\launch\open.wsf"" --setup"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
+Name: "{group}\검은 창으로 켜기"; Filename: "{app}\start.cmd"; Parameters: "--window"; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"
+Name: "{autodesktop}\{#OpsName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\apps\launch\open.wsf"""; WorkingDir: "{app}"; IconFilename: "{app}\installer\ops.ico"; Tasks: desktop
 [Run]
-Filename: "{app}\start.cmd"; Description: "지금 켜고 하나씩 정하기"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent shellexec
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\apps\launch\open.wsf"""; Description: "지금 켜고 하나씩 정하기"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\node_modules"
 [Code]
@@ -83,6 +84,26 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := (PageID = GitPage.ID) and HasGit;
+end;
+{ 보이지 않게 켜 둔 운영툴을 먼저 끈다. 이 폴더의 Node로 켠 것만 끈다 }
+procedure StopOps;
+var
+  Dir: String;
+  Code: Integer;
+begin
+  Dir := ExpandConstant('{app}');
+  StringChangeEx(Dir, #39, #39#39, True);
+  Exec('powershell.exe', '-NoProfile -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''' + Dir + '\node\node.exe'' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopOps;
+  Result := '';
+end;
+function InitializeUninstall: Boolean;
+begin
+  StopOps;
+  Result := True;
 end;
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin

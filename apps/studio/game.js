@@ -2,6 +2,7 @@
 import { TAG, forStudio } from '/protocol.mjs';
 import { $, api, say } from './dom.js';
 import { relabel } from './icons.js';
+import { watch } from './life.js';
 import { drawGm } from './look.js';
 import { forgetMap, heardSpot } from './map.js';
 import { setPanel } from './panels.js';
@@ -131,6 +132,7 @@ addEventListener('message', (e) => {
 });
 const live = new EventSource('/api/live'),
   hear = (type, f) => live.addEventListener(type, (e) => f(JSON.parse(e.data)));
+watch(live);
 // 대화로 다른 행사를 열면 행사 판도 그것을 보여 준다
 const takeGm = (x) => {
   if (x?.event && x.event.id !== S.gm?.event?.id) S.shownEvent = x.event.id;

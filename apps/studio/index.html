@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>부족의 신 운영툴</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>부족의 신 운영툴</title><link rel="icon" href="/icon.ico">
 <link rel="stylesheet" href="/css/1-tokens.css">
 <link rel="stylesheet" href="/css/2-base.css">
 <link rel="stylesheet" href="/css/2-parts.css">
@@ -16,7 +16,7 @@
 <body>
 <header><b class="brand">부족의 신 운영툴</b><button id="ver" hidden></button>
 <div role="tablist" aria-label="캔버스"><button role="tab" data-tab="team">운영팀</button><button role="tab" data-tab="game">게임</button><button role="tab" data-tab="tune">설정</button><button role="tab" data-tab="homes">이용자</button><button role="tab" data-tab="know">지식</button></div>
-<span class="gap"></span><span id="place" class="safe">시험 마을</span><button id="power" title="게임을 끄면 컴퓨터가 가벼워진다. 시험 마을은 그대로 남는다">게임 끄기</button><button id="gundo" title="마지막 GM 명령을 되돌린다">되돌리기</button><button id="gredo">다시 하기</button><button id="theme" aria-label="밝게 보기와 어둡게 보기를 바꾼다">밝게</button></header>
+<span class="gap"></span><span id="place" class="safe">시험 마을</span><button id="power" title="게임을 끄면 컴퓨터가 가벼워진다. 시험 마을은 그대로 남는다">게임 끄기</button><button id="gundo" title="마지막 GM 명령을 되돌린다">되돌리기</button><button id="gredo">다시 하기</button><button id="theme" aria-label="밝게 보기와 어둡게 보기를 바꾼다">밝게</button><button id="bye" title="운영툴 끄기" aria-label="운영툴 끄기" hidden></button></header>
 <main>
 <section id="bench">
   <div id="gametab" role="tabpanel" aria-label="게임"><div id="frame"><iframe id="game" title="시험 마을" sandbox="allow-scripts allow-same-origin"></iframe></div><div id="offnote" hidden><p>게임을 꺼 두었다. 시험 마을은 그대로 있다.</p><button id="wake" class="main">게임 켜기</button></div></div>

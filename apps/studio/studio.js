@@ -13,6 +13,7 @@ import './places.js';
 import { openHomes } from './homes.js';
 import { openVersion, startVersion } from './version.js';
 import { openKnow, themeKnow } from './know.js';
+import { drawBye } from './life.js';
 import { skies, tune } from './values.js';
 
 function setTab(k) {
@@ -126,6 +127,7 @@ new ResizeObserver(placeTools).observe($('bench'));
 api('/api/state').then(
   (x) => {
     S.st = x;
+    drawBye();
     learnWeather(S.st.weather);
     for (const k of ['homes', 'know']) document.querySelector(`[data-tab=${k}]`).hidden = !!S.st.page;
     document.querySelector('[data-panel=sky]').hidden = !skies().length;

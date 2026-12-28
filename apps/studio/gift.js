@@ -4,7 +4,7 @@ import { drawPlace } from './look.js';
 import { openBags } from './bags.js';
 import { openReal } from './gift-real.js';
 import { BY, MOST, giftDoc, matches, sayItem } from '/gifts.mjs';
-export function openGift({ h, btn, $, run, say, names, groups, homes, page, service, again }) {
+export function openGift({ h, btn, $, run, say, names, groups, homes, page, service, link, again }) {
   const g = { to: { all: true, by: 'any', name: '' }, from: '큰 하늘 신', note: '', items: [] };
   let kind = 'goods',
     find = '',
@@ -255,6 +255,7 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
       real
         ? h('p', { role: 'status' }, h('b', {}, '진짜 게임이다. 이용자에게 간다. '), s.host)
         : h('p', { class: 'dim' }, s?.on ? '시험 마을에만 간다.' : `시험 마을에만 간다. ${s?.why ?? ''}`),
+      s?.on ? null : link(),
     );
   }
   function turn(to) {

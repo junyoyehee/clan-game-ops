@@ -27,6 +27,7 @@ export const VENDOR = { 'blocknote.js': 'text/javascript; charset=utf-8', 'block
 export const PAGES = {
   ...Object.fromEntries(Object.entries(VENDOR).map(([f, t]) => [`/vendor/${f}`, [`apps/studio/vendor/${f}`, t]])),
   ...page([['/', 'apps/studio/index.html']], 'text/html; charset=utf-8'),
+  '/icon.ico': ['installer/ops.ico', 'image/x-icon'],
   ...page(
     UI.map((f) => [`/ui/${f}`, `apps/studio/${f}`]),
     'text/javascript; charset=utf-8',

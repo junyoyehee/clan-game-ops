@@ -31,19 +31,18 @@ export function takeKey(env = process.env) {
   return x;
 }
 function place({ url, key }) {
-  if (!url && !key) return { why: '이 컴퓨터에 진짜 게임의 주소와 열쇠가 없다' };
-  if (!url) return { why: 'OPS_SERVICE_URL에 진짜 게임의 주소가 없다' };
-  if (!key) return { why: 'OPS_KEY에 열쇠가 없다' };
-  if (!/^[\x21-\x7e]{32,}$/.test(key)) return { why: 'OPS_KEY의 열쇠가 짧거나 모양이 다르다' };
+  if (!url && !key) return { why: '아직 진짜 게임에 잇지 않았다' };
+  if (!url) return { why: '진짜 게임의 주소가 없다' };
+  if (!key) return { why: '진짜 게임의 열쇠가 없다' };
+  if (!/^[\x21-\x7e]{32,}$/.test(key)) return { why: '열쇠가 짧거나 모양이 다르다. 빈칸 없이 32글자가 넘어야 한다' };
   let u;
   try {
     u = new URL(url);
   } catch {
-    return { why: 'OPS_SERVICE_URL의 주소를 읽을 수 없다' };
+    return { why: '주소를 읽을 수 없다' };
   }
   const near = ['127.0.0.1', 'localhost'].includes(u.hostname); // 흉내 서버
-  if (u.protocol !== 'https:' && !(near && u.protocol === 'http:'))
-    return { why: 'OPS_SERVICE_URL은 https 주소여야 한다' };
+  if (u.protocol !== 'https:' && !(near && u.protocol === 'http:')) return { why: '주소는 https로 시작해야 한다' };
   return { origin: u.origin, host: u.host, why: '' };
 }
 export function openService(

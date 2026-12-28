@@ -122,6 +122,30 @@ try {
     assert.ok(at[0].endsWith('운영 툴\\start.cmd') && existsSync(at[0]), at.join(' | '));
     assert.ok(at[1].replace(/\\$/, '').endsWith('운영 툴'), at[1]);
     console.log('합격   바탕화면에 바로가기가 있다');
+    // 검은 창 없이 켜는 바로가기로 바꾼다
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { relink } from ${JSON.stringify(pathToFileURL(join(tool, 'apps/launch/steps.mjs')).href)}; await relink(${JSON.stringify(join(tool, 'workspace'))});`,
+      ],
+      { cwd: tool, env, stdio: 'inherit' },
+    );
+    const to = execFileSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $d = [Environment]::GetFolderPath('Desktop'); $i = (New-Object -ComObject Shell.Application).NameSpace($d).ParseName($env:N); $i.GetLink.Path; $i.GetLink.Arguments",
+      ],
+      { encoding: 'utf8', env: { ...process.env, N: '부족의 신 운영툴.lnk' } },
+    )
+      .trim()
+      .split(/\r?\n/);
+    assert.match(to[0], /wscript\.exe$/i, to.join(' | '));
+    assert.ok(to[1].endsWith('운영 툴\\apps\\launch\\open.wsf"'), to[1]);
+    console.log('합격   바로가기를 검은 창 없이 켜게 바꾼다');
   }
 } finally {
   if (win) spawnSync('taskkill', ['/pid', String(p.pid), '/t', '/f']);

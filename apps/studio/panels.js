@@ -4,6 +4,7 @@ import { BEAST, ERA, GOODS, LIGHT, MISSING, SEASON, WEATHER } from '/gm.mjs';
 import { $, btn, count, day, fold, h, iso, pick, say } from './dom.js';
 import { run } from './game.js';
 import { openGift } from './gift.js';
+import { linkBtn } from './life.js';
 import { liveBar } from './live-bar.js';
 import { sidePanel } from './flow-side.js';
 import { icon } from './icons.js';
@@ -219,5 +220,6 @@ export const gift = openGift({
   homes: () => S.homeKit,
   page: () => !!S.st.page,
   service: () => S.st.service,
+  link: linkBtn,
   again: () => setPanel('gift'),
 });

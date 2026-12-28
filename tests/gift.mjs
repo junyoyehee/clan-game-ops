@@ -58,7 +58,7 @@ const shot = async (p, n) => process.env.SHOTS && p.screenshot({ path: join(proc
   const s = await start(c, { engine, send: no, service: openService() }),
     p = await open(s);
   check('열쇠가 없으면 진짜 게임을 고를 수 없다', await p.isDisabled('[data-real=yes]'));
-  check('까닭을 말한다', (await p.textContent('#gwhere')).includes('열쇠가 없다'));
+  check('까닭을 말한다', (await p.textContent('#gwhere')).includes('아직 진짜 게임에 잇지 않았다'));
   await p.close();
   await s.close();
 }

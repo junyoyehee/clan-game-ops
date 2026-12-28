@@ -107,6 +107,7 @@ await put(
       '<title>부족의 신 운영툴</title>',
       '<title>부족의 신 GM 판</title><meta name="claude:search" content="마을 게임을 하면서 날씨, 철, 낮과 밤, 괴물, 손님, 행사를 바로 일으키고, 하늘의 모습과 행사와 공지를 고쳐 미리 보는 GM 조작판. 왼쪽에 게임, 오른쪽에 단추, 아래에 행사 달력이 있다. game master panel, 시험 마을.">',
     ],
+    ['<link rel="icon" href="/icon.ico">', ''],
     ['href="/css/', 'href="css/'],
     ['src="/ui/studio.js"', 'src="server.js"'],
     ['sandbox="allow-scripts allow-same-origin"', 'sandbox="allow-scripts"'],

@@ -4,6 +4,7 @@ import { BY, sayItem } from '/gifts.mjs';
 import { $, api, btn, h, say } from './dom.js';
 import { toGame } from './game.js';
 import { badge, guess, icon } from './icons.js';
+import { linkBtn } from './life.js';
 import { drawPlace } from './look.js';
 import { S } from './store.js';
 const TABS = { sum: '한눈에', town: '살림과 건물', folk: '주민', news: '선물과 소식', raw: '원본과 이력' },
@@ -410,8 +411,9 @@ export function openHomes() {
     h(
       'p',
       { class: s?.on ? 'realnote' : 'dim' },
-      s?.on ? `진짜 게임의 자료다. 보기만 한다. ${s.host}` : `${s?.why ?? ''}. 넣고 다시 켜면 볼 수 있다`,
+      s?.on ? `진짜 게임의 자료다. 보기만 한다. ${s.host}` : `${s?.why ?? ''}. 이으면 볼 수 있다`,
     ),
+    ...(s?.on ? [] : [linkBtn()].filter(Boolean)),
     h(
       'form',
       {
