@@ -10,8 +10,8 @@ if errorlevel 1 (
   echo Node.js is too old. Install the LTS version from https://nodejs.org and run this again.
   goto :stop
 )
-if not exist "node_modules\acorn\package.json" (
-  call npm ci --ignore-scripts --no-audit --no-fund
+if not exist "node_modules\@anthropic-ai\claude-agent-sdk\package.json" (
+  call npm ci --ignore-scripts --omit=optional --no-audit --no-fund
   if errorlevel 1 goto :stop
 )
 node apps\launch\index.mjs

@@ -9,7 +9,10 @@ import { changeLive, judge, OLD, planOf, sayBad } from '../packages/events/index
 import { openCustomers } from '../packages/customers/index.mjs';
 import { openGm } from '../apps/server/gm.mjs';
 import { openTeam } from '../apps/server/team.mjs';
-import { claudeArgs, findClaude, openClaude, sayError } from '../packages/agents/claude.mjs';
+import { claudeOptions, findClaude, openClaude, sayError } from '../packages/agents/claude.mjs';
+import { codexThread, openCodex } from '../packages/agents/codex.mjs';
+import { first, homeOf, openSettings } from '../packages/agents/settings.mjs';
+import { isEvent, stateOf } from '../packages/protocol/agents.mjs';
 const tmp = (t) => {
   const d = mkdtempSync(join(tmpdir(), 'gm-'));
   t.after(() => rmSync(d, { recursive: true, force: true }));
@@ -173,49 +176,134 @@ test('담당은 부탁하는 동안만, 자기 도구만 쓴다', async (t) => {
   assert.equal(team.state().events.at(-1).type, 'finished');
   assert.equal(team.state().chat.at(-1).text, '했다');
 });
-test(
-  'Claude Code는 원래 도구 없이, 열쇠와 환경을 넘기지 않고 켠다',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const d = tmp(t),
-      bin = join(d, 'fake-claude'),
-      out = join(d, 'saw.json');
-    writeFileSync(
-      bin,
-      `#!${process.execPath}\nlet t='';process.stdin.on('data',(x)=>t+=x).on('end',()=>{require('fs').writeFileSync(${JSON.stringify(out)},JSON.stringify({args:process.argv.slice(2),env:Object.keys(process.env),text:t}));const l=(x)=>console.log(JSON.stringify(x));l({type:'system',subtype:'init',session_id:'s9'});l({type:'assistant',message:{content:[{type:'text',text:'안녕'}]}});l(t.includes('실패')?{type:'result',is_error:true,result:'로그인하지 않았다'}:{type:'result',is_error:false,session_id:'s9'});});`,
-    );
-    chmodSync(bin, 0o755);
-    const e = openClaude({
-        command: bin,
-        dir: join(d, 'run'),
-        env: { PATH: process.env.PATH, HOME: d, ANTHROPIC_API_KEY: 'x', GH_TOKEN: 'y' },
-      }),
-      got = [],
-      o = {
-        system: 'S',
-        tools: ['look'],
-        url: 'http://127.0.0.1:1/mcp',
-        key: 'abcdef0123456789',
-        onText: (x) => got.push(x),
-      };
-    assert.deepEqual(await e.ask({ ...o, text: '--help 부탁' }), { session: 's9' });
-    assert.deepEqual(got, ['안녕']);
-    const saw = JSON.parse(readFileSync(out, 'utf8'));
-    assert.equal(saw.text, '--help 부탁');
-    assert.ok(!saw.env.includes('ANTHROPIC_API_KEY') && !saw.env.includes('GH_TOKEN'));
-    assert.ok(!JSON.stringify(saw.args).includes(o.key));
-    assert.equal(saw.args[saw.args.indexOf('--tools') + 1], '');
-    assert.ok(saw.args.includes('--strict-mcp-config'));
-    assert.deepEqual(readdirSync(join(d, 'run')), []);
-    await assert.rejects(e.ask({ ...o, text: '실패' }), /로그인/);
-    await assert.rejects(
-      openClaude({ command: join(d, 'none'), dir: join(d, 'run') }).ask({ ...o, text: 'x' }),
-      /찾지 못했다/,
-    );
-    assert.equal(await openClaude({ command: join(d, 'none'), dir: join(d, 'run') }).installed(), null);
-    assert.ok(claudeArgs({ ...o, mcp: 'm', resume: 's9' }).includes('--resume'));
-  },
-);
+test('엔진은 원래 도구 없이, 열쇠와 환경을 넘기지 않고 켠다', async (t) => {
+  const d = tmp(t),
+    saw = [],
+    env = { PATH: process.env.PATH, HOME: d, ANTHROPIC_API_KEY: 'x', GH_TOKEN: 'y', OPS_KEY: 'z' },
+    sdk = async () => ({
+      query: (q) => {
+        saw.push(q);
+        return (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 's9' };
+          yield {
+            type: 'stream_event',
+            event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '안' } },
+          };
+          yield { type: 'assistant', message: { content: [{ type: 'text', text: '안녕' }] } };
+          yield q.prompt.includes('실패')
+            ? { type: 'result', is_error: true, result: 'Not logged in' }
+            : { type: 'result', is_error: false, session_id: 's9', usage: { input_tokens: 3, output_tokens: 2 } };
+        })();
+      },
+    }),
+    e = openClaude({ command: 'claude', dir: join(d, 'run'), env, sdk }),
+    got = [],
+    live = [],
+    o = {
+      system: 'S',
+      tools: ['look'],
+      url: 'http://127.0.0.1:1/mcp',
+      key: 'abcdef0123456789',
+      onText: (x) => got.push(x),
+      onLive: (x) => live.push(x.type),
+    };
+  assert.deepEqual(await e.ask({ ...o, text: '--help 부탁', home: join(d, 'home'), model: 'sonnet' }), {
+    session: 's9',
+  });
+  assert.deepEqual([got, live], [['안녕'], ['delta', 'usage']]);
+  const x = saw[0].options;
+  assert.deepEqual([x.tools, x.settingSources, x.permissionMode, x.strictMcpConfig], [[], [], 'dontAsk', true]);
+  assert.deepEqual([x.allowedTools, x.model], [['mcp__ops__look'], 'sonnet']);
+  assert.ok(!['ANTHROPIC_API_KEY', 'GH_TOKEN', 'OPS_KEY'].some((k) => k in x.env));
+  assert.equal(x.env.CLAUDE_CONFIG_DIR, join(d, 'home'));
+  assert.ok(!JSON.stringify(x.mcpServers).includes(o.key)); // 열쇠는 명령줄에 나가는 곳에 두지 않는다
+  await assert.rejects(e.ask({ ...o, text: '실패' }), /로그인/);
+  assert.equal(await openClaude({ command: join(d, 'none'), dir: join(d, 'run') }).installed(), null);
+  assert.equal(claudeOptions({ ...o, resume: 's9' }).resume, 's9');
+  const c = codexThread({ ...o, cwd: d, others: ['mine', 'ops'] });
+  assert.deepEqual([c.sandbox, c.approvalPolicy, c.config['features.shell_tool']], ['read-only', 'never', false]);
+  assert.deepEqual(c.config.mcp_servers.mine, { enabled: false });
+  assert.deepEqual(c.config.mcp_servers.ops.enabled_tools, ['look']);
+  assert.deepEqual(await openCodex({ command: join(d, 'none'), dir: join(d, 'run') }).look(null), {
+    version: null,
+    login: null,
+    models: [],
+  });
+});
+test('담당끼리 일을 맡기고 답을 받는다', async (t) => {
+  const { gm } = await fake(t),
+    settings = first(),
+    seen = [];
+  let team;
+  const mcp = (o, name, args) =>
+    team.mcp(`Bearer ${o.key}`, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+  const ask = (engine) => async (o) => {
+    seen.push([engine, o.home, o.text]);
+    if (o.text === '눈 오게 해 줘') {
+      const x = await mcp(o, 'hand_over', { to: 'event', task: '눈을 내린다' });
+      assert.ok(x.wait); // 오래 걸리는 일이라 약속으로 돌려준다
+      const r = (await x.wait).body.result;
+      o.onText(`받았다: ${r.content[0].text}`);
+    } else {
+      const no = (await (await mcp(o, 'hand_over', { to: 'lead', task: '되맡긴다' })).wait).body.result;
+      assert.ok(no.isError && /맡긴 쪽/.test(no.content[0].text));
+      await mcp(o, 'gm_weather', { to: 'snow' });
+      o.onText('눈이 온다');
+    }
+    return { session: engine };
+  };
+  settings.team[1].engine = 'codex';
+  settings.codex = { home: 'own', dir: '' };
+  const told = [];
+  team = openTeam({
+    engines: { claude: { ask: ask('claude') }, codex: { ask: ask('codex') } },
+    settings: () => settings,
+    homes: (k) => homeOf(settings, k, '/w'),
+    gm,
+    customers: openCustomers(),
+    tell: (k) => told.push(k),
+    url: () => 'http://x/mcp',
+  });
+  await (
+    await team.say({ to: 'lead', text: '눈 오게 해 줘' })
+  ).done;
+  assert.deepEqual(
+    seen.map((x) => x[0]),
+    ['claude', 'codex'],
+  );
+  assert.equal(seen[0][1], null);
+  assert.ok(seen[1][1].endsWith(join('home', 'codex')));
+  const { chat, events } = team.state();
+  assert.equal(chat.at(-1).text, '받았다: 눈이 온다');
+  assert.ok(events.every(isEvent), JSON.stringify(events.find((e) => !isEvent(e))));
+  assert.ok(events.some((e) => e.type === 'handed' && e.to === 'event'));
+  assert.deepEqual([stateOf(events).event.state, stateOf(events).event.steps], ['done', 2]);
+});
+test('운영팀의 설정은 홈 폴더와 팀을 살피고 적어 둔다', async (t) => {
+  const d = tmp(t),
+    root = join(d, 'ops'),
+    where = { root, work: join(root, 'workspace') },
+    file = join(where.work, 'agents.json'),
+    s = await openSettings(file, where),
+    x = (more) => ({ ...first(), ...more });
+  assert.equal(s.home('claude'), null);
+  assert.equal(await s.set(x({ claude: { home: 'own', dir: join(d, 'c') }, codex: { home: 'own', dir: '' } })), null);
+  assert.deepEqual([s.home('claude'), s.home('codex')], [join(d, 'c'), join(where.work, 'home', 'codex')]);
+  assert.equal((await openSettings(file, where)).home('claude'), join(d, 'c'));
+  for (const [bad, why] of [
+    [{ claude: { home: 'own', dir: 'c' } }, /드라이브부터/],
+    [{ claude: { home: 'own', dir: join(root, 'docs') } }, /운영툴 폴더 안/],
+    [{ claude: { home: 'own', dir: join(d, 'c') }, codex: { home: 'own', dir: join(d, 'c') } }, /따로 고른다/],
+    [{ team: [] }, /하나에서/],
+    [{ team: first().team.slice(1) }, /팀장/],
+    [{ team: [...first().team, { ...first().team[1] }] }, /둘/],
+    [{ team: [{ ...first().team[0], tools: ['bash'] }] }, /도구/],
+    [{ key: 'x' }, /모르는 칸/],
+  ])
+    assert.match(await s.set(x(bad)), why);
+  writeFileSync(file, '{');
+  assert.equal((await openSettings(file, where)).get().engine, 'claude');
+});
 
 test('윈도우에서 Claude Code를 찾는다', () => {
   const look = (files, more = {}) =>

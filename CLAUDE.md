@@ -1,6 +1,6 @@
 # 부족의 신 운영툴
 
-게임을 보면서 고치고, 이야기하며 운영하는 작업실. 목표는 `docs/vision.md`, 구조와 지금 어디까지 왔는지는 `docs/architecture.md`, 두 엔진은 `docs/engines.md`, 화면의 바탕은 `docs/ui-base.md`에 있다. 대화와 문서는 한국어로 한다.
+게임을 보면서 고치고, 이야기하며 운영하는 작업실. 목표는 `docs/vision.md`, 구조와 지금 어디까지 왔는지는 `docs/architecture.md`, 운영팀의 설계는 `docs/team.md`, 두 엔진의 조사는 `docs/engines.md`, 화면의 바탕은 `docs/ui-base.md`에 있다. 대화와 문서는 한국어로 한다.
 
 ## 팀
 메인 세션이 총괄이다(`.claude/agents/director.md`). 나머지는 필요할 때만 부른다: `studio-designer`, `studio-developer`, `automation-developer`, `balance-analyst`, `verifier`.
@@ -12,6 +12,7 @@
 - `npm run test:ui`: 진짜 브라우저로 끝까지 돈다. 이슈는 가짜로 보낸다. 이미 받아 둔 게임 폴더는 `OPS_GAME_DIR`로 준다
 - `npx prettier@3 --write "{apps,packages,tests}/**/*.{js,mjs,css}"`: 줄 맞춤을 한 가지로 한다 (`.prettierrc`)
 - `npm run test:gift`: 진짜 게임에 닿는 화면(선물 보내기, 이용자의 마을 보기)을 흉내 서버로 돈다. 진짜 서비스에는 닿지 않는다
+- `npm run test:engines`: 이 컴퓨터에 깔린 진짜 Claude Code와 Codex로 팀을 돌린다. 모델은 가짜라 바깥에 묻지 않는다
 - `npm run test:live`: 하늘, 행사, 공지를 본다. 그 기능이 없는 게임이면 건너뛴다
 
 ## 지킬 것

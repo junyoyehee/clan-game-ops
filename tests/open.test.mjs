@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openGame } from '../apps/server/game.mjs';
 import { openClaude } from '../packages/agents/claude.mjs';
+import { once } from '../packages/agents/run.mjs';
 const room = (t) => {
   const d = realpathSync.native(mkdtempSync(join(tmpdir(), 'ops 시험-')));
   t.after(() => rmSync(d, { recursive: true, force: true, maxRetries: 5 }));
@@ -43,22 +44,11 @@ test('게임을 꺼내 짓고, 받아 둔 저장소는 그대로 둔다', async 
 });
 test('엔진 프로그램에 말과 따옴표가 그대로 간다', async (t) => {
   const d = room(t),
-    f = join(d, 'fake.mjs'),
-    said = [];
-  writeFileSync(
-    f,
-    "let t = ''; for await (const x of process.stdin) t += x; const a = process.argv; if (a.includes('--version')) console.log('9.9 가짜'); else { console.log(JSON.stringify({ type: 'assistant', session_id: 's1', message: { content: [{ type: 'text', text: t + '|' + a[a.indexOf('--system-prompt') + 1] + '|' + a[a.indexOf('--tools') + 1] + '|' }] } })); console.log(JSON.stringify({ type: 'result', is_error: false })); }",
-  );
-  const e = openClaude({ command: [process.execPath, f], dir: join(d, 'agent') });
-  assert.equal(await e.installed(), '9.9 가짜');
-  const r = await e.ask({
-    text: '눈 "오는" 날',
-    system: '첫 줄\n"둘째" 줄 %PATH%',
-    tools: ['a'],
-    url: 'http://127.0.0.1:1/mcp',
-    key: 'k'.repeat(48),
-    onText: (x) => said.push(x),
-  });
-  assert.equal(r.session, 's1');
-  assert.deepEqual(said, ['눈 "오는" 날|첫 줄\n"둘째" 줄 %PATH%||']);
+    f = join(d, 'fake.mjs');
+  writeFileSync(f, 'console.log(JSON.stringify(process.argv.slice(2)))');
+  const say = ['눈 "오는" 날', '첫 줄\n"둘째" 줄 %PATH%', ''],
+    r = await once([process.execPath, f], say, { env: process.env, cwd: d });
+  assert.deepEqual(JSON.parse(r.text), say);
+  writeFileSync(f, "console.log('9.9 가짜')");
+  assert.equal(await openClaude({ command: [process.execPath, f], dir: join(d, 'agent') }).installed(), '9.9 가짜');
 });

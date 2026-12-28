@@ -10,8 +10,11 @@ import { openDraft, Refused } from './draft.mjs';
 import { openCatalog } from './catalog.mjs';
 import { learnWeather } from '../../packages/gm/index.mjs';
 import { openGm } from './gm.mjs';
-import { openTeam } from './team.mjs';
+import { answer, openTeam } from './team.mjs';
 import { openClaude } from '../../packages/agents/claude.mjs';
+import { openCodex } from '../../packages/agents/codex.mjs';
+import { openSettings } from '../../packages/agents/settings.mjs';
+import { ENGINES } from '../../packages/protocol/agents.mjs';
 import { openCustomers } from '../../packages/customers/index.mjs';
 import { forStudio } from '../../packages/protocol/index.mjs';
 import { inject } from '../../packages/game-bridge/inject.mjs';
@@ -19,7 +22,10 @@ import { PAGES } from '../studio/files.mjs';
 import { openService, ServiceError, takeKey } from '../../packages/service/index.mjs';
 import { draftIssue, sendIssue } from '../../packages/github/issue.mjs';
 const HOST = '127.0.0.1';
-export async function start(c = config(), { send = sendIssue, engine = null, service = openService(takeKey()) } = {}) {
+export async function start(
+  c = config(),
+  { send = sendIssue, engine = null, engines = null, service = openService(takeKey()) } = {},
+) {
   const game = await openGame(c),
     cat = await openCatalog(game, c.work),
     draft = await openDraft(game, join(c.work, 'drafts', 'camera.json'), cat);
@@ -55,17 +61,32 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
       },
     },
   );
-  engine ??= openClaude({ command: c.claude, dir: join(c.work, 'agent') });
-  const talk = await engine.installed(),
+  engines ??= engine
+    ? { claude: engine, codex: engine }
+    : {
+        claude: openClaude({ command: c.claude, dir: join(c.work, 'agent') }),
+        codex: openCodex({ command: c.codex, dir: join(c.work, 'agent') }),
+      };
+  const settings = await openSettings(join(c.work, 'agents.json'), { root: ROOT, work: c.work }),
+    // 엔진마다 { version, login, models }. 켤 때는 깔렸는지만 보고, 로그인과 모델은 설정 화면에서 본다
+    ready = Object.fromEntries(
+      await Promise.all(ENGINES.map(async (k) => [k, { version: await engines[k].installed(), models: [] }])),
+    ),
+    look = async (k) => {
+      ready[k] = engines[k].look ? await engines[k].look(settings.home(k)) : ready[k];
+      tell('engines', ready);
+    },
     team = openTeam({
-      engine,
+      engines,
+      settings: settings.get,
+      homes: settings.home,
       gm,
       customers: openCustomers(undefined, { strict: c.strict }),
       tell,
       url: () => studio + '/mcp',
     });
   const here = () => ({ game: play, weather: cat.weather, service: service.state() });
-  const whole = () => ({ gm: gm.state(), ...team.state(), engine: talk });
+  const whole = () => ({ gm: gm.state(), ...team.state(), engines: ready });
   const listen = (port, handler) =>
     new Promise((ok, no) => {
       const s = createServer((q, r) =>
@@ -131,6 +152,12 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
         return r.end(await readFile(join(ROOT, f)));
       }
       if (path === '/api/state') return json(r, 200, { ...draft.state(), ...here() });
+      if (path === '/api/agents')
+        return json(r, 200, {
+          settings: settings.get(),
+          engines: ready,
+          own: Object.fromEntries(ENGINES.map((k) => [k, join(c.work, 'home', k)])),
+        });
       if (path === '/api/help') return json(r, 200, cat.help ?? {});
       if (path === '/api/issue') return json(r, 200, await issue());
       if (path === '/api/live') {
@@ -151,11 +178,7 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
       if (q.method !== 'POST' || q.headers.origin) return json(r, 405, { why: '없다' });
       const x = await team.mcp(q.headers.authorization, await body(q));
       tell('gm', gm.state());
-      if (!x.body) {
-        r.writeHead(x.status);
-        return r.end();
-      }
-      return json(r, x.status, x.body);
+      return answer(r, x);
     }
     if (
       q.method !== 'POST' ||
@@ -198,6 +221,27 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
       const { run } = await team.say(m ?? {});
       return json(r, 200, { run });
     }
+    // 운영팀의 설정. 화면에 앉은 사람만 고친다
+    if (path === '/api/agents') {
+      if (team.working()) throw new Refused('운영팀이 일하는 중이다. 끝나거나 멈춘 뒤에 고친다');
+      const was = ENGINES.map(settings.home),
+        no = await settings.set(m);
+      if (no) throw new Refused(no);
+      tell('team', { team: settings.get().team });
+      ENGINES.forEach((k, i) => settings.home(k) !== was[i] && look(k).catch(console.error));
+      return json(r, 200, { settings: settings.get() });
+    }
+    if (path === '/api/agents/look' || path === '/api/agents/login') {
+      if (!ENGINES.includes(m?.engine)) throw new Refused('모르는 엔진');
+      if (path.endsWith('look')) {
+        await look(m.engine);
+        return json(r, 200, ready[m.engine]);
+      }
+      const x = await engines[m.engine].login(settings.home(m.engine)).catch((e) => {
+        throw new Refused(e.message);
+      });
+      return json(r, 200, x);
+    }
     if (path === '/api/stop') return json(r, 200, { stopped: team.stop() });
     if (path === '/api/command') return json(r, 200, { ...(await draft.run(m)), ...here() });
     if (path === '/api/issue') {
@@ -229,7 +273,7 @@ export async function start(c = config(), { send = sendIssue, engine = null, ser
     gm,
     team,
     close: () =>
-      (engine.close?.(), team.stop(), gm.idle()).then(() =>
+      (ENGINES.forEach((k) => engines[k].close?.()), team.stop(), gm.idle()).then(() =>
         Promise.all(
           servers.map(
             (s) =>

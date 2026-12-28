@@ -8,6 +8,7 @@ export const config = (env = process.env) => {
     game: resolve(env.OPS_GAME_DIR ?? resolve(work, 'game')), // 받아 둔 게임 저장소. 읽기만 한다
     ref: env.OPS_GAME_REF ?? 'origin/main',
     claude: env.OPS_CLAUDE ?? 'claude', // 이 컴퓨터에 설치된 정식 Claude Code. 자리에 앉은 사람이 직접 로그인해 둔다
+    codex: env.OPS_CODEX ?? 'codex', // 이 컴퓨터에 깔린 정식 Codex. 로그인은 사람이 직접 한다
     strict: env.OPS_STRICT === '1', // 서비스를 열 때 켜는 절차. 개발 중에는 끈다 (docs/before-service.md)
     repo: env.OPS_GAME_REPO ?? 'junyoyehee/clan-game',
     port: +(env.OPS_PORT ?? 5170),
