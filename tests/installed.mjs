@@ -18,10 +18,10 @@ put(
   'data/camera.js',
   'export const CAMERA = { start: [0.5, 0.5], far: 0.3, near: 1, home: [0.5, 0.5], bend: [[1, 0], [1, 0]] };\n',
 );
-put('data/tuning.js', 'export const FOOD = 5; // 먹을거리\n');
+put('data/tuning.js', 'export const FOOD = 5; // 먹을거리\nexport const WOOD = 3; // 나무\n');
 put(
   'build.mjs',
-  "import { writeFileSync } from 'node:fs';\nwriteFileSync('dist/index.html', '<!doctype html><html><head></head><body>FOOD</body></html>');\n",
+  "import { readFileSync, writeFileSync } from 'node:fs';\nconst t = readFileSync('data/tuning.js', 'utf8');\nif (t.includes('\\r')) throw new Error('줄바꿈이 바뀌었다');\nwriteFileSync('dist/index.html', '<!doctype html><html><head></head><body><script>\\n{\\n' + t.replace(/^export /gm, '') + '\\n}\\n</script></body></html>');\n",
 );
 git(from, 'init', '-q', '-b', 'main');
 git(from, 'add', '-A');

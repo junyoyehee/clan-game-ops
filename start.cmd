@@ -12,6 +12,7 @@ if errorlevel 1 (
   goto :stop
 )
 if not exist "node_modules\@anthropic-ai\claude-agent-sdk\package.json" (
+  node apps\launch\parts.mjs
   call npm ci --ignore-scripts --omit=optional --no-audit --no-fund
   if errorlevel 1 goto :stop
 )
