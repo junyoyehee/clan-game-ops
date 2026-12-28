@@ -471,3 +471,13 @@ button.danger {
 #gbag {
   margin-top: 8px;
 }
+#notebox {
+  display: grid;
+  gap: 8px;
+}
+#notebox > button {
+  justify-self: start;
+}
+#notebox p {
+  margin: 0;
+}

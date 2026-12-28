@@ -1,3 +1,4 @@
+import { refuseNote } from '../packages/notes/index.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -346,4 +347,16 @@ test('고칠 때도 되돌릴 때도 번호가 오르고, 처음 마을로 가�
   await gm.run({ type: 'live_open', doc: { v: 1, rev: 40, events: [] } });
   assert.equal(n().live.rev, 41);
   assert.deepEqual(n().events, []);
+});
+
+test('외치기와 플래카드는 게임이 가진 것만 받는다', () => {
+  const NOTES = { fit: { shout: 14, banner: 20 }, looks: [{ id: 'giant', name: '거인' }] };
+  assert.equal(refuseNote({ kind: 'shout', text: '가'.repeat(14) }, NOTES), null);
+  assert.match(refuseNote({ kind: 'shout', text: '가'.repeat(15) }, NOTES), /14자/);
+  assert.match(refuseNote({ kind: 'shout', text: '  ' }, NOTES), /적는다/);
+  assert.match(refuseNote({ kind: 'shout', text: '<b>' }, NOTES), /쓸 수 없다/);
+  assert.match(refuseNote({ kind: 'toString', text: '가' }, NOTES), /고른다/);
+  assert.match(refuseNote({ kind: 'banner', text: '가', look: 'x' }, NOTES), /모습/);
+  assert.equal(refuseNote({ kind: 'banner', text: '가', look: 'giant' }, NOTES), null);
+  assert.match(refuseNote({ kind: 'shout', text: '가' }, null), /아직 없다/);
 });

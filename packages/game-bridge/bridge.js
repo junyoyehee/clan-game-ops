@@ -54,6 +54,7 @@
   }
   __GM__;
   __GIFT__;
+  __NOTE__;
   __MAP__;
   __READ__;
   // 사람이 게임에서 놀며 바뀐 것도 작업대가 알게 한다. 다시 열어도 놀던 자리에서 이어진다
@@ -126,6 +127,7 @@
     look: look(),
     kit: canLive ? { arts: newsArts, icons: ICONS, tabs: LIVETABS } : null,
     gifts: giftKit(),
+    notes: noteKit(),
     homes: homeKit(),
     maps: kit7,
   });

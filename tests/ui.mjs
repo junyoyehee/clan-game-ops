@@ -501,6 +501,69 @@ await p.click('[data-tab=game]');
 await p.waitForTimeout(400);
 await p.click('#theme');
 await shot('13-light');
+// 한마디: 게임에 그 연출이 없으면 판이 없고, 있으면 켜진다. 연출은 가짜로 끼운다
+{
+  const has = (await p.isVisible('[data-panel=note]')) === true;
+  if (!has) {
+    check('게임에 없는 연출이면 한마디 단추가 없다', true);
+    await p.route(
+      (u) => u.href.startsWith(s.play),
+      async (r) => {
+        const a = await r.fetch(),
+          t = await a.text(),
+          at = 'const noteKit = () =>';
+        if (!t.includes(at)) return r.fulfill({ response: a, body: t });
+        await r.fulfill({
+          response: a,
+          body: t.replace(
+            at,
+            () =>
+              `const NOTEFIT = { shout: 14, banner: 20 }, noteLooks = () => [{ id: 'giant', name: '거인이 메고 온다' }, { id: 'birds', name: '까치가 물고 온다' }], showNote = (n) => { globalThis.opsShown = n; return n.text.includes('안돼') ? { ok: false, bad: ['게임이 거절했다'] } : { ok: true, bad: [] }; };\n${at}`,
+          ),
+        });
+      },
+    );
+    await p.reload();
+    await up();
+  }
+  await p.click('[data-tab=game]');
+  await p.click('[data-panel=note]');
+  check('글이 비면 보낼 수 없다', await p.isDisabled('#nshow'));
+  const before = JSON.stringify([s.gm.world().save.people.length, s.gm.state().canUndo]);
+  await p.fill('#ntext', '새해 복 많이');
+  await p.click('#nshow');
+  await p.waitForFunction(() => document.getElementById('say').textContent.startsWith('게임에 넣었다'));
+  await shot('n1-shout');
+  await p.click('[data-note=banner]');
+  await p.fill('#ntext', '솔방울 부족 만세');
+  await p.selectOption('#nlook', 'birds');
+  await shot('n2-banner');
+  await p.click('#nshow');
+  for (let i = 0; i < 50 && !s.gm.state().log.at(-1).what.startsWith('플래카드'); i++) await p.waitForTimeout(100);
+  const log = s.gm.state().log.slice(-2);
+  check(
+    '외치기와 플래카드가 게임에 가고 마을은 그대로이다',
+    log[0].what === '함께 외치기: 새해 복 많이' &&
+      log[1].what === '플래카드: 솔방울 부족 만세' &&
+      before === JSON.stringify([s.gm.world().save.people.length, s.gm.state().canUndo]),
+    log,
+  );
+  if (!has) {
+    check(
+      '적은 그대로 간다',
+      JSON.stringify(await game().evaluate(() => globalThis.opsShown)) ===
+        JSON.stringify({ kind: 'banner', text: '솔방울 부족 만세', look: 'birds' }),
+    );
+    await p.fill('#ntext', '이건 안돼');
+    await p.click('#nshow');
+    await p.waitForFunction(() => document.getElementById('say').textContent.includes('게임이 거절했다'));
+    check('게임이 거절하면 까닭을 보인다', true);
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
+    await p.route(/fonts\./, (r) => r.abort());
+    await p.reload();
+    await up();
+  }
+}
 // 오른쪽 판의 폭
 {
   await p.setViewportSize({ width: 1440, height: 900 });

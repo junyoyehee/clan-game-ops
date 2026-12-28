@@ -26,6 +26,7 @@ const TO_STUDIO = {
     obj(m.look) &&
     (m.kit == null || obj(m.kit)) &&
     (m.gifts == null || Array.isArray(m.gifts)) &&
+    (m.notes == null || (obj(m.notes) && obj(m.notes.fit) && Array.isArray(m.notes.looks))) &&
     (m.homes == null || obj(m.homes)) &&
     (m.maps == null || obj(m.maps)),
   applied: (m) => text(m.id) && one(m.value) && num(m.zoom),

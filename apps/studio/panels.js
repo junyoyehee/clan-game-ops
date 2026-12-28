@@ -8,6 +8,7 @@ import { openGift } from './gift.js';
 import { liveBar } from './live-bar.js';
 import { drawGm } from './look.js';
 import { mapPanel } from './map.js';
+import { notePanel } from './note.js';
 import { S } from './store.js';
 import { SKYNAME, draft, draw, preview, showSky, skies } from './values.js';
 
@@ -147,6 +148,7 @@ const PANEL = {
   event: () => [h('div', { id: 'eventbox' }), h('div', { id: 'eventform' }), liveBar()],
   news: () => [h('div', { id: 'newsbox' }), h('div', { id: 'newsform' }), liveBar()],
   gift: () => gift.panel(),
+  note: notePanel,
   map: mapPanel,
   sky: () => [
     h('h2', {}, '하늘'),

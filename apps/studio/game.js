@@ -73,6 +73,11 @@ addEventListener('message', (e) => {
       S.giftKit = m.gifts ?? [];
       if (S.panel === 'gift') setPanel(S.panel);
     }
+    if (JSON.stringify(m.notes ?? null) !== JSON.stringify(S.noteKit)) {
+      S.noteKit = m.notes ?? null;
+      document.querySelector('[data-panel=note]').hidden = !S.noteKit;
+      if (S.panel === 'note') setPanel(S.noteKit ? 'note' : 'gm');
+    }
     if (JSON.stringify(m.kit) !== JSON.stringify(S.kit)) {
       S.kit = m.kit;
       drawGm();

@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { COMMANDS, refuseGm, sayGm } from '../../packages/gm/index.mjs';
 import { LIVE, OLD, changeLive, judge, planOf, sayBad, sayLive } from '../../packages/events/index.mjs';
+import { refuseNote, sayNote } from '../../packages/notes/index.mjs';
 import { giftKey, matches, refuseGift, sayItem, sayTo } from '../../packages/gifts/index.mjs';
 import { MAPCMDS, OLDER, SHELF, refuseMap, sayMap, startMap } from '../../packages/maps/index.mjs';
 import { isWorld } from '../../packages/protocol/index.mjs';
@@ -19,6 +20,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
   own ??= OLD;
   let kit = null,
     gifts = [],
+    notes = null,
     homes = null,
     maps = null;
   let d = { commit, world: first(), past: [], next: [], snaps: [], log: [], event: null, rev: 0 },
@@ -240,6 +242,18 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
       took(r);
       tried.add(giftKey(g));
       note(who, what);
+    } else if (t === 'note') {
+      // 보이기만 하고 마을은 그대로라 되돌릴 것이 없다. 담당의 도구에는 없다
+      const no = refuseNote(cmd.note, notes);
+      if (no) throw new Refused(no);
+      const { kind, text, look: way } = cmd.note;
+      took(
+        await ask({
+          type: 'gm',
+          cmd: { type: 'note', note: { kind, text: text.trim(), ...(way ? { look: way } : {}) } },
+        }),
+      );
+      note(who, sayNote(cmd.note));
     } else {
       const no = refuseGm(cmd);
       if (no) throw new Refused(no);
@@ -271,6 +285,7 @@ export async function openGm(first, commit, path, { send, wait = 8000, events: o
     } else if (m.type === 'ready') {
       look = m.look;
       gifts = m.gifts ?? [];
+      notes = m.notes ?? null;
       homes = m.homes ?? null;
       maps = m.maps ?? null;
       if (m.kit) kit = { arts: m.kit.arts, icons: Object.keys(m.kit.icons ?? {}), tabs: m.kit.tabs };
