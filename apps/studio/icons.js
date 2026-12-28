@@ -235,6 +235,10 @@ export function badge(text, tone = '', pic = null) {
 }
 /** 있는 단추의 그림과 글을 바꾼다. bare면 글은 이름으로만 남는다 */
 export function relabel(b, pic, text, bare) {
+  // 달라진 것이 없으면 그대로 둔다. 누르는 사이에 속을 갈아 끼우면 눌리지 않는다
+  const sig = `${pic}|${text}|${!!bare}`;
+  if (b.dataset.face === sig) return;
+  b.dataset.face = sig;
   b.replaceChildren(icon(pic), ...(bare ? [] : [text]));
   b.setAttribute('aria-label', text);
   if (bare) b.dataset.tip = text;

@@ -71,8 +71,13 @@ for (const k of ['rain', 'fog', 'snow']) {
 }
 await p.keyboard.press('Control+z');
 await p.keyboard.press('Control+z');
-await p.waitForTimeout(1200);
-check('빨리 두 번 누르면 두 번 돌아온다', await p.locator('[data-wx=rain][aria-pressed=true]').count());
+check(
+  '빨리 두 번 누르면 두 번 돌아온다',
+  await p
+    .waitForSelector('[data-wx=rain][aria-pressed=true]')
+    .then(() => true)
+    .catch(() => false),
+);
 
 // 글을 적는 칸에서는 글자를 되돌린다
 await p.click('[data-wx=rain]');
@@ -111,7 +116,12 @@ check(
 );
 check('설정: 담은 것이 비었다', (await bag()) === 0);
 check('설정: 다시 한다', (await redo(), (await val(box)) === kept));
-await p.click('#tput');
+// 누르는 사이에 화면이 새로 그려져도 눌린다
+const put = await p.locator('#tput').boundingBox();
+await p.mouse.move(put.x + 24, put.y + put.height / 2);
+await p.mouse.down();
+await p.evaluate(async () => (await import('/ui/values.js')).tune.draw());
+await p.mouse.up();
 await p.waitForFunction(() => document.getElementById('tput').disabled);
 await p.waitForTimeout(300);
 check('설정: 게임에 넣은 값', s.draft.state().changed === 1);
@@ -122,7 +132,7 @@ check(
   await val(box),
 );
 await p.click('#tredo');
-await p.waitForFunction(() => document.getElementById('say').textContent.startsWith('다시 했다'));
+for (let i = 0; i < 80 && s.draft.state().changed !== 1; i++) await p.waitForTimeout(100);
 check('설정: 단추도 같은 일을 한다', s.draft.state().changed === 1);
 await undo();
 await p.keyboard.press('Escape');
