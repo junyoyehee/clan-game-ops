@@ -53,24 +53,34 @@ test('이 정도 흔들림은 달라졌다고 하지 않는다', () => {
 });
 test('모으지 않은 날은 0이 아니라 null이고, 이상한 값은 거른다', async () => {
   const { s, asked } = open((what) =>
-    what === 'days'
-      ? {
-          upto: 1,
-          share: 0.5,
-          days: [{ day: 20261227, dau: 0, fresh: -3, wau: 'x', play: { p50: 60 }, hours: [1] }, { day: 1 }],
-        }
-      : { upto: 2, share: 0.9 },
-  );
-  const v = await s.view({ view: 'people', span: 7 });
+      what === 'sums'
+        ? {
+            upto: 1,
+            days: [
+              {
+                day: 20261227,
+                add: { 'come.day': [0, 0, 0, 0], 'come.in': [-3], 'time.on': 'x', '<b>': [1, 1, 1, 1] },
+              },
+              { day: 20261226, add: { 'come.day': [2, 0, 0, 0], 'time.on': [0, 0, 0, 120] } },
+              { day: 20261225, add: null },
+              { day: 1 },
+            ],
+          }
+        : { upto: 2 },
+    ),
+    v = await s.view({ view: 'people', span: 7 }),
+    [none, some, zero] = v.days.slice(-3);
   assert.equal(v.days.length, 7);
   assert.equal(v.days[0].dau, null);
-  assert.deepEqual(
-    [v.days[6].dau, v.days[6].fresh, v.days[6].wau, v.days[6].play, v.days[6].hours],
-    [0, null, null, 60, null],
-  );
+  assert.equal(none.dau, null);
+  assert.deepEqual([some.dau, some.on, some.play], [2, 60, 0]);
+  assert.deepEqual([zero.dau, zero.came, zero.on, zero.peak], [0, 0, null, null], '아무도 안 왔으면 평균은 없다');
   assert.equal(v.fake, false);
-  assert.equal(v.share, 0.5, '가장 낮은 비율을 보인다');
-  assert.ok(asked.includes('stats/days?from=20261221&to=20261227'), asked.join());
+  const paths = asked.map((a) => decodeURIComponent(a));
+  assert.ok(
+    paths.some((a) => a.startsWith('stats/sums?from=20261221&to=20261227&kind=come')),
+    paths.join(),
+  );
 });
 test('잇지 않았거나 서버가 열지 않았거나 꺼 두었으면 연습용이라고 적는다', async () => {
   for (const [o, why] of [
@@ -89,12 +99,12 @@ test('잇지 않았거나 서버가 열지 않았거나 꺼 두었으면 연습�
   }
 });
 test('진짜 숫자가 오면 연습용을 한 칸도 섞지 않는다', async () => {
-  const { s } = open((what) => (what === 'now' ? { online: 4, dau: 9, upto: AT, share: 1 } : 404));
+  const { s } = open((what) => (what === 'now' ? { online: 4, today: { 'come.day': [9, 0, 0, 0] }, upto: AT } : 404));
   const t = await s.view();
   assert.equal(t.fake, false);
-  assert.equal(t.live.online, 4);
+  assert.deepEqual([t.live.online, t.live.dau], [4, 9]);
   assert.deepEqual([t.yesterday, t.week, t.live.was], [null, null, null]);
-  assert.deepEqual([...t.closed].sort(), ['days', 'health', 'health']);
+  assert.deepEqual(t.closed, ['sums']);
   const p = await s.view({ view: 'play' });
   assert.equal(p.rows, null);
   assert.deepEqual(p.names.play, {});
@@ -105,7 +115,7 @@ test('막히면 까닭을 말하고 지어내지 않는다. 막힌 답은 기억
   await assert.rejects(s.view(), (e) => e instanceof St.StatsError && /503/.test(e.message));
   code = 200;
   assert.equal((await s.view()).live.online, 1);
-  assert.ok(asked.length > 2);
+  assert.ok(asked.length > 1);
 });
 test('같은 것을 거듭 묻지 않고, 다시 읽기를 누르면 묻는다', async () => {
   const { s, asked, later } = open(() => ({ online: 1 }));
@@ -117,66 +127,101 @@ test('같은 것을 거듭 묻지 않고, 다시 읽기를 누르면 묻는다',
   await s.view();
   assert.equal(asked.length, n + 1, '지금만 다시 묻는다');
   await s.view({ fresh: true });
-  assert.ok(asked.length > n + 3);
+  assert.equal(asked.length, n + 3);
 });
 test('모르는 화면과 기간은 받지 않는다', async () => {
   const { s } = open(() => ({}));
   await assert.rejects(s.view({ view: 'constructor' }), St.StatsError);
   await assert.rejects(s.view({ view: 'people', span: 400 }), St.StatsError);
 });
-test('잔존율을 모을 때 아직 그날이 오지 않은 사람은 빼고 센다', () => {
-  const k = (a, b) => ({ 1: a, 3: b, 7: null, 14: null, 30: null }),
-    p = St.pooled([
-      { size: 10, kept: k(4, null) },
-      { size: 30, kept: k(6, 3) },
-    ]);
-  assert.deepEqual([p[1], p[3], p[7]], [{ n: 10, of: 40 }, { n: 3, of: 30 }, null]);
+test('달마다 온 사람은 1일부터 쌓고, 빈 날이 있으면 그렇다고 알린다', async () => {
+  const { s } = open((what, q) =>
+      what === 'sums' && q.get('from') === '20261101'
+        ? [
+            { day: 20261130, add: { 'come.month': [7, 0, 0, 0] } },
+            { day: 20261201, add: { 'come.month': [5, 0, 0, 0] } },
+            { day: 20261203, add: { 'come.month': [2, 0, 0, 0] } },
+          ]
+        : {},
+    ),
+    { month } = await s.view({ view: 'people', span: 7 });
+  assert.deepEqual(
+    month.now.list.slice(0, 4).map((d) => d.n),
+    [5, null, 7, null],
+  );
+  assert.equal(month.now.list.length, 27);
+  assert.equal(month.was.list.length, 30);
+  assert.deepEqual([month.was.list.at(-1).n, month.now.whole], [7, false]);
+});
+test('건강은 모은 날만 더하고, 밤에 논 비율과 나간 비율을 낸다', async () => {
+  const add = {
+      'come.day': [2, 0, 0, 0],
+      'time.on': [0, 0, 0, 200],
+      'hour.h01': [0, 0, 0, 50],
+      'hour.h20': [0, 0, 0, 150],
+    },
+    { s } = open((what) =>
+      what === 'sums'
+        ? [
+            { day: 20261226, add: { ...add, 'sad.seen': [4, 0, 0, 0], 'bad.save': [1, 0, 0, 0] } },
+            { day: 20261227, add: { ...add, 'sad.left': [1, 0, 0, 0] } },
+          ]
+        : {},
+    ),
+    v = await s.view({ view: 'health' });
+  assert.deepEqual(v.week, { days: 2, come: 4, on: 100, night: 0.25, sad: { n: 1, of: 4 }, err: 0, slow: 0, save: 1 });
+  assert.equal(v.prior, null);
 });
 test('눈여겨볼 것은 급한 차례로 셋까지이고 까닭을 짐작하지 않는다', () => {
   const day = (dau) => ({ day: 20261227, dau, fresh: 5 }),
+    h = { days: 7, come: 200, on: 1000, night: 0.05, sad: { n: 0, of: 0 }, err: 7, slow: 0, save: 0 },
     x = {
       today: 20261228,
       at: AT,
-      share: 0.4,
       live: { save: 2, err: 0 },
       yesterday: day(30),
       before: { ...day(120), day: 20261220 },
-      week: { err: 0, long: 60, night: 1, sad: null },
-      prior: { err: 0, long: 20, night: 1, sad: null },
+      week: { ...h, night: 0.2, on: 1500 },
+      prior: h,
     },
     l = St.watch(x);
   assert.equal(l.length, 3);
   assert.equal(l[0].tone, 'bad');
   assert.match(l[0].text, /저장 실패가 2번/);
   assert.ok(!l.some((w) => /때문|탓/.test(w.text)));
-  const calm = { ...x, share: 1, live: { save: 0, err: 0 }, yesterday: day(118), week: x.prior };
+  const calm = { ...x, live: { save: 0, err: 0 }, yesterday: day(118), week: h };
   assert.deepEqual(St.watch(calm), []);
-  assert.match(St.watch({ ...calm, yesterday: { ...day(null) } })[0].text, /아직 모이지/);
-  assert.deepEqual(
-    St.watch({ ...calm, live: null, yesterday: null, before: null, week: null, prior: null, share: null }),
-    [],
-  );
+  assert.deepEqual(St.watch({ ...calm, live: { save: 0, err: 2 } }), [], '오류 두 번에 호들갑 떨지 않는다');
+  assert.equal(St.watch({ ...calm, live: { save: 0, err: 30 } }).length, 1);
+  assert.deepEqual(St.watch({ ...calm, week: { ...x.week, come: 9 } }), [], '몇 사람의 일로 늘었다고 하지 않는다');
+  assert.match(St.watch({ ...calm, yesterday: { ...day(null) } })[0].text, /모이지/);
+  assert.deepEqual(St.watch({ ...calm, live: null, yesterday: null, before: null, week: null, prior: null }), []);
 });
-test('답이 있는 물음은 한 줄로 묶고, 비율은 그 기간에 온 사람으로 나눈다', async () => {
-  const { s, asked } = open((what) =>
-    what === 'play'
-      ? {
-          list: [
-            { key: 'ask.a', users: 30, n: 40, done: 40, again: 4 },
-            { key: 'ask.a:yes', users: 20 },
-            { key: '<b>', users: 5 },
-          ],
-        }
-      : what === 'days'
-        ? { days: [{ day: 20261227, dau: 50, wau: 60, mau: 100 }] }
+test('답만 오는 물음도 한 줄로 묶고, 100명마다 몇 번인지 센다', async () => {
+  const { s } = open((what) =>
+      what === 'sums'
+        ? [
+            {
+              day: 20261226,
+              add: { 'come.day': [20, 0, 0, 0], 'ask.a:yes': [0, 3, 0, 0], 'town.folk-1': [9, 0, 0, 0] },
+            },
+            { day: 20261227, add: { 'come.day': [30, 0, 0, 0], 'ask.a:yes': [0, 2, 0, 0], 'ask.a:no': [0, 1, 0, 0] } },
+          ]
         : {},
+    ),
+    v = await s.view({ view: 'play', span: 7 }),
+    [r] = v.rows;
+  assert.deepEqual([v.days, v.come, v.rows.length], [2, 50, 1]);
+  assert.deepEqual([r.key, r.how, St.timesOf(r)], ['ask.a', 'once', 6]);
+  assert.deepEqual(
+    r.answers.map((a) => [a.answer, a.n]),
+    [
+      ['yes', 5],
+      ['no', 1],
+    ],
   );
-  const v = await s.view({ view: 'play', span: 7 });
-  assert.equal(v.of, 60);
-  assert.equal((await s.view({ view: 'play', span: 30 })).of, 100);
-  assert.equal(v.rows.length, 1);
-  assert.deepEqual(v.rows[0].answers, [{ key: 'ask.a:yes', answer: 'yes', users: 20 }]);
-  assert.ok(asked.length);
+  assert.equal(St.sayRate(St.per100(r, v.come)), '12번');
+  assert.equal(St.per100(r, 0), null);
 });
 test('세로줄은 그 기간의 소식과 행사만 긋고, 해를 넘긴 행사도 찾는다', () => {
   const l = marksOf(20261220, 20270105, {
@@ -201,9 +246,9 @@ test('흉내 서버에서 열쇠로 읽고, 정한 주소 밖으로는 가지 �
   const v = openService({ url: f.url, key: KEY });
   assert.equal((await v.stats('stats/now')).code, 404);
   f.stats = (what, q) => ({ what, q });
-  assert.deepEqual((await v.stats('stats/days?from=20261221&to=20261227')).x, {
-    what: 'days',
-    q: { from: 20261221, to: 20261227 },
+  assert.deepEqual((await v.stats('stats/sums?from=20261221&to=20261227&kind=come%2Ctime')).x, {
+    what: 'sums',
+    q: { from: 20261221, to: 20261227, kind: 'come,time' },
   });
   assert.throws(() => v.stats('stats/../gifts'));
   assert.throws(() => v.stats('stats/skip/../../gifts'));
@@ -243,50 +288,81 @@ test('전에 저장한 팀에도 새 도구가 한 번 들어가고, 사람이 �
   assert.ok(!lead(await openSettings(file, where)).tools.includes('read_stats'));
   assert.ok(!('knew' in (await openSettings(file, where)).get()) && readFileSync(file, 'utf8').includes('knew'));
 });
-test('게임의 이름표에서 종류, 이름, 답, 고장의 이름을 찾고 틀린 모양은 버린다', async () => {
+test('게임의 이름표에서 종류, 이름, 답, 칸의 이름을 찾고 틀린 모양은 버린다', async () => {
   const plays = {
       kinds: { ask: '물음', bad: 3 },
-      list: [{ key: 'ask.a', kind: 'ask', name: '가', picks: { yes: '그래', no: null } }, { key: 7, name: 'x' }, null],
+      list: [
+        { key: 'ask.a', kind: 'ask', name: '가', picks: { yes: '그래', no: null } },
+        { key: 'town.folk-3', name: '식구: 30명대' },
+        { key: 7, name: 'x' },
+        null,
+      ],
       lands: { z: '새 고장' },
     },
-    { s } = open((what) => (what === 'village' ? { land: { z: 9, home: 6 }, era: { 1: 15 } } : {}), {
-      names: () => ({ plays, eras: [{ id: 1, name: '첫' }], lands: [] }),
-    }),
-    v = await s.view({ view: 'village' });
-  assert.deepEqual(v.names.play, { ask: '물음', 'ask.a': '가', 'ask.a:yes': '그래' });
+    { s } = open(
+      (what) =>
+        what === 'sums'
+          ? [
+              {
+                day: 20261227,
+                add: Object.fromEntries(
+                  Object.entries({
+                    'land-z': 9,
+                    'land-home': 6,
+                    'land-q': 2,
+                    'land-r': 1,
+                    'folk-3': 18,
+                    'era-1': 18,
+                  }).map(([k, n]) => ['town.' + k, [n, 0, 0, 0]]),
+                ),
+              },
+            ]
+          : {},
+      { names: () => ({ plays, eras: [{ id: 1, name: '첫' }], lands: [] }) },
+    ),
+    v = await s.view({ view: 'village' }),
+    say = (what) => v.groups.find((g) => g.what === what).bins.map(([k, n]) => [St.binName(v, k), n]);
+  assert.equal(v.names.play['ask.a:yes'], '그래');
+  assert.ok(!('bad' in v.names.play) && !('ask.a:no' in v.names.play));
   assert.deepEqual(
-    [St.binName(v, 'land', 'z'), St.binName(v, 'land', 'home'), St.binName(v, 'era', '1')],
-    ['새 고장', '처음의 땅', '첫'],
+    v.groups.map((g) => g.what),
+    ['era', 'land', 'folk'],
   );
+  assert.deepEqual(say('land'), [
+    ['새 고장', 9],
+    ['처음의 땅', 6],
+    ['다섯 곳보다 적은 칸들', 3],
+  ]);
+  assert.deepEqual([say('folk'), say('era'), v.all], [[['30명대', 18]], [['첫', 18]], 18]);
   for (const x of [null, [], 'x', { list: 3 }]) assert.deepEqual(St.playNames(x), {});
 });
-test('한 번에 끝나는 일과 열기만 하는 것에는 비율을 지어내지 않는다', async () => {
+test('셀 수 없는 비율은 지어내지 않고, 끝까지 간 비율은 닫힌 것 가운데로 센다', async () => {
   const { s } = open((what) =>
-      what === 'play'
-        ? {
-            list: [
-              { key: 'one.a', users: 30, n: 0, done: 44, skip: 0, sec: 0, again: 2 },
-              { key: 'one.b', users: 0, n: 0, done: 0, skip: 0, sec: 0, again: 0 },
-              { key: 'menu.a', users: 40, n: 90, done: 0, skip: 0, sec: 0, again: 20 },
-              { key: 'trip.a', users: 25, n: 50, done: 25, skip: 0, sec: 500, again: 5 },
-              { key: 'trip.b', users: 25, n: 40, done: 0, skip: 0, sec: 40, again: 5 },
-              { key: 'first.a', users: 9 },
-              { key: 'sad.seen', users: 9, n: 9 },
-            ],
-          }
+      what === 'sums'
+        ? [
+            {
+              day: 20261227,
+              add: {
+                'one.a': [0, 44, 0, 0],
+                'menu.a': [90, 0, 0, 0],
+                'trip.a': [50, 25, 15, 400],
+                'trip.b': [40, 0, 30, 60],
+                'first.a': [9, 0, 0, 0],
+                'sad.seen': [9, 0, 0, 0],
+              },
+            },
+          ]
         : {},
     ),
     { rows } = await s.view({ view: 'play' }),
     of = (k) => rows.find((r) => r.key === k),
-    say = (k) => [St.timesOf(of(k)), St.rateOf(of(k), 'done'), St.rateOf(of(k), 'again'), St.eachOf(of(k))],
+    say = (k) => [St.timesOf(of(k)), St.doneOf(of(k)), St.eachOf(of(k))],
     x = '세지 않음';
-  assert.equal(rows.length, 5, '첫걸음과 슬픈 장면은 놀 거리가 아니다');
-  assert.deepEqual(say('one.a'), [44, x, x, x]);
-  assert.equal(of('one.b').how, 'once');
-  assert.deepEqual(say('menu.a'), [90, x, '50%', x]);
-  assert.deepEqual(say('trip.a'), [50, '50%', '20%', '평균 10초']);
-  assert.equal(St.eachOf({ ...of('trip.a'), mid: 8 }), '8초');
-  assert.equal(St.rateOf(of('trip.b'), 'done'), '0%');
+  assert.equal(rows.length, 4, '첫걸음과 슬픈 장면은 놀 거리가 아니다');
+  assert.deepEqual(say('one.a'), [44, x, x]);
+  assert.deepEqual(say('menu.a'), [90, x, x]);
+  assert.deepEqual(say('trip.a'), [50, '63%', '10초']);
+  assert.deepEqual(say('trip.b'), [40, '0%', '2초']);
 });
 test('시험 계정은 찾아서 본 곳만 빼고, 이미 뺀 곳은 다시 넣을 수 있다', async (t) => {
   const f = await openFake();
@@ -309,10 +385,9 @@ test('시험 계정은 찾아서 본 곳만 빼고, 이미 뺀 곳은 다시 넣
   assert.deepEqual(puts()[0].m, { player: p.id, skip: true });
 });
 test('시험 계정에만 켜 둔 때는 진짜 숫자라도 그렇게 적는다', async () => {
-  const { s } = open(() => ({ trial: true, share: 0.01, online: 2 })),
+  const { s } = open(() => ({ trial: true, online: 2 })),
     v = await s.view();
   assert.deepEqual([v.fake, v.trial], [false, true]);
-  assert.ok(!v.watch.some((w) => /보낸 사람/.test(w.text)));
   assert.match((await s.forAgent({ view: 'people' })).자료, /시험 계정에서만/);
   const { s: all } = open(() => ({ online: 2 }));
   assert.equal((await all.view()).trial, false);

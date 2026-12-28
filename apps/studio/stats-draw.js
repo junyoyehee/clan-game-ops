@@ -180,7 +180,7 @@ export const bars = (name, rows, cls = 'c1') => {
   );
 };
 /** 선 막대 스물넷. 하루의 때 */
-export const hours = (name, values) =>
+export const hours = (name, values, say) =>
   stretch('flowing', name, (w, box) => {
     const high = 130,
       L = 34,
@@ -220,7 +220,7 @@ export const hours = (name, values) =>
         w,
         T,
         h('b', {}, `${at}시부터 ${at + 1}시`),
-        h('div', {}, values[at] === null ? '모름' : `하루에 ${many(Math.round(values[at]))}명쯤`),
+        h('div', {}, values[at] === null ? '모름' : say(values[at])),
       );
     };
     box.onpointermove = (e) => point(Math.floor((e.clientX - box.getBoundingClientRect().left - L) / band));
@@ -233,8 +233,8 @@ export const hours = (name, values) =>
     };
     return [g, tip];
   });
-/** 두 축의 점. rows: [{ key, name, x, y, lines }] x와 y는 0에서 1. 가운데 줄은 이 점들의 가운데 값이다 */
-export const scatter = (name, rows, { xName, yName, corners, picked, onpick }) =>
+/** 두 축의 점. rows: [{ key, name, x, y, lines }] x는 수, y는 0에서 1. 가운데 줄은 이 점들의 가운데 값이다 */
+export const scatter = (name, rows, { xName, yName, xSay, corners, picked, onpick }) =>
   stretch('scatter', name, (w, box) => {
     const high = Math.max(260, Math.min(380, w * 0.55)),
       L = 48,
@@ -246,7 +246,8 @@ export const scatter = (name, rows, { xName, yName, corners, picked, onpick }) =
         return l.length % 2 ? l[(l.length - 1) / 2] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2;
       },
       top = (k) => Math.min(1, Math.ceil((Math.max(...rows.map((r) => r[k])) + 0.04) * 10) / 10),
-      [mx, my, xx, yy] = [mid('x'), mid('y'), top('x'), top('y')],
+      xs = ticks(Math.max(...rows.map((r) => r.x)) * 1.04, w < 500 ? 4 : 8),
+      [mx, my, xx, yy] = [mid('x'), mid('y'), xs.at(-1), top('y')],
       X = (v) => L + ((w - L - R) * v) / xx,
       Y = (v) => high - B - ((high - B - T) * v) / yy,
       g = s('svg', { width: w, height: high, viewBox: `0 0 ${w} ${high}`, 'aria-hidden': 'true' }),
@@ -259,8 +260,8 @@ export const scatter = (name, rows, { xName, yName, corners, picked, onpick }) =
         s('line', { class: t ? 'grid' : 'base', x1: L, x2: w - R, y1: Y(t), y2: Y(t) }),
         s('text', { class: 'ax', x: L - 6, y: Y(t) + 4, 'text-anchor': 'end' }, pct(t)),
       );
-    for (const t of grid(xx))
-      g.append(s('text', { class: 'ax', x: X(t), y: high - B + 16, 'text-anchor': 'middle' }, pct(t)));
+    for (const t of xs)
+      g.append(s('text', { class: 'ax', x: X(t), y: high - B + 16, 'text-anchor': 'middle' }, xSay(t)));
     g.append(
       s('text', { class: 'ax', x: w - R, y: high - 6, 'text-anchor': 'end' }, `${xName} →`),
       s('text', { class: 'ax', x: L + 4, y: T - 2 }, `↑ ${yName}`),

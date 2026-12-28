@@ -68,7 +68,7 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
   );
   check('지난주 같은 요일과 견준다', /지난주 .요일/.test(await p.textContent('[data-big=dau]')));
   check('눈여겨볼 것이 있다', (await p.locator('#swatch li').count()) >= 1);
-  check('언제까지와 보낸 비율이 보인다', /까지 · 온 사람의 88%/.test(await p.textContent('#supto')));
+  check('언제까지와 세는 법이 보인다', /까지 · 기기로 센 수/.test(await p.textContent('#supto')));
   for (const k of KEYS) {
     await to(p, k);
     check(
@@ -80,7 +80,8 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
     if (k === 'people') {
       check('소식의 세로줄이 있다', (await p.locator('.sfig .when').count()) > 0);
       check('모으지 못한 날은 비워 둔다', (await p.locator('.sfig .nothing').count()) > 0);
-      check('작은 묶음은 몇 명인지로 적는다', /\d+명 가운데 \d+명/.test(await p.textContent('#keeps')));
+      check('이달과 지난달을 견준다', /\d+월 들어 .*\d+월에는 모두/.test(await p.textContent('#smain')));
+      check('셀 수 없는 것은 화면에 없다', !/잔존율|서른 날|가운데 사람/.test(await p.textContent('#smain')));
       await p.locator('.sfig').first().focus();
       await p.keyboard.press('ArrowLeft');
       const tip = await p.locator('.sfig .tip').first().textContent();
@@ -92,7 +93,7 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
       await p.click('[data-span="90"]');
       await p.waitForSelector('[data-span="90"][aria-pressed=true]');
       await p.waitForFunction(() => !document.getElementById('sagain').disabled);
-      check('기간을 바꾼다', (await p.locator('#keeps tbody tr').count()) > 80);
+      check('기간을 바꾼다', (await p.locator('#smain details tbody tr').count()) === 90);
     }
     if (k === 'play') {
       check('두 축의 그림이 있다', (await p.locator('.scatter circle').count()) > 8);
@@ -101,15 +102,17 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
         (await p.locator('[data-dot="trip.new"]').count()) === 0 &&
           (await p.locator('[data-play="trip.new"]').count()) === 1,
       );
-      await p.locator('[data-dot="ask.a"]').scrollIntoViewIfNeeded();
-      const d = await p.locator('[data-dot="ask.a"]').boundingBox();
+      await p.locator('[data-dot="tale.a"]').scrollIntoViewIfNeeded();
+      const d = await p.locator('[data-dot="tale.a"]').boundingBox();
       await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
-      check('점을 누르면 자세히 나온다', /고른 답/.test(await p.textContent('#splay')));
+      check('점을 누르면 자세히 나온다', /연습 이야기 가.*끝까지 갔다/.test(await p.textContent('#splay')));
       await shot(p, 's-play2');
+      await p.click('[data-play="ask.a"]');
+      check('물음은 고른 답이 나온다', /고른 답.*들어준다/.test(await p.textContent('#splay')));
       check(
         '한 번에 끝나는 것은 그림에 없고 표에 횟수만 있다',
         (await p.locator('[data-dot="see.a"]').count()) === 0 &&
-          (await p.locator('tr:has([data-play="see.a"]) td.dim').count()) === 4,
+          (await p.locator('tr:has([data-play="see.a"]) td.dim').count()) === 2,
       );
       await p.click('[data-kindof=trip]');
       check('종류로 거른다', (await p.locator('#plays tbody tr').count()) === 5);
@@ -132,7 +135,7 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
 }
 // 2. 진짜(흉내) 서버가 열린 때, 일부만 열린 때, 막힌 때
 {
-  f.stats = (what, q) => ({ ...practice(what, q, {}), ...(what === 'now' ? { online: 777, was: undefined } : {}) });
+  f.stats = (what, q) => ({ ...practice(what, q, {}), ...(what === 'now' ? { online: 777, was: null } : {}) });
   const s = await start(c, { engine, service: openService({ url: f.url, key: KEY }) }),
     p = await open(s);
   check(
@@ -156,7 +159,7 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
   check('Esc는 시험 계정 창만 닫는다', (await p.isHidden('#skip')) && (await p.isVisible('#stab')));
   await to(p, 'play');
   check('이름을 모르면 열쇠를 그대로 보인다', (await p.textContent('[data-play="trip.a"]')) === 'trip.a');
-  f.stats = (what) => (what === 'now' ? { online: 5, dau: 3, upto: Date.now(), share: null } : null);
+  f.stats = (what) => (what === 'now' ? { online: 5, today: { 'come.day': [3, 0, 0, 0] }, upto: Date.now() } : null);
   await p.click('#sagain');
   await p.waitForSelector('#smain .empty');
   check(

@@ -278,18 +278,11 @@
 .scroll {
   overflow: auto;
 }
-#keeps,
 #plays {
   min-width: 560px;
 }
-.scroll:has(> #keeps) {
+#smain details .scroll {
   max-height: 380px;
-}
-.scroll:has(> #keeps) thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--pan);
 }
 #smain table {
   width: 100%;
@@ -310,12 +303,6 @@
 #smain thead th {
   color: var(--dim);
   font-size: var(--fs-small);
-}
-#smain .sum > * {
-  font-weight: 600;
-}
-.heat {
-  background: color-mix(in srgb, var(--now) var(--p, 0%), transparent);
 }
 #plays .on > * {
   background: var(--pick);
