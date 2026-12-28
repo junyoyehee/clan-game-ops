@@ -235,6 +235,7 @@ let pickTo = () => {},
   back = -1, // ↑로 되짚은 자리
   glued = true, // 맨 아래를 보고 있는가
   seen = 0,
+  top = 0, // 마지막으로 본 자리
   hunt = '';
 
 // ── 나눈 말 ──
@@ -405,6 +406,10 @@ function live() {
     });
 }
 const shown = new Map();
+const down = () => {
+  $('talk').scrollTop = 1e6;
+  top = $('talk').scrollTop;
+};
 export function drawChat() {
   const a = mate(S.to),
     e = a && S.team.engines?.[a.engine],
@@ -459,7 +464,7 @@ export function drawChat() {
   for (const x of now) x.dataset.now = 'live';
   talk.append(...now);
   if (glued) {
-    talk.scrollTop = 1e6;
+    down();
     seen = l.length;
   }
   $('cdown').hidden = glued;
@@ -646,8 +651,7 @@ export function startChat(pick) {
   };
   const t = $('talk');
   // 사람이 위로 올렸을 때만 따라 내려가기를 멈춘다. 칸의 크기가 바뀐 것은 세지 않는다
-  let top = 0;
-  new ResizeObserver(() => glued && (t.scrollTop = 1e6)).observe(t);
+  new ResizeObserver(() => glued && down()).observe(t);
   t.onscroll = () => {
     const was = glued;
     if (t.scrollHeight - t.scrollTop - t.clientHeight < 40) glued = true;
