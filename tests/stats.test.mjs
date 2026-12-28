@@ -243,3 +243,47 @@ test('전에 저장한 팀에도 새 도구가 한 번 들어가고, 사람이 �
   assert.ok(!lead(await openSettings(file, where)).tools.includes('read_stats'));
   assert.ok(!('knew' in (await openSettings(file, where)).get()) && readFileSync(file, 'utf8').includes('knew'));
 });
+test('게임의 이름표에서 종류, 이름, 답, 고장의 이름을 찾고 틀린 모양은 버린다', async () => {
+  const plays = {
+      kinds: { ask: '물음', bad: 3 },
+      list: [{ key: 'ask.a', kind: 'ask', name: '가', picks: { yes: '그래', no: null } }, { key: 7, name: 'x' }, null],
+      lands: { z: '새 고장' },
+    },
+    { s } = open((what) => (what === 'village' ? { land: { z: 9, home: 6 }, era: { 1: 15 } } : {}), {
+      names: () => ({ plays, eras: [{ id: 1, name: '첫' }], lands: [] }),
+    }),
+    v = await s.view({ view: 'village' });
+  assert.deepEqual(v.names.play, { ask: '물음', 'ask.a': '가', 'ask.a:yes': '그래' });
+  assert.deepEqual(
+    [St.binName(v, 'land', 'z'), St.binName(v, 'land', 'home'), St.binName(v, 'era', '1')],
+    ['새 고장', '처음의 땅', '첫'],
+  );
+  for (const x of [null, [], 'x', { list: 3 }]) assert.deepEqual(St.playNames(x), {});
+});
+test('한 번에 끝나는 일과 열기만 하는 것에는 비율을 지어내지 않는다', async () => {
+  const { s } = open((what) =>
+      what === 'play'
+        ? {
+            list: [
+              { key: 'one.a', users: 30, n: 0, done: 44, skip: 0, sec: 0, again: 2 },
+              { key: 'one.b', users: 0, n: 0, done: 0, skip: 0, sec: 0, again: 0 },
+              { key: 'menu.a', users: 40, n: 90, done: 0, skip: 0, sec: 0, again: 20 },
+              { key: 'trip.a', users: 25, n: 50, done: 25, skip: 0, sec: 500, again: 5 },
+              { key: 'trip.b', users: 25, n: 40, done: 0, skip: 0, sec: 40, again: 5 },
+              { key: 'first.a', users: 9 },
+              { key: 'sad.seen', users: 9, n: 9 },
+            ],
+          }
+        : {},
+    ),
+    { rows } = await s.view({ view: 'play' }),
+    of = (k) => rows.find((r) => r.key === k),
+    say = (k) => [St.timesOf(of(k)), St.rateOf(of(k), 'done'), St.rateOf(of(k), 'again'), St.eachOf(of(k))],
+    x = '세지 않음';
+  assert.equal(rows.length, 5, '첫걸음과 슬픈 장면은 놀 거리가 아니다');
+  assert.deepEqual(say('one.a'), [44, x, x, x]);
+  assert.equal(of('one.b').how, 'once');
+  assert.deepEqual(say('menu.a'), [90, x, '50%', x]);
+  assert.deepEqual(say('trip.a'), [50, '50%', '20%', '10초']);
+  assert.equal(St.rateOf(of('trip.b'), 'done'), '0%');
+});

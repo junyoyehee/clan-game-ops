@@ -118,6 +118,31 @@ const cleanNames = (x) =>
       .filter((p) => typeof p?.key === 'string' && typeof p.name === 'string')
       .map((p) => [p.key, p.name.slice(0, 30)]),
   );
+const words = (x) =>
+  Object.fromEntries(
+    Object.entries(x && typeof x === 'object' ? x : {})
+      .filter(([, t]) => typeof t === 'string' && t)
+      .map(([k, t]) => [k, t.slice(0, 30)]),
+  );
+/** 게임의 이름표 { kinds, list: [{ key, name, picks }], lands }를 열쇠 하나로 찾게 편다. 답은 `열쇠:답`으로 찾는다 */
+export const playNames = (x) => ({
+  ...words(x?.kinds),
+  ...cleanNames(x?.list),
+  ...Object.fromEntries(
+    arr(x?.list).flatMap((p) => Object.entries(words(p?.picks)).map(([k, t]) => [`${p.key}:${k}`, t])),
+  ),
+});
+/** 셀 수 있는 비율만 말로 낸다. 한 번에 끝나는 일에는 연 수가 없고, 열기만 하는 것에는 끝난 수가 없다 */
+export const rateOf = (r, k) =>
+  k === 'again'
+    ? r.how === 'once'
+      ? '세지 않음'
+      : part(r.again, r.users)
+    : r.how === 'both'
+      ? part(r[k], r.n, '번')
+      : '세지 않음';
+export const timesOf = (r) => (r.how === 'once' ? r.done : r.n);
+export const eachOf = (r) => (r.how === 'both' ? (r.n && r.sec !== null ? sayTime(r.sec / r.n) : '모름') : '세지 않음');
 const total = (l) => l.reduce((a, [, n]) => a + n, 0);
 /** 온 날들을 하나로 더한다. 하나라도 모은 날이 있을 때만 수를 낸다 */
 const merge = (days, k) => {
@@ -192,7 +217,11 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
   const nameOf = () => {
     const x = names() ?? {},
       id = (l) => Object.fromEntries(arr(l).map((e) => [String(e.id), e.name]));
-    return { play: cleanNames(x.plays), era: id(x.eras), land: id(x.lands) };
+    return {
+      play: playNames(x.plays),
+      era: id(x.eras),
+      land: { ...words(x.plays?.lands), ...id(x.lands), home: '처음의 땅' },
+    };
   };
   const make = {
     async today({ read, today }) {
@@ -237,8 +266,14 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
         to = addDays(today, -1),
         [list, days] = await Promise.all([read('play', { from, to }), read('days', { from: to, to })]),
         of = (span === 7 ? days?.[0]?.wau : days?.[0]?.mau) ?? null, // 그 기간에 온 사람
-        rows = (list ?? []).filter((r) => !r.key.includes(':')).map((r) => ({ ...r, answers: [] }));
-      for (const a of list ?? []) {
+        kindOf = (r) => r.key.split('.')[0],
+        // 첫걸음은 「사람」에서, 슬픈 장면은 「건강」에서 본다
+        mine = (list ?? []).filter((r) => !['first', 'sad'].includes(kindOf(r))),
+        rows = mine.filter((r) => !r.key.includes(':')).map((r) => ({ ...r, answers: [] })),
+        count = (r, k) => rows.reduce((a, b) => a + (kindOf(b) === kindOf(r) ? (b[k] ?? 0) : 0), 0);
+      // 무엇을 세는지는 종류마다 다르다. 이름을 적어 두지 않고 온 숫자로 가른다
+      for (const r of rows) r.how = !count(r, 'n') && count(r, 'done') ? 'once' : count(r, 'done') ? 'both' : 'open';
+      for (const a of mine) {
         const [base, answer] = a.key.split(':');
         if (answer) rows.find((r) => r.key === base)?.answers.push({ key: a.key, answer, users: a.users });
       }
@@ -268,7 +303,7 @@ export function openStats({ ask, linked, practice, names = () => ({}), marks = (
       end = r.end();
     if (v === 'today') x.watch = watch({ ...x, ...end, at: r.at });
     const known = nameOf();
-    if (end.fake) known.play = { ...cleanNames(practice('names')), ...known.play };
+    if (end.fake) known.play = { ...playNames(practice('names')), ...known.play };
     return { view: v, at: r.at, ...end, names: known, ...x };
   }
   return { view, forAgent: async (q) => brief(await view(q)) };
@@ -379,10 +414,11 @@ export function brief(v) {
           이름: name(r.key),
           '연 사람': r.users,
           '온 사람 가운데 연 비율': part(r.users, v.of),
-          '끝까지 간 비율': part(r.done, r.n, '번'),
-          '이레 안에 또 한 비율': part(r.again, r.users),
-          '건너뛴 비율': part(r.skip, r.n, '번'),
-          '한 번에 걸린 시간(평균)': r.n && r.sec !== null ? sayTime(r.sec / r.n) : '모름',
+          '모두 한 횟수': timesOf(r),
+          '끝까지 간 비율': rateOf(r, 'done'),
+          '이레 안에 또 한 비율': rateOf(r, 'again'),
+          '건너뛴 비율': rateOf(r, 'skip'),
+          '한 번에 걸린 시간(평균)': eachOf(r),
         })),
       }),
       village: () => ({

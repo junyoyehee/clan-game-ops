@@ -105,6 +105,11 @@ const KEYS = ['today', 'people', 'play', 'village', 'health'];
       await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
       check('점을 누르면 자세히 나온다', /고른 답/.test(await p.textContent('#splay')));
       await shot(p, 's-play2');
+      check(
+        '한 번에 끝나는 것은 그림에 없고 표에 횟수만 있다',
+        (await p.locator('[data-dot="see.a"]').count()) === 0 &&
+          (await p.locator('tr:has([data-play="see.a"]) td.dim').count()) === 4,
+      );
       await p.click('[data-kindof=trip]');
       check('종류로 거른다', (await p.locator('#plays tbody tr').count()) === 5);
     }

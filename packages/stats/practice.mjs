@@ -38,6 +38,8 @@ const STEPS = [
     ['make.a', '연습 만들기', 0.58, 0.9, 0.63, 0, 45],
     ['deco.a', '연습 꾸미기', 0.44, 0.93, 0.6, 0, 160],
     ['visit.a', '연습 친구 방문', 0.17, 0.9, 0.41, 0, 85],
+    // 끝난 것만 세는 것. 연 수는 0으로 온다
+    ['see.a', '연습 볼거리 가', 0.36, null, 0.2, 0, 0],
     ['trip.new', '연습 새 여행지', 0.035, 0.6, 0.3, 0, 300],
   ],
   KINDS = [
@@ -48,6 +50,7 @@ const STEPS = [
     ['make', '만들기'],
     ['deco', '꾸미기'],
     ['visit', '친구'],
+    ['see', '볼거리'],
   ];
 const HOURS = [2, 1, 1, 0, 0, 1, 2, 5, 7, 5, 5, 6, 9, 7, 6, 7, 8, 10, 12, 15, 17, 16, 12, 6];
 /** 그날 온 사람. 스무 날에 한 번쯤은 모으지 못한 날이 있다 */
@@ -59,10 +62,14 @@ function one(day, today) {
 }
 export function practice(what, q = {}, { now = Date.now(), names = {} } = {}) {
   if (what === 'names')
-    return [...KINDS, ...STEPS, ...THINGS, ['ask.a:yes', '들어준다'], ['ask.a:no', '지켜본다']].map(([key, name]) => ({
-      key,
-      name,
-    }));
+    return {
+      kinds: Object.fromEntries(KINDS),
+      list: [...STEPS, ...THINGS].map(([key, name]) => ({
+        key,
+        name,
+        ...(key === 'ask.a' ? { picks: { yes: '들어준다', no: '지켜본다' } } : {}),
+      })),
+    };
   const today = num(now + KST),
     midnight = ms(today) - KST,
     all = { upto: what === 'now' ? now - (now % 300000) : midnight, share: 0.88 },
@@ -154,8 +161,8 @@ export function practice(what, q = {}, { now = Date.now(), names = {} } = {}) {
         return {
           key,
           users,
-          n,
-          done: Math.round(n * done),
+          n: done === null ? 0 : n,
+          done: Math.round(n * (done ?? 1)),
           skip: Math.round(n * skip),
           sec: n * sec,
           again: Math.round(users * again),

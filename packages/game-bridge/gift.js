@@ -169,7 +169,7 @@ const homeKit = () => {
     wraps: typeof giftWraps === 'function' ? l(giftWraps) : null,
     lands: l(() => MAPS.list.map((m) => ({ id: m.id, name: m.name }))),
     eras: l(() => ERAS.map((e, i) => ({ id: i + 1, name: e.name }))),
-    // 놀 거리의 이름. 게임이 주기 전에는 없다
+    // 놀 거리의 이름표 { kinds, list, lands }. 게임이 주기 전에는 없다
     plays: typeof statList === 'function' ? l(statList) : null,
   };
 };

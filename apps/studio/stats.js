@@ -1,5 +1,21 @@
 // 「지표」: 오늘, 사람, 놀 거리, 마을, 건강. 숫자는 모은 것뿐이고 사람마다의 기록은 없다. 세는 규칙과 읽는 일은 packages/stats에 있다
-import { AGES, FEW, SPANS, VIEWS, binName, clock, dayAt, many, part, sayDay, sayTime, weekday } from '/stats.mjs';
+import {
+  AGES,
+  FEW,
+  SPANS,
+  VIEWS,
+  binName,
+  clock,
+  dayAt,
+  eachOf,
+  many,
+  part,
+  rateOf,
+  sayDay,
+  sayTime,
+  timesOf,
+  weekday,
+} from '/stats.mjs';
 import { $, api, btn, h } from './dom.js';
 import { badge, icon } from './icons.js';
 import { S } from './store.js';
@@ -324,9 +340,9 @@ function play() {
   const kinds = [...new Set(rows.map((r) => r.key.split('.')[0]))],
     l = rows.filter((r) => !kind || r.key.startsWith(kind + '.')),
     // 연 사람이 적으면 한 사람이 비율을 크게 흔들므로 그림에 놓지 않는다
-    sure = of >= FEW ? l.filter((r) => r.users >= FEW && r.again !== null) : [],
-    one = rows.find((r) => r.key === picked),
-    each = (r) => (r.n && r.sec !== null ? sayTime(r.sec / r.n) : '모름');
+    again = l.filter((r) => r.how !== 'once'),
+    sure = of >= FEW ? again.filter((r) => r.users >= FEW && r.again !== null) : [],
+    one = rows.find((r) => r.key === picked);
   return [
     h(
       'div',
@@ -369,11 +385,18 @@ function play() {
             },
           )
         : none('그림을 그릴 만큼 연 사람이 아직 없다. 아래 표로 본다'),
-      l.length > sure.length
+      l.length > again.length
         ? h(
             'p',
             { class: 'dim' },
-            `연 사람이 ${FEW}명보다 적은 ${l.length - sure.length}가지는 그림에서 빼고 표에만 적었다.`,
+            `한 번에 끝나는 ${l.length - again.length}가지는 또 했는지를 견줄 수 없어 표에만 적었다.`,
+          )
+        : null,
+      again.length > sure.length
+        ? h(
+            'p',
+            { class: 'dim' },
+            `연 사람이 ${FEW}명보다 적은 ${again.length - sure.length}가지는 그림에서 빼고 표에만 적었다.`,
           )
         : null,
       h(
@@ -392,11 +415,14 @@ function play() {
             { class: 'facts' },
             [
               ['연 사람', n(one.users)],
-              ['끝까지 갔다', part(one.done, one.n, '번')],
-              ['이레 안에 또 했다', part(one.again, one.users)],
-              ['건너뛰었다', part(one.skip, one.n, '번')],
-              ['한 번에 (평균)', each(one)],
-            ].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))),
+              ['모두', n(timesOf(one), '번')],
+              ['끝까지 갔다', rateOf(one, 'done')],
+              ['이레 안에 또 했다', rateOf(one, 'again')],
+              ['건너뛰었다', rateOf(one, 'skip')],
+              ['한 번에 (평균)', eachOf(one)],
+            ]
+              .filter(([, b]) => b !== '세지 않음')
+              .map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))),
           ),
           one.answers.length
             ? [
@@ -420,7 +446,7 @@ function play() {
       '놀 거리마다',
       '연 사람이 많은 차례이다. 줄을 누르면 자세히 본다.',
       table(
-        ['이름', '연 사람', '온 사람 가운데', '끝까지', '또 함', '건너뜀', '한 번에'],
+        ['이름', '연 사람', '온 사람 가운데', '횟수', '끝까지', '또 함', '건너뜀', '한 번에'],
         l.map((r) =>
           h(
             'tr',
@@ -437,11 +463,12 @@ function play() {
             [
               many(r.users),
               part(r.users, of),
-              part(r.done, r.n, '번'),
-              part(r.again, r.users),
-              part(r.skip, r.n, '번'),
-              each(r),
-            ].map((t) => h('td', {}, t)),
+              n(timesOf(r), ''),
+              rateOf(r, 'done'),
+              rateOf(r, 'again'),
+              rateOf(r, 'skip'),
+              eachOf(r),
+            ].map((t) => (t === '세지 않음' ? h('td', { class: 'dim', title: t }, '·') : h('td', {}, t))),
           ),
         ),
         'plays',
