@@ -1,5 +1,5 @@
 // 「낮은 판 막기」: 이 땅보다 낮은 화면은 저장한 뒤 새 판으로 열리게 한다. 앉은 사람만 누르고, 담당에게는 이 길이 없다
-import { HEARS, floors, tally } from '/calls.mjs';
+import { HEARS, LOWEST, floors, tally } from '/calls.mjs';
 import { $, api, btn, field, h, modal, options, say } from './dom.js';
 import { badge, icon } from './icons.js';
 import { linkBtn } from './life.js';
@@ -8,11 +8,16 @@ import { S } from './store.js';
 let real = null, // { now, min, lands, list, why }
   why = '',
   pick = 0,
+  at = 0, // 마지막으로 읽은 때
+  told = () => {},
   busy = false;
 const post = (what, x = {}) => api('/api/service/floor' + what, x),
   when = (t) =>
     new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
   under = (min) => `땅 ${min - 1} 이하`;
+/** 읽기가 되는지. null이면 아직 읽지 않았다 */
+export const floorRead = () => (!real && !why ? null : { min: !why || !!real?.why, lands: !why, at });
+export const onFloor = (f) => (told = f);
 export async function lookFloor() {
   if (!S.st?.service?.on) return;
   try {
@@ -23,6 +28,8 @@ export async function lookFloor() {
   } catch (e) {
     why = e.message; // 못 읽었다고 막던 것이 풀린 것은 아니다
   }
+  at = Date.now();
+  told();
   drawFloor();
 }
 async function hold(f) {
@@ -126,10 +133,14 @@ export function drawFloor() {
           ),
         )
       : real?.now
-        ? h('p', { class: 'dim' }, `고를 수 있는 판이 없다. 막기는 땅 ${HEARS}부터 듣는다.`)
+        ? h('p', { class: 'dim' }, `땅 ${LOWEST}가 나온 뒤부터 막을 수 있다. 지금은 막아도 걸리는 화면이 없다.`)
         : '',
     real?.lands ? h('h3', {}, '지금 켜 둔 화면') : '',
-    real?.lands ? (real.lands.length ? table() : h('p', { class: 'dim' }, '지금 켜 둔 화면이 없다.')) : '',
+    real?.lands
+      ? real.lands.length
+        ? table()
+        : h('p', { class: 'dim' }, '지금 켜 둔 화면이 없다. 가려 둔 화면은 세지 않는다.')
+      : '',
     t?.deaf
       ? h(
           'p',
@@ -211,6 +222,7 @@ async function before() {
           'ul',
           { class: 'alstory' },
           [
+            '로그인판에만 닿는다. 공유판은 막지 않는다.',
             '막히는 화면에는 까닭과 남은 시간이 뜬다. 닫을 수 없다.',
             '15~35초 뒤 마을을 저장하고 새 판으로 연다. 놀이 중이면 3분까지 기다린다.',
             '저장하지 못하면 새로 열지 않는다.',

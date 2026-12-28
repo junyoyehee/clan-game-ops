@@ -555,6 +555,12 @@ button.danger {
   font-weight: 700;
 }
 /* 낮은 판 막기 */
+#alread:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+}
 #alparts {
   display: flex;
   margin-bottom: 10px;

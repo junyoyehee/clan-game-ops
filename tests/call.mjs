@@ -200,6 +200,10 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
     '서버가 열지 않았으면 막을 수 없다',
     /아직 열지 않았다/.test(await p.textContent('#flbox')) && !(await p.$('#flready')),
   );
+  check(
+    '못 읽은 것도 보인다',
+    /급한 창 읽힘/.test(await p.textContent('#alread')) && /막는 판 못 읽음/.test(await p.textContent('#alread')),
+  );
   f.wall = {
     now: 60,
     min: null,
@@ -215,13 +219,18 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   const opts = await p.$$eval('#flpick option', (l) => l.map((o) => o.textContent));
   check(
     '배포된 땅까지 막는 것은 고를 수 없다',
-    opts.length === 3 && !opts.includes('땅 60 이하') && opts.includes('땅 59 이하'),
+    opts.length === 2 && !opts.includes('땅 60 이하') && opts.includes('땅 59 이하'),
     opts,
   );
   check(
     '땅마다 막히는지 보인다',
     (await p.$$eval('#fllands li', (l) => l.map((x) => x.lastChild.textContent).join())) ===
       '그대로,막힌다,막을 수 없다',
+  );
+  check(
+    '셋 다 읽히는지 보인다',
+    (await p.$$eval('#alread .badge.good', (l) => l.length)) === 3,
+    await p.textContent('#alread'),
   );
   await shot(p, 'f-panel');
   await p.click('#flready');
@@ -245,6 +254,10 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   check('덜 막으면 풀리는 판을 알린다', /풀린다/.test(await p.textContent('#fllands')));
   await p.selectOption('#flpick', '60');
   await shot(p, 'f-live');
+  f.wall.now = 58;
+  await p.click('#flagain');
+  await p.waitForFunction(() => /땅 59가 나온 뒤부터/.test(document.getElementById('flbox').textContent));
+  check('막아도 걸리는 화면이 없으면 고를 수 없고 까닭을 말한다', !(await p.$('#flready')));
   f.wall.now = 59;
   await p.click('#flagain');
   await p.waitForSelector('#fllive [role=alert]');

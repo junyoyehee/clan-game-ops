@@ -43,7 +43,7 @@ export const STAYS = { 30: '30분 동안', 120: '두 시간 동안', 1440: '하�
 const words = (t, most, what) => {
   if (typeof t !== 'string' || !t.trim()) return `${what}을 적는다`;
   if ([...t.trim()].length > most) return `${what}은 ${most}자까지다. 띄어쓰기도 센다`;
-  return /[\u0000-\u001f\u2028\u2029<>]/.test(t) ? `${what}에 <, >와 줄바꿈은 쓸 수 없다` : null;
+  return /[\u0000-\u001f\u007f\u2028\u2029<>]/.test(t) ? `${what}에 <, >와 줄바꿈은 쓸 수 없다` : null;
 };
 /** 보낼 수 없는 까닭. 보낼 수 있으면 null */
 export function refuseCall(c, kit) {
@@ -78,6 +78,7 @@ export const story = (c) => [
   c.old
     ? '옛 판을 켜 둔 화면에만 뜬다. 새 판이 아직 나가지 않았으면 아무에게도 뜨지 않는다.'
     : '게임을 켜 둔 모두에게 뜬다.',
+  '로그인판에만 간다. 공유판에는 뜨지 않는다.',
   '1분쯤 안에 뜬다. 화면을 꺼 둔 사람은 다시 켤 때 본다.',
   ...(c.mode === 'force'
     ? [
@@ -93,12 +94,14 @@ export const story = (c) => [
 export const HEARS = 58;
 const land = (n) => Number.isInteger(n) && n > 0 && n < 100000;
 export const isLand = land;
+/** 막아서 뜻이 있는 가장 낮은 min. 막기를 알아듣는 땅 가운데 하나는 막혀야 한다 */
+export const LOWEST = HEARS + 1;
 /** 고를 수 있는 min. 지금 배포된 땅보다 높으면 아무도 못 들어오므로 고를 수 없다 */
 export const floors = (now) =>
-  land(now) ? Array.from({ length: Math.max(0, Math.min(10, now - HEARS + 1)) }, (_, i) => now - i) : [];
+  land(now) ? Array.from({ length: Math.max(0, Math.min(10, now - LOWEST + 1)) }, (_, i) => now - i) : [];
 export function refuseFloor(min, now) {
   if (!land(now)) return '지금 배포된 땅을 읽지 못했다';
-  if (!land(min) || min < HEARS) return '막을 땅을 고른다';
+  if (!land(min) || min < LOWEST) return '막을 땅을 고른다';
   return min > now ? '지금 배포된 땅까지 막으면 아무도 들어올 수 없다' : null;
 }
 /** 지금 켜 둔 화면 가운데 막히는 것(hit), 옛 판이라 막히지 않는 것(deaf), 그대로인 것(rest) */

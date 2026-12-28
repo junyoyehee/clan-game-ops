@@ -424,7 +424,15 @@ export function openService(
       again =
         c.mode === 'force' ? (list.find((x) => x.mode === 'force' && now() - x.at < 30 * 60000)?.at ?? null) : null;
     for (const [k, v] of waiting) if (!v.asked && now() - v.at > HOLD) waiting.delete(k);
-    waiting.set(id, { doc, stay: +stay, until: now() + stay * 60000, at: now(), asked: false, busy: false });
+    waiting.set(id, {
+      doc,
+      stay: +stay,
+      until: now() + stay * 60000,
+      at: now(),
+      live: live?.id ?? null,
+      asked: false,
+      busy: false,
+    });
     return { id, doc, until: now() + stay * 60000, live, again, host };
   }
   /** 사람이 보고 누른 한 장을 보낸다. 답이 끊기면 이력을 보고, 그래도 모르면 같은 번호로 다시 누르게 한다 */
@@ -435,6 +443,12 @@ export function openService(
     if (wild(t.doc) && sure !== true) no('모두 새로 열리므로 한 번 더 묻는다');
     t.busy = t.asked = true;
     try {
+      // 다른 화면에서 그사이 보낸 알림을 모르고 덮지 않는다
+      const cur = (await calls()).live?.id ?? null;
+      if (cur && cur !== t.live && cur !== id) {
+        waiting.delete(id);
+        no('보는 사이에 다른 알림이 나갔다. 다시 본다');
+      }
       const { code } = await call('call', { ...t.doc, until: t.until }),
         lost = code === 0 || code === 409 || (code >= 500 && code !== 503);
       if ([200, 201].includes(code) || (lost && (await calls().catch(() => null))?.list.some((c) => c.id === id))) {

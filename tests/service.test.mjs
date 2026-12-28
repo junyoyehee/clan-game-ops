@@ -303,6 +303,12 @@ test('급한 알림은 시험 마을에서 본 것만, 한 번만 나가고, 거
   const now = await s.calls();
   assert.deepEqual([now.live.id, now.list.length, !!now.list[1].revoked], [b.id, 2, true]);
   const c = await s.callReady({ call: { ...CALL, old: false }, stay: 30 }, yes);
+  // 다른 화면에서 그사이 보낸 것을 덮지 않는다
+  const e = await s.callReady({ call: { ...CALL, mode: 'tell' }, stay: 30 }, yes),
+    other = { ...f.urgent[0], call: { ...f.urgent[0].call, id: 'call-other' } };
+  f.urgent.unshift(other);
+  await assert.rejects(s.callSend({ id: e.id }), /다른 알림이 나갔다/);
+  f.urgent.shift();
   assert.ok(c.again, '조금 전에도 새로 열게 했다');
   await assert.rejects(s.callSend({ id: c.id }), /한 번 더/);
   assert.equal(f.urgent.length, 2);
@@ -339,7 +345,7 @@ test('낮은 판 막기: 배포된 땅보다 높게 막지 못하고, 본 것만
   f.wall = WALL();
   const x = await s.floor();
   assert.deepEqual([x.now, x.min, x.lands.at(-1).land], [60, null, null]);
-  for (const min of [61, 57, null, '59', 59.5]) await assert.rejects(s.floorReady({ min }));
+  for (const min of [61, 58, 57, null, '59', 59.5]) await assert.rejects(s.floorReady({ min }));
   const a = await s.floorReady({ min: 60 });
   await assert.rejects(s.floorSend({ id: a.id }), /한 번 더/);
   await assert.rejects(s.floorSend({ id: 'x', sure: true }), /다시 본다/);
@@ -372,7 +378,7 @@ test('낮은 판 막기: 배포된 땅보다 높게 막지 못하고, 본 것만
 });
 test('막히는 화면과 막을 수 없는 옛 화면을 갈라 센다', () => {
   assert.deepEqual(tally(WALL().lands, 60), { hit: 6, deaf: 3, rest: 12 });
-  assert.deepEqual(floors(60), [60, 59, 58]);
-  assert.deepEqual(floors(57), []);
+  assert.deepEqual(floors(60), [60, 59]);
+  assert.deepEqual(floors(58), [], '땅 58까지는 막아도 걸리는 화면이 없다');
   assert.deepEqual(floors(null), []);
 });

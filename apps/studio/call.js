@@ -2,7 +2,7 @@
 import { FORMS, MODES, STAYS, fitOf, refuseCall, saySeconds, story, wild } from '/calls.mjs';
 import { $, api, btn, field, h, modal, options, say } from './dom.js';
 import { run } from './game.js';
-import { drawFloor, lookFloor } from './floor.js';
+import { drawFloor, floorRead, lookFloor, onFloor } from './floor.js';
 import { badge, icon } from './icons.js';
 import { linkBtn } from './life.js';
 import { S } from './store.js';
@@ -46,9 +46,38 @@ export async function lookCalls() {
     real = { ...real, why: e.message }; // 못 읽었다고 나가 있던 것이 사라진 것은 아니다
   }
   chip();
+  drawRead();
   drawReal();
 }
+// 진짜 게임에서 읽히는지. 읽기만 하므로 이것만 보고도 이어졌는지 안다
+function drawRead() {
+  const e = $('alread');
+  if (!e) return;
+  const f = floorRead(),
+    seen = known || !!real.why,
+    one = (t, ok) => badge(`${t} ${ok ? '읽힘' : '못 읽음'}`, ok ? 'good' : 'bad', ok ? 'check' : 'x');
+  e.hidden = !S.st.service?.on;
+  if (e.hidden) return;
+  e.replaceChildren(
+    h('small', { class: 'dim' }, `진짜 게임 (${S.st.service.host})`),
+    h(
+      'div',
+      { class: 'badges' },
+      ...(seen ? [one('급한 창', known && !real.why)] : []),
+      ...(f ? [one('막는 판', f.min), one('켜 둔 화면', f.lands)] : []),
+      !seen && !f ? '읽는 중이다…' : '',
+    ),
+    f
+      ? h(
+          'small',
+          { class: 'dim' },
+          `${new Date(f.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}에 읽기만 했다. 누르기 전에는 아무것도 나가지 않는다.`,
+        )
+      : '',
+  );
+}
 export function startCalls(open) {
+  onFloor(drawRead);
   show = open;
   $('oncall').onclick = () => show();
   lookCalls();
@@ -353,8 +382,15 @@ export function callPanel() {
   };
   queueMicrotask(() => {
     paint();
+    drawRead();
     lookCalls();
     lookFloor();
   });
-  return [h('h2', {}, '알림'), h('div', { id: 'fllive' }), tabs, box];
+  return [
+    h('h2', {}, '알림'),
+    h('div', { id: 'fllive' }),
+    h('div', { id: 'alread', class: 'box', hidden: true }),
+    tabs,
+    box,
+  ];
 }
