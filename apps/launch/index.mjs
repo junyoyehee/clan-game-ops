@@ -7,7 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { config, ROOT } from '../server/config.mjs';
 import { trustSystem } from '../server/certs.mjs';
 import { start } from '../server/index.mjs';
-import { openService, takeKey } from '../../packages/service/index.mjs';
+import { takeKey } from '../../packages/service/index.mjs';
+import { connect } from './connect.mjs';
+import { openVault } from './vault.mjs';
 import { askHidden, askLine } from './ask.mjs';
 export class Stop extends Error {}
 const say = (t) => console.log(t);
@@ -96,29 +98,7 @@ const shortcut = async (work) => {
     say('바탕화면에 「부족의 신 운영툴」을 만들었다. 다음부터는 그것을 두 번 누른다');
   }
 };
-/** 진짜 게임의 주소와 열쇠. 주소만 이 컴퓨터에 적어 두고, 열쇠는 켤 때마다 묻고 어디에도 적지 않는다 */
-async function askService(c, env) {
-  if (env.key) return env;
-  let url = env.url || (await json(join(c.work, 'launch.json'))).url || '';
-  if (!url) {
-    url = (await askLine('진짜 게임의 주소 (시험 마을만 쓰려면 그냥 Enter): ')).trim();
-    if (!url) return { url: '', key: '' };
-  }
-  const key = (await askHidden('열쇠를 붙여 넣고 Enter (시험 마을만 쓰려면 그냥 Enter): ')).trim();
-  return { url, key };
-}
-/** 읽기만 해서 이어졌는지 본다. 아무것도 보내지 않는다 */
-export async function look(service) {
-  const { why } = service.state();
-  if (why) return { ok: false, text: why };
-  try {
-    const { named } = await service.open();
-    return { ok: true, text: named ? '이어졌다. 선물을 보낼 수 있다' : '이어졌다. 이름 등록이 끝난 뒤에 보낼 수 있다' };
-  } catch (e) {
-    return { ok: false, text: e.message };
-  }
-}
-async function main(env) {
+async function main(env, renew = false) {
   const c = config();
   if (await running(c.port)) {
     say('이미 켜져 있다. 화면을 연다');
@@ -130,43 +110,52 @@ async function main(env) {
   say('1/3 새 게임을 받는다');
   if (!fetchGame(c)) say('    새 게임을 받지 못했다. 받아 둔 게임으로 켠다');
   say('2/3 진짜 게임에 잇는다');
-  let service;
-  for (;;) {
-    const at = await askService(c, env);
-    service = openService(at);
-    if (!at.key) {
-      say('    시험 마을만 쓴다');
-      break;
-    }
-    const x = await look(service);
-    say('    ' + x.text);
-    if (x.ok) {
-      await keep(c.work, { url: at.url });
-      break;
-    }
-    const a = (await askLine('    Enter: 다시 넣기, 1: 주소부터 다시, 2: 시험 마을만 쓰기 ')).trim();
-    env = { url: a === '1' ? '' : at.url, key: '' };
-    if (a === '1') await keep(c.work, { url: '' });
-    if (a === '2') {
-      service = openService();
-      break;
-    }
-  }
+  const vault = openVault(),
+    { url = '' } = await json(join(c.work, 'launch.json')),
+    at = await connect({ env, url, renew, vault, ask: askLine, hidden: askHidden, say, tty: !!process.stdin.isTTY });
+  if (at.url) await keep(c.work, { url: at.url }); // 주소만 적어 둔다
   say('3/3 게임을 짓는다. 1분쯤 걸릴 수 있다');
-  const { s, old } = await openBuilt(c, { service });
+  const { s, old } = await openBuilt(c, { service: at.service });
   if (old) say('    새 게임이 지어지지 않아 지난번에 잘 된 게임으로 켰다');
   await shortcut(c.work);
   say(`\n켜졌다: ${s.studio}\n이 창을 닫으면 운영툴도 꺼진다.`);
   show(s.studio);
-  return s;
+  return { s, vault, saved: at.saved };
+}
+/** 켜진 동안 이 창에서 열쇠를 바꾸거나 지운다. 다시 켜야 하면 true */
+export async function tend({ vault, saved }, { ask, say }) {
+  for (;;) {
+    const a = (
+      await ask(
+        saved
+          ? '열쇠를 바꾸려면 1, 저장한 열쇠를 지우려면 2를 누르고 Enter: '
+          : '열쇠를 새로 넣으려면 1을 누르고 Enter: ',
+      )
+    ).trim();
+    if (a === '1') return true;
+    if (a === '2' && saved)
+      try {
+        vault.drop();
+        saved = false;
+        say('    지웠다. 지금 켜 둔 동안에는 그대로 쓰고, 다음에 켤 때 다시 묻는다');
+      } catch (e) {
+        say(`    ${e.message}`);
+      }
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   trustSystem();
-  const env = takeKey(); // 뒤에 켜는 git 같은 프로그램에 열쇠가 넘어가지 않게 먼저 꺼낸다
+  let env = takeKey(), // 뒤에 켜는 git 같은 프로그램에 열쇠가 넘어가지 않게 먼저 꺼낸다
+    renew = false;
   for (;;)
     try {
-      if (!(await main(env))) process.exit(0);
-      break;
+      const on = await main(env, renew);
+      if (!on) process.exit(0);
+      if (!process.stdin.isTTY) break;
+      await tend(on, { ask: askLine, say });
+      await on.s.close();
+      env = {};
+      renew = true;
     } catch (e) {
       say(`\n멈췄다: ${e instanceof Stop ? e.message : e.message.slice(0, 300)}`);
       if (!process.stdin.isTTY) process.exit(1);

@@ -7,7 +7,9 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unpack } from '../apps/server/unpack.mjs';
-import { fetchGame, look, openBuilt, running, Stop } from '../apps/launch/index.mjs';
+import { connect, look } from '../apps/launch/connect.mjs';
+import { openVault } from '../apps/launch/vault.mjs';
+import { fetchGame, openBuilt, running, Stop, tend } from '../apps/launch/index.mjs';
 import { typed } from '../apps/launch/ask.mjs';
 import { openService } from '../packages/service/index.mjs';
 const room = (t) => {
@@ -103,3 +105,80 @@ test('열쇠를 붙여 넣은 글자만 모은다', () => {
   assert.deepEqual(typed('ab', '\x7fx\r'), { text: 'ax', done: true });
   assert.equal(typed('ab', '\x03').done, null);
 });
+
+// 묻는 말에 차례로 답하고, 열쇠가 맞을 때만 이어지는 가짜
+const desk = (answers, { kept = {}, on = true, right = 'good' } = {}) => {
+  const said = [],
+    box = { ...kept },
+    vault = {
+      on,
+      read: (u) => box[u] ?? '',
+      save: (u, k) => void (box[u] = k),
+      drop: () => Object.keys(box).forEach((k) => delete box[k]),
+    },
+    next = async (q) => {
+      said.push(q);
+      assert.ok(answers.length, '더 물었다: ' + q);
+      return answers.shift();
+    },
+    open = ({ url, key } = {}) => ({
+      key,
+      state: () => ({ why: url ? '' : '없다' }),
+      open: async () => {
+        if (key !== right) throw new Error('진짜 게임이 열쇠를 받아 주지 않았다');
+        return { named: true };
+      },
+    });
+  return { said, box, answers, opt: { vault, ask: next, hidden: next, say: (t) => said.push(t), open } };
+};
+const U = 'https://game.example';
+test('열쇠를 저장할지 이번만 쓸지 고른다', async () => {
+  let d = desk([U, 'good', '', '1']);
+  let x = await connect(d.opt);
+  assert.deepEqual([x.saved, x.service.key, d.box], [true, 'good', { [U]: 'good' }]);
+  assert.ok(!d.said.join().includes('good'));
+  d = desk([], { kept: { [U]: 'good' } }); // 다음에는 묻지 않는다
+  x = await connect({ ...d.opt, url: U });
+  assert.deepEqual([x.saved, x.service.key], [true, 'good']);
+  d = desk(['good', '2']);
+  x = await connect({ ...d.opt, url: U });
+  assert.deepEqual([x.saved, d.box], [false, {}]);
+  d = desk(['good'], { on: false }); // 윈도우가 아니면 고르는 것도 없다
+  assert.equal((await connect({ ...d.opt, url: U })).saved, false);
+});
+test('틀린 열쇠는 저장하지 않고, 저장한 것은 바꾸거나 지울 수 있다', async () => {
+  let d = desk(['bad', '1', 'good', '1']);
+  await connect({ ...d.opt, url: U });
+  assert.deepEqual(d.box, { [U]: 'good' });
+  d = desk(['1', 'good', '1'], { kept: { [U]: 'old' } }); // 저장한 것이 더는 맞지 않을 때
+  await connect({ ...d.opt, url: U });
+  assert.deepEqual(d.box, { [U]: 'good' });
+  d = desk(['bad', '3'], { kept: { [U]: 'good' } }); // 바꾸다 그만두면 옛것이 남는다
+  assert.equal((await connect({ ...d.opt, url: U, renew: true })).url, '');
+  assert.deepEqual(d.box, { [U]: 'good' });
+  d = desk(['good', '2'], { kept: { [U]: 'good' } });
+  await connect({ ...d.opt, url: U, renew: true });
+  assert.deepEqual(d.box, {});
+  d = desk(['x', '2', '1'], { kept: { [U]: 'good' } });
+  assert.equal(await tend({ vault: d.opt.vault, saved: true }, d.opt), true);
+  assert.deepEqual(d.box, {});
+  d = desk([''], {});
+  assert.equal((await connect(d.opt)).url, '');
+});
+test(
+  '윈도우 자격 증명 관리자에 넣고 꺼내고 지운다',
+  { skip: process.platform !== 'win32' && '윈도우가 아니다' },
+  (t) => {
+    const v = openVault({ name: 'clan-game-ops-test-' + process.pid }),
+      key = 'a1'.repeat(32);
+    t.after(() => v.drop());
+    assert.equal(v.read(U), '');
+    v.save(U + '/play', key);
+    assert.equal(v.read(U), key);
+    assert.equal(v.read('https://other.example'), ''); // 다른 주소로는 꺼내지 않는다
+    v.save(U, 'b2'.repeat(32));
+    assert.equal(v.read(U), 'b2'.repeat(32));
+    v.drop();
+    assert.equal(v.read(U), '');
+  },
+);
