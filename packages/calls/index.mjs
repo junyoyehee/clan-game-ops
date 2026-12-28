@@ -12,13 +12,14 @@ export const fitOf = (kit) => ({
     ['title', 'text'].filter((k) => Number.isInteger(kit?.fit?.[k]) && kit.fit[k] > 0).map((k) => [k, kit.fit[k]]),
   ),
 });
+// 게임이 「마을은 먼저 저장한다. 하던 데서 이어진다」를 스스로 붙이므로 틀의 글에는 되풀이하지 않는다
 export const FORMS = {
   fix: {
     name: '고친 판이 나왔다',
     call: {
       mode: 'force',
       title: '고친 판이 나왔다',
-      text: '마을을 저장한 뒤 새로 연다. 하던 것은 그대로 있다.',
+      text: '불편하던 곳을 고쳤다. 곧 새 판으로 연다.',
       wait: 60,
       old: true,
     },
@@ -29,7 +30,7 @@ export const FORMS = {
     call: {
       mode: 'ask',
       title: '새 판이 나왔다',
-      text: '새로 열면 새 소식을 볼 수 있다. 마을은 그대로 있다.',
+      text: '새로 열면 새로 나온 것을 볼 수 있다.',
       wait: 60,
       old: true,
     },
@@ -41,7 +42,7 @@ export const FORMS = {
 export const STAYS = { 30: '30분 동안', 120: '두 시간 동안', 1440: '하루 동안', 4320: '사흘 동안' };
 const words = (t, most, what) => {
   if (typeof t !== 'string' || !t.trim()) return `${what}을 적는다`;
-  if (t.trim().length > most) return `${what}은 ${most}자까지다. 띄어쓰기도 센다`;
+  if ([...t.trim()].length > most) return `${what}은 ${most}자까지다. 띄어쓰기도 센다`;
   return /[\u0000-\u001f\u2028\u2029<>]/.test(t) ? `${what}에 <, >와 줄바꿈은 쓸 수 없다` : null;
 };
 /** 보낼 수 없는 까닭. 보낼 수 있으면 null */

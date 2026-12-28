@@ -232,7 +232,7 @@ export function callPanel() {
   const check = () => {
     const no = refuseCall(now, S.callKit);
     $('alcount').textContent =
-      `제목 ${now.title.trim().length}/${fit.title}자 · 글 ${now.text.trim().length}/${fit.text}자`;
+      `제목 ${[...now.title.trim()].length}/${fit.title}자 · 글 ${[...now.text.trim()].length}/${fit.text}자`;
     $('alwhy').textContent = no && (now.title || now.text) ? no : '';
     $('alshow').disabled = !!no || !S.callKit;
     if ($('already')) $('already').disabled = busy || !known || !!no;
@@ -302,6 +302,9 @@ export function callPanel() {
         ),
       ),
       h('p', { class: 'dim' }, MODES[now.mode].say),
+      now.mode === 'tell'
+        ? ''
+        : h('p', { class: 'dim' }, '창에는 「마을은 먼저 저장한다. 하던 데서 이어진다」가 저절로 붙는다.'),
       now.mode === 'force'
         ? field(
             '새로 열기까지',
@@ -335,7 +338,10 @@ export function callPanel() {
         '시험 마을에서 보기',
         () => {
           const { stay, ...call } = now;
-          run({ type: 'call', call }, '시험 마을에 띄웠다. 여기서는 새로 열리지 않는다');
+          run(
+            { type: 'call', call },
+            '시험 마을에 띄웠다. 하던 일이 있으면 끝난 뒤에 뜨고, 여기서는 새로 열리지 않는다',
+          );
         },
         { id: 'alshow' },
       ),

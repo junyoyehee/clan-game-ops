@@ -61,6 +61,7 @@ const open = async (s, { size, kit = true } = {}) => {
   await p.waitForSelector('#altitle');
   return p;
 };
+let real = false;
 const shot = async (p, n) => process.env.SHOTS && p.screenshot({ path: join(process.env.SHOTS, n + '.png') }),
   says = (p, t) => p.waitForFunction((x) => document.getElementById('say').textContent.includes(x), t),
   inGame = (p) =>
@@ -100,8 +101,31 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   check('시험 마을에서 보기 전에는 보낼 수 없다', !(await p.$('#callpop[open]')) && !f.urgent.length);
   await p.click('#alshow');
   await says(p, '시험 마을에 띄웠다');
-  const [x] = await inGame(p);
-  check('게임이 한 장을 받는다', x.mode === 'force' && x.wait === 60 && x.old === true && /^try-/.test(x.id), x);
+  const frame = p.frames().find((x) => x !== p.mainFrame()),
+    [x] = await inGame(p);
+  real = !x; // 게임이 제 창을 가졌으면 흉내 낸 함수는 불리지 않는다
+  if (real) {
+    await frame.evaluate(() => (window.same9 = true));
+    await frame.waitForSelector('dialog.call11[open] .cl-left:not(:empty)');
+    const t = await frame.textContent('dialog.call11');
+    check(
+      '진짜 창이 뜨고 남은 시간이 보인다',
+      /고친 판이 나왔다/.test(t) && /초 뒤에 저절로|1분 뒤에 저절로/.test(t),
+      t,
+    );
+    await shot(p, 'c-game');
+    await frame.click('dialog.call11 [data-c=go]');
+    await frame.waitForSelector('dialog.call11', { state: 'detached' });
+    await p.waitForTimeout(1500);
+    check('눌러도 시험 마을은 새로 열리지 않는다', await frame.evaluate(() => window.same9 === true));
+    await p.selectOption('#alwait', '30');
+    await p.click('#alshow');
+    await frame.waitForSelector('dialog.call11[open]');
+    await frame.waitForSelector('dialog.call11', { state: 'detached', timeout: 40000 });
+    await p.waitForTimeout(1500);
+    check('시간이 다 되어도 시험 마을은 새로 열리지 않는다', await frame.evaluate(() => window.same9 === true));
+    await p.selectOption('#alwait', '60');
+  } else check('게임이 한 장을 받는다', x.mode === 'force' && x.wait === 60 && x.old === true && /^try-/.test(x.id), x);
   check('시험 마을에서 본 것은 진짜로 나가지 않는다', !f.urgent.length);
   await p.click('#already');
   await p.waitForSelector('#callpop[open]');
@@ -156,8 +180,15 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   await p.fill('#altitle', '안 된다');
   await p.fill('#altext', '게임이 거절하는 글');
   await p.click('#alshow');
-  await says(p, '까닭');
-  check('게임이 거절하면 까닭을 보인다', true);
+  if (real) {
+    const f9 = p.frames().find((x) => x !== p.mainFrame());
+    await f9.waitForSelector('dialog.call11.is-tell[open]', { timeout: 60000 });
+    check('알리기만 하는 창도 뜨고, 새로 여는 단추가 없다', !(await f9.$('dialog.call11 [data-c=go]')));
+    await shot(p, 'c-tell');
+  } else {
+    await says(p, '까닭');
+    check('게임이 거절하면 까닭을 보인다', true);
+  }
   await p.close();
 }
 // 3. 낮은 판 막기
