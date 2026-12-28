@@ -264,7 +264,7 @@ check('서버가 열지 않았으면 조건으로 고를 수 없다', await p.is
   await p.waitForSelector('#rheld');
   check('멈춰 둔 선물이 있으면 먼저 보인다', true);
   await p.locator('.sent').first().locator('[data-hold]').click();
-  await p.waitForFunction(() => !document.querySelector('.sent b.warn'));
+  await p.waitForFunction(() => !document.querySelector('.sent .badge.bad'));
   check('이어서 준다', !f.gifts[3].paused);
   check(
     '이용자의 번호를 브라우저에 남기지 않는다',
