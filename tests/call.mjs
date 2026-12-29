@@ -170,6 +170,27 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   await p.click('#alsend');
   await p.waitForSelector('#alrevoke');
   check('두 번 눌러야 나간다', f.urgent.length === 2 && f.urgent[0].call.old === false);
+  // 다른 곳에서 켠 알림
+  f.urgent.unshift({
+    ...f.urgent[0],
+    call: { ...f.urgent[0].call, id: 'ai-1', title: '다른 데서 켰다' },
+    actor: 'AI a1b2c3d4e5f6',
+    created: Date.now() + 1,
+  });
+  f.urgent[1].revoked = Date.now();
+  await p.click('[data-panel=gm]');
+  await p.click('[data-panel=call]');
+  await p.waitForFunction(() => /다른 데서 켰다/.test(document.getElementById('allive')?.textContent));
+  const live9 = await p.textContent('#allive');
+  check('AI 연결이 보낸 것을 알아본다', /AI가 보냄/.test(live9) && /AI 연결 a1b2c3d4e5f6/.test(live9), live9);
+  await shot(p, 'c-ai');
+  await p.click('#already');
+  await p.waitForSelector('#callpop[open]');
+  check(
+    '다른 곳에서 켠 것을 덮기 전에 누가 켰는지 말한다',
+    /다른 데서 켰다.*거두어지고.*AI 연결 a1b2c3d4e5f6/.test(await p.textContent('#callpop')),
+  );
+  await p.keyboard.press('Escape');
   // 글 쓰기
   await p.click('[data-form=word]');
   check('알리기는 남은 시간이 없고 글을 적어야 한다', !(await p.$('#alwait')) && (await p.isDisabled('#alshow')));

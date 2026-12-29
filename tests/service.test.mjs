@@ -384,3 +384,27 @@ test('막히는 화면과 막을 수 없는 옛 화면을 갈라 센다', () => 
   assert.deepEqual(floors(58), [], '땅 58까지는 막아도 걸리는 화면이 없다');
   assert.deepEqual(floors(null), []);
 });
+
+test('누가 보냈는지 알아보게 하고, 계정 번호는 앞자리만 화면에 보낸다', async (t) => {
+  const [f, s] = await open(t),
+    row = (id, actor, created) => ({ call: { id, ...CALL }, until: 1, actor, created, revoked: null });
+  f.urgent = [
+    row('ai-1', 'AI a1b2c3d4e5f6', 5),
+    row('b', 'web-admin-' + '0123456789abcdef'.repeat(2), 4),
+    row('c', 'web-owner', 3),
+    row('ai-2', 'web-owner', 2),
+    row('d', '지은 운영자', 1),
+  ];
+  const { list } = await s.calls();
+  assert.deepEqual(
+    list.map((c) => [c.by, c.ai]),
+    [
+      ['AI 연결 a1b2c3d4e5f6', true],
+      ['웹 운영실 관리자 012345', false],
+      ['웹 운영실', false],
+      ['웹 운영실', true],
+      ['지은 운영자', false],
+    ],
+  );
+  assert.ok(!JSON.stringify(list).includes('0123456'));
+});

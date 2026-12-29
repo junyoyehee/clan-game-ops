@@ -118,7 +118,14 @@ const card = (c) =>
   h(
     'li',
     { class: 'box' },
-    h('div', { class: 'badges' }, state(c), kindBadge(c), c.old ? null : badge('모두에게', 'dim')),
+    h(
+      'div',
+      { class: 'badges' },
+      state(c),
+      kindBadge(c),
+      c.old ? null : badge('모두에게', 'dim'),
+      c.ai ? badge('AI가 보냄', 'info', 'bot') : null,
+    ),
     h('b', {}, c.title),
     h('p', {}, c.text),
     h(
@@ -230,7 +237,13 @@ async function before() {
               `${when(r.again)}에도 새로 열게 했다. 짧은 사이에 또 열리면 이용자가 놀란다.`,
             )
           : null,
-        r.live ? h('p', { class: 'alwhy' }, `지금 나가 있는 「${r.live.title}」은 거두어지고 이것으로 바뀐다.`) : null,
+        r.live
+          ? h(
+              'p',
+              { class: 'alwhy' },
+              `지금 나가 있는 「${r.live.title}」은 거두어지고 이것으로 바뀐다.${r.live.by ? ` 보낸 곳: ${r.live.by}` : ''}`,
+            )
+          : null,
         h(
           'div',
           { class: 'row' },

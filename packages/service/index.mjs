@@ -25,8 +25,13 @@ export function hide(x, depth = 0) {
 export const LIMIT = { warn: '경고', alone: '함께 놀기 막기', out: '접속 막기', ever: '계속 막기' };
 const long = (x) => (typeof x === 'string' ? hide(x.slice(0, 500)) : '');
 const str = (x) => (typeof x === 'string' ? x.slice(0, 60) : '');
-// 기록에 남은 사람. 웹 운영실에서 한 일은 이름을 알아보게 바꾼다
-const byWhom = (x) => (x === 'web-owner' ? '웹 운영실' : str(x));
+// 기록에 남은 사람을 알아보게 바꾼다. 계정 번호는 앞 여섯 자리만 화면에 보낸다.
+// AI 연결의 확인 번호는 웹 운영실에서 그 연결을 찾아 끊을 때 쓰므로 다 보인다
+const byWhom = (x) => {
+  const [, kind, no] = /^(web-admin-|AI )(.*)$/s.exec(str(x)) ?? [];
+  if (kind) return (kind === 'AI ' ? `AI 연결 ${no}` : `웹 운영실 관리자 ${no.slice(0, 6)}`).trim();
+  return x === 'web-owner' ? '웹 운영실' : str(x);
+};
 /** 환경 변수에서 주소와 열쇠를 꺼내고 지운다. 이 뒤에 켜는 다른 프로그램에는 넘어가지 않는다 */
 export function takeKey(env = process.env) {
   const x = { url: env.OPS_SERVICE_URL ?? '', key: env.OPS_KEY ?? '' };
@@ -401,6 +406,7 @@ export function openService(
         at: time(r.created),
         until: time(r.until),
         by: byWhom(r.actor),
+        ai: r.call.id.startsWith('ai-') || /^AI /.test(str(r.actor)), // 사람이 아니라 AI 연결이 보냈다
         revoked: time(r.revoked),
       }),
       fine = (c) => ID.test(c?.id ?? '') && Object.hasOwn(MODES, c.mode ?? ''),
