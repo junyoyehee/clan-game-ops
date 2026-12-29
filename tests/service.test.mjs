@@ -363,6 +363,8 @@ test('낮은 판 막기: 배포된 땅보다 높게 막지 못하고, 본 것만
   await assert.rejects(s.floorSend({ id: b.id, sure: true }), /들어올 수 없다/);
   f.wall.now = 60;
   const c = await s.floorReady({ min: 59 });
+  f.wall.list.push({ min: 59, actor: 'web-owner', created: 1 });
+  assert.equal((await s.floor()).list.at(-1).by, '웹 운영실');
   f.wall.min = null;
   await assert.rejects(s.floorSend({ id: c.id, sure: true }), /바뀌었다/);
   f.wall.min = 60;

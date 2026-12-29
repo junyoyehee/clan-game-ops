@@ -25,6 +25,8 @@ export function hide(x, depth = 0) {
 export const LIMIT = { warn: '경고', alone: '함께 놀기 막기', out: '접속 막기', ever: '계속 막기' };
 const long = (x) => (typeof x === 'string' ? hide(x.slice(0, 500)) : '');
 const str = (x) => (typeof x === 'string' ? x.slice(0, 60) : '');
+// 기록에 남은 사람. 웹 운영실에서 한 일은 이름을 알아보게 바꾼다
+const byWhom = (x) => (x === 'web-owner' ? '웹 운영실' : str(x));
 /** 환경 변수에서 주소와 열쇠를 꺼내고 지운다. 이 뒤에 켜는 다른 프로그램에는 넘어가지 않는다 */
 export function takeKey(env = process.env) {
   const x = { url: env.OPS_SERVICE_URL ?? '', key: env.OPS_KEY ?? '' };
@@ -292,7 +294,7 @@ export function openService(
     from: str(g.doc?.from),
     note: str(g.doc?.note),
     items: Array.isArray(g.doc?.items) ? g.doc.items : [],
-    by: str(g.actor),
+    by: byWhom(g.actor),
     at: g.created,
     until: g.deadline ? dayOf(g.deadline - 1) : '',
     revoked: g.revoked ?? null,
@@ -398,7 +400,7 @@ export function openService(
         old: r.call.old === true,
         at: time(r.created),
         until: time(r.until),
-        by: str(r.actor),
+        by: byWhom(r.actor),
         revoked: time(r.revoked),
       }),
       fine = (c) => ID.test(c?.id ?? '') && Object.hasOwn(MODES, c.mode ?? ''),
@@ -498,7 +500,7 @@ export function openService(
       why: fine ? '' : '켜 둔 화면의 수를 읽지 못했다. 읽힐 때까지 새로 막을 수 없다',
       list: (Array.isArray(a.x.list) ? a.x.list : [])
         .filter((r) => r?.min === null || isLand(r?.min))
-        .map((r) => ({ min: r.min, at: time(r.created), by: str(r.actor) }))
+        .map((r) => ({ min: r.min, at: time(r.created), by: byWhom(r.actor) }))
         .sort((p, q) => q.at - p.at)
         .slice(0, 20),
     };
