@@ -22,6 +22,7 @@ jobs:
         shell: powershell
         run: ./installer/look.ps1 -Exe dist\ClanGameOps-Setup.exe -To dist\look
       - name: 깔고, 처음 설정을 하고, 켜고, 지운다
+        timeout-minutes: 12 # 통째로 끊기면 기록이 사라지므로 이 단계만 끊는다
         shell: pwsh
         run: node tests/installed.mjs dist/ClanGameOps-Setup.exe
       - uses: actions/upload-artifact@v4

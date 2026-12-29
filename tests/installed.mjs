@@ -1,10 +1,14 @@
 // CI의 윈도우에서만: 설치 파일을 조용히 깔고, 처음 설정을 끝까지 하고, 켜진 것을 본 뒤 지운다. 게임은 지어낸 작은 것이다
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 if (process.platform !== 'win32' || !process.env.CI) throw new Error('CI의 윈도우에서만 돌린다');
+process.on('uncaughtException', (e) => {
+  tell(e.stack);
+  process.exit(1);
+});
 const d = mkdtempSync(join(tmpdir(), 'ops 설치-')),
   app = join(d, '운영 툴'),
   from = join(d, 'from'),
@@ -27,17 +31,36 @@ git(from, 'init', '-q', '-b', 'main');
 git(from, 'add', '-A');
 git(from, 'commit', '-qm', 'x');
 execFileSync('git', ['clone', '-q', '--no-checkout', from, game]);
-// 부른 프로그램이 멈추면 끝없이 기다리지 않고, 어디서 멈췄는지 말한다
-const go = (what, file, args, ms = 180000) => {
-  const x = spawnSync(file, args, { timeout: ms, killSignal: 'SIGKILL' });
-  if (x.error)
-    throw new Error(`${what}: ${x.error.code === 'ETIMEDOUT' ? `${ms / 1000}초 안에 끝나지 않았다` : x.error.message}`);
-  return x.status;
+// 어디까지 왔는지를 파일로도 남긴다. 검사가 통째로 끊기면 화면의 기록은 사라진다
+const TOLD = resolve('dist/look/installed.txt'),
+  tell = (...a) => {
+    console.log(...a);
+    mkdirSync(resolve('dist/look'), { recursive: true });
+    appendFileSync(TOLD, `${new Date().toISOString()} ${a.join(' ')}\n`);
+  },
+  tail = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').slice(-25).join('\n') : '');
+// 부른 프로그램이 멈추면 끝없이 기다리지 않고, 어디서 멈췄는지 말한다.
+// 출력을 받지 않는다. 설치 파일은 속의 프로그램을 따로 띄우고, 그것이 출력을 쥐고 있으면 겉을 꺼도 기다림이 끝나지 않는다
+const go = (what, file, args, ms = 180000, log = '') => {
+  tell(`       ${what}`);
+  const x = spawnSync(file, args, { timeout: ms, killSignal: 'SIGKILL', stdio: 'ignore' });
+  if (!x.error) return x.status;
+  const list = spawnSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      'Get-CimInstance Win32_Process | Where-Object { $_.Name -match \'Setup|unins|_iu|node|cmd|wscript|powershell|msedge|taskkill\' } | ForEach-Object { $c = [string]$_.CommandLine; "$($_.ProcessId) <- $($_.ParentProcessId) $($_.Name) $($c.Substring(0, [Math]::Min(160, $c.Length)))" }',
+    ],
+    { encoding: 'utf8', timeout: 60000 },
+  ).stdout;
+  tell(`${list}\n${log && tail(log)}`);
+  throw new Error(`${what}: ${x.error.code === 'ETIMEDOUT' ? `${ms / 1000}초 안에 끝나지 않았다` : x.error.message}`);
 };
 // 1. 깐다
 const exe = resolve(process.argv[2]),
   silent = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'];
-assert.equal(go('깔기', exe, [...silent, `/DIR=${app}`, `/LOG=${join(d, 'log.txt')}`]), 0);
+assert.equal(go('깔기', exe, [...silent, `/DIR=${app}`, `/LOG=${join(d, 'log.txt')}`], 180000, join(d, 'log.txt')), 0);
 for (const f of ['start.cmd', 'node/node.exe', 'node/npm.cmd', 'installed.txt', 'apps/launch/setup/village.svg'])
   assert.ok(existsSync(join(app, f)), f);
 assert.ok(!existsSync(join(app, 'tests')) && !existsSync(join(app, 'workspace')));
@@ -46,7 +69,7 @@ const desk = execFileSync('powershell.exe', ['-NoProfile', '-Command', "[Environ
   }).trim(),
   link = join(desk, '부족의 신 운영툴.lnk');
 assert.ok(existsSync(link), '바탕화면의 바로가기');
-console.log('합격   깔린다. 바탕화면에 바로가기가 있다');
+tell('합격   깔린다. 바탕화면에 바로가기가 있다');
 // 2. 이 컴퓨터의 node 없이 켜고, 처음 설정을 끝까지 한다
 const PATH = process.env.PATH.split(';')
     .filter((x) => !existsSync(join(x, 'node.exe')))
@@ -85,7 +108,7 @@ try {
   await until(async () => typeof (await state()).game === 'string', '작업대');
   assert.match(await (await fetch(url + '/')).text(), /운영툴/);
   assert.equal((await (await fetch(url + '/api/agents')).json()).settings.engine, 'codex');
-  console.log('합격   담긴 Node로 켜지고, 처음 설정이 끝나면 작업대가 열린다');
+  tell('합격   담긴 Node로 켜지고, 처음 설정이 끝나면 작업대가 열린다');
 } finally {
   go('첫 화면 끄기', 'taskkill', ['/pid', String(p.pid), '/t', '/f'], 60000);
 }
@@ -117,7 +140,7 @@ const ps = (t) =>
       detached: true,
     }).unref();
 go('Edge 끄기', 'taskkill', ['/im', 'msedge.exe', '/t', '/f'], 60000); // 앞에서 연 화면이 숨은 창으로 남아 새로 켠 것에 붙는 일이 있다
-console.log('       아이콘으로 켠다');
+tell('       아이콘으로 켠다');
 icon();
 await until(up, '검은 창 없이 켜기');
 await until(
@@ -132,7 +155,7 @@ const black = ps(
   "Get-Process cmd, node, conhost, WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match 'start\\.cmd|운영 툴' } | ForEach-Object MainWindowTitle",
 );
 assert.equal(black, '');
-console.log('합격   검은 창 없이 운영툴의 창만 뜬다');
+tell('합격   검은 창 없이 운영툴의 창만 뜬다');
 // 붙어 있는 것과 뜬 창. 막혔을 때 무엇 때문인지 말한다
 const who = () =>
   ps(
@@ -142,7 +165,7 @@ const who = () =>
   ps(
     'Get-NetTCPConnection -LocalPort 5170 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.State) $($_.RemotePort)" }; Get-NetTCPConnection -RemotePort 5170 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.State) $($_.LocalPort) $((Get-Process -Id $_.OwningProcess).ProcessName)" }; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" }',
   );
-console.log(who(), (await state()).open);
+tell(who(), (await state()).open);
 let tries = 0;
 try {
   await until(async () => {
@@ -151,19 +174,22 @@ try {
     return false;
   }, '창을 닫으면 꺼지기');
 } catch (e) {
-  console.log(who(), (await state().catch(() => ({}))).open);
+  tell(who(), (await state().catch(() => ({}))).open);
   throw e;
 }
-console.log('합격   창을 닫으면 운영툴도 꺼진다');
-console.log('       다시 켜고 덮어 깐다');
+tell('합격   창을 닫으면 운영툴도 꺼진다');
+tell('       다시 켜고 덮어 깐다');
 icon();
 await until(up, '다시 켜기');
 // 3. 켜 둔 채로 덮어 깔아도 설정이 남고, 지워도 쌓은 것은 남는다
-assert.equal(go('덮어 깔기', exe, [...silent, `/DIR=${app}`]), 0);
+assert.equal(
+  go('덮어 깔기', exe, [...silent, `/DIR=${app}`, `/LOG=${join(d, 'log2.txt')}`], 180000, join(d, 'log2.txt')),
+  0,
+);
 assert.ok(await down());
 assert.ok(existsSync(join(app, 'workspace/agents.json')));
-go('지우기', join(app, 'unins000.exe'), silent);
+go('지우기', join(app, 'unins000.exe'), [...silent, `/LOG=${join(d, 'log3.txt')}`], 180000, join(d, 'log3.txt'));
 await until(async () => !existsSync(join(app, 'start.cmd')) && !existsSync(link), '지우기');
 assert.ok(existsSync(join(app, 'workspace/agents.json')));
-console.log('합격   덮어 깔아도, 지워도 초안과 설정은 남는다');
+tell('합격   덮어 깔아도, 지워도 초안과 설정은 남는다');
 process.exit(0);
