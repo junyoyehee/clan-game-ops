@@ -1,5 +1,5 @@
 // 소식 판: 공지 쓰기와 고치기
-import { $, btn, day, eul, field, h, iso, modal, once, options, say } from './dom.js';
+import { $, btn, day, eul, field, h, koOnly, iso, modal, once, options, say } from './dom.js';
 import { stage } from './event-panel.js';
 import { run } from './game.js';
 import { drawGm } from './look.js';
@@ -188,6 +188,7 @@ function newsForm() {
   return [
     field('제목', h('input', { id: 'nname', value: v.name, maxLength: 12, placeholder: '열두 자까지' })),
     field('한 줄 소개', h('input', { id: 'nsay', value: v.say, maxLength: 46, placeholder: '마흔여섯 자까지' })),
+    koOnly(),
     h(
       'div',
       { class: 'pair' },

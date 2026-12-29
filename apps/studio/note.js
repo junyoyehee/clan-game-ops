@@ -1,6 +1,6 @@
 // 「한마디」 판: 함께 외치기와 플래카드를 적어 시험 마을에서 본다. 진짜 이용자에게는 아직 보내지 않는다
 import { KINDS, refuseNote } from '/notes.mjs';
-import { $, btn, field, h, options } from './dom.js';
+import { $, btn, field, h, koOnly, options } from './dom.js';
 import { run } from './game.js';
 import { S } from './store.js';
 
@@ -69,6 +69,7 @@ export function notePanel() {
         h('small', { id: 'ncount', class: 'dim' }),
         h('small', { id: 'nwhy', role: 'status' }),
       ),
+      koOnly(),
       now.kind === 'banner'
         ? field(
             '오는 모습',

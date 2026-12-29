@@ -1,6 +1,6 @@
 // 「알림」 판: 켜 둔 게임 위에 뜨는 창과 저장한 뒤 새로 열기. 시험 마을에서 먼저 보고, 앉은 사람이 두 번 눌러야 나간다. 담당에게는 이 길이 없다
 import { FORMS, MODES, STAYS, fitOf, refuseCall, saySeconds, story, wild } from '/calls.mjs';
-import { $, api, btn, field, h, modal, options, say } from './dom.js';
+import { $, api, btn, field, h, koOnly, modal, options, say } from './dom.js';
 import { run } from './game.js';
 import { drawFloor, floorRead, lookFloor, onFloor } from './floor.js';
 import { badge, icon } from './icons.js';
@@ -315,6 +315,7 @@ export function callPanel() {
         }),
       ),
       h('small', { id: 'alcount', class: 'dim' }),
+      koOnly(' 그 언어로 된 안내문이 위에 먼저 나온다.'),
       h('small', { id: 'alwhy', role: 'status' }),
       field(
         '하는 일',

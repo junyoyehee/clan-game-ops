@@ -108,6 +108,9 @@ export const once = (id, key, make) => {
   e.dataset.key = key;
   e.replaceChildren(...make().filter(Boolean));
 };
+/** 이용자에게 나가는 글을 적는 자리에 붙인다. 게임은 운영자의 글을 번역하지 않는다 */
+export const koOnly = (more = '') =>
+  h('small', { class: 'dim koonly' }, `다른 언어로 보는 이용자에게도 한국어 그대로 보인다.${more}`);
 export const field = (label, ...kids) => h('label', { class: 'field' }, h('span', {}, label), ...kids),
   num = (id, value, min, max, label) => h('input', { id, type: 'number', value, min, max, 'aria-label': label }),
   options = (names, value) =>

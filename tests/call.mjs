@@ -95,6 +95,7 @@ const s = await start(c, { engine, send: no, service: openService({ url: f.url, 
   await p.click('[data-panel=gm]');
   await p.click('[data-panel=call]');
   await p.waitForFunction(() => /나가 있는 알림이 없다/.test(document.getElementById('alreal')?.textContent));
+  check('다른 언어로 보는 이용자에게 어떻게 보이는지 적혀 있다', /한국어 그대로/.test(await p.textContent('#albox')));
   await shot(p, 'c-panel');
   await p.click('#already');
   await says(p, '시험 마을에서 먼저 본다');
