@@ -390,3 +390,16 @@ test('보따리: 합을 보고, 넘치면 조금도 담지 않는다', () => {
   assert.ok(l.every((b) => pour([], b, groups).items));
   assert.deepEqual(l.find((b) => b.id === 'style').items, [{ kind: 'cloth', id: '3', n: 1, lv: 1 }]);
 });
+
+test('이름표의 min으로 0까지 내리고, 켜고 끄는 숫자는 골라서 끈다', () => {
+  const src = 'export const M = { show: 1, bone: 3, tries: 3 };',
+    of = (names) => Object.fromEntries(tuningValues(src, names).map((v) => [v.id, v]));
+  assert.equal(of({})['M.bone'].min, 1);
+  const l = of({ min: { 'M.bone': 0, 'M.tries': 5 }, picks: { 'M.show': { 0: '꺼짐', 1: '켜짐' } } });
+  assert.equal(l['M.bone'].min, 0);
+  assert.equal(l['M.tries'].min, 3); // 지금 값보다 높은 끝은 듣지 않는다
+  assert.deepEqual(
+    l['M.show'].picks.map((x) => x.value),
+    [0, 1],
+  );
+});

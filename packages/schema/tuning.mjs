@@ -49,9 +49,13 @@ export function tuningValues(source, names, file = FILE, only = null) {
   for (const [g, l] of Object.entries(obj(N.groups))) for (const [k, n] of Object.entries(obj(l))) title[k] = [g, n];
   const lock = (Array.isArray(N.lock) ? N.lock : []).filter(text).map(glob),
     again = new Set(Array.isArray(N.reload) ? N.reload : []);
-  const tops = Object.entries(obj(N.max))
-      .filter(([, m]) => Number.isFinite(m))
-      .map(([k, m]) => [glob(k), m]),
+  // 이름표의 max와 min: 어림한 끝 대신 쓸 값
+  const ends = (o) =>
+      Object.entries(obj(o))
+        .filter(([, m]) => Number.isFinite(m))
+        .map(([k, m]) => [glob(k), m]),
+    tops = ends(N.max),
+    lows = ends(N.min),
     all = listValues(source, !!only).filter((x) => !only || only.includes(x.id.split('.')[0])),
     up = (id) => id.slice(0, id.lastIndexOf('.')),
     near = {};
@@ -134,9 +138,11 @@ export function tuningValues(source, names, file = FILE, only = null) {
       const said = x.value > 0 && x.notes.some((t) => (t.match(/\d+(\.\d+)?/g) ?? []).includes(String(x.value)));
       const r = type.type ? type : range(x.value, name, x.id, mixed(x.id)),
         top = !type.type && tops.find(([g]) => g.test(x.id)),
+        low = !type.type && lows.find(([g]) => g.test(x.id)),
         sum = sums.find((k) => x.id.startsWith(k + '.'));
       if (sum && !type.type) r.sum = sum;
       if (top) r.max = Math.max(x.value, top[1]);
+      if (low) r.min = Math.min(x.value, low[1]);
       return {
         id: x.id,
         file,
