@@ -311,7 +311,7 @@ const trees = (d) =>
                   'aria-label': `나무 ${i + 1}`,
                   onchange: (e) => change((x) => void (x.trees[i] = e.target.value), '나무를 바꾸었다'),
                 },
-                options(TREE, t),
+                options({ ...kit().woods, ...TREE }, t),
               ),
             ),
           ),

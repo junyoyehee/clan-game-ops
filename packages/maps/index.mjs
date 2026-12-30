@@ -75,8 +75,10 @@ export function refuseMap(d) {
     return '물의 너비가 맞지 않는다';
   if (!num(r.bank, 0, 120)) return '물가의 너비가 맞지 않는다';
   // null은 그 땅이 알아서 섞어 심는다는 뜻이다
-  if (d.trees !== null && !many(d.trees, 7, (k) => Object.hasOwn(TREE, k))) return '모르는 나무가 있다';
-  if (d.far !== null && !Object.hasOwn(TREE, d.far)) return '모르는 나무가 있다';
+  // 고장마다 새 나무가 생긴다. 여기서는 모양만 보고, 게임에 있는 나무인지는 게임이 살핀다
+  const wood = (k) => typeof k === 'string' && k.length <= 20 && key(k);
+  if (d.trees !== null && !many(d.trees, 7, wood)) return '모르는 나무가 있다';
+  if (d.far !== null && !wood(d.far)) return '모르는 나무가 있다';
   if (!obj(d.roof) || Object.keys(d.roof).length > 40 || !Object.entries(d.roof).every((q) => q.every(color)))
     return '지붕의 색이 맞지 않는다';
   if (!obj(d.move)) return '건물의 자리가 맞지 않는다';

@@ -88,6 +88,8 @@ const b = await pw.chromium.launch(),
   errs = [],
   out = [];
 p.on('pageerror', (e) => errs.push(e.message));
+const maperr = []; // 다리가 읽지 못하고 건너뛴 땅
+p.on('console', (m) => /^맵/.test(m.text()) && maperr.push(m.text()));
 p.on('request', (r) => {
   if (!r.url().startsWith('http://127.0.0.1') && !/^(data|blob):|fonts\.g/.test(r.url())) out.push(r.url());
 });
@@ -502,6 +504,11 @@ await p.click('[data-panel=map]');
       (e) => e.message,
     );
     check('게임에 없는 물건은 받지 않는다', no.includes('맞지 않는다'), no);
+    const no2 = await s.gm.run({ type: 'map_edit', map: { ...G().map, trees: Array(7).fill('dragontree') } }).then(
+      () => '',
+      (e) => e.message,
+    );
+    check('게임에 없는 나무는 받지 않는다', no2.includes('없는 나무'), no2);
     await shot('l11-bits');
   }
   await p.click('#mapclose');
@@ -509,6 +516,18 @@ await p.click('[data-panel=map]');
   await nap(600);
   check('닫으면 처음 모습이다', !G().map && !(await skin()));
   check('마을의 저장에는 맵을 적지 않는다', !JSON.stringify(s.gm.world().save).includes('map-1'));
+  // 게임에 있는 땅은 하나도 빠짐없이 열린다
+  const ids = await p.locator('#mapbox [data-base]').evaluateAll((l) => l.map((x) => x.dataset.base)),
+    odd9 = [];
+  for (const base of ids) {
+    const was9 = errs.length;
+    await s.gm.run({ type: 'map_open', base }).catch((e) => odd9.push([base, e.message]));
+    await nap(250);
+    if (errs.length > was9 || G().map?.base !== base) odd9.push([base, errs.slice(was9)]);
+    if (process.env.SHOTS && !['home'].includes(base)) await shot(`m-${base}`);
+    await s.gm.run({ type: 'map_close' }).catch(() => {});
+  }
+  check('게임의 땅이 모두 맵으로 열린다', ids.length > 1 && !odd9.length && !maperr.length, [ids, odd9, maperr]);
 }
 // ── 대화 ──
 for (const [to, text] of [

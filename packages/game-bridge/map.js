@@ -1,9 +1,10 @@
 // 시험 마을에 맵 파일을 입히는 손. bridge.js 안에 끼워지며 게임의 맵 자료(SCENERY)와 그리기를 그대로 쓴다.
 // 켜져 있는 동안만 바꾼다. 게임의 파일과 이용자의 마을은 그대로이다.
-const canMap = typeof SCENERY === 'object' && typeof layout === 'function' && typeof viewOf === 'function',
-  scenery = canMap ? { ...SCENERY } : {},
+let canMap = typeof SCENERY === 'object' && typeof layout === 'function' && typeof viewOf === 'function';
+const scenery = canMap ? { ...SCENERY } : {},
   FLOW = -2.7;
 let map = clock.map ?? null;
+const r3 = (x) => Math.round(x * 1000) / 1000;
 const steps = (l) => (v) => {
   const i = l.findIndex((q) => q[0] >= v);
   if (i < 1) return (i ? l.at(-1) : l[0])[1];
@@ -49,7 +50,6 @@ function bitKit(W) {
 function mapKit() {
   if (!canMap) return null;
   const g = layout({ ...SCREEN, land: 'home' }),
-    r3 = (x) => Math.round(x * 1000) / 1000,
     at = (q) => [r3(q[0] / g.W), r3(q[1] / g.L)],
     yard = (typeof YARD === 'object' ? YARD.list : []).filter((q) => g.at0[q.id]),
     names = { ...NAMES, ...Object.fromEntries(yard.map((q) => [q.id, q.id === 'home' ? '큰 집' : q.name])) };
@@ -82,30 +82,58 @@ function mapKit() {
     movable: Object.keys(g.at0).filter((k) => k !== 'huts' && !Array.isArray(g.at0[k][0])),
     huts: g.at0.huts.length,
     roofs: typeof roofs === 'function' ? roofs(0, 1, 2, 3) : {},
-    bases: own.map((id) => {
-      const k = scenery[id],
-        course = (k.course ?? HOMEFLOW).map((q) => [...q]);
-      return {
-        id,
-        name: id === 'home' ? '처음의 땅' : MAPS.list.find((m) => m.id === id).name,
-        flip: !!k.flip,
-        season: [0, 1, 2, 3].map((q) => ({ sky: [...k.sky[q]], water: [...k.water[q]], path: k.path[q] })),
-        river: {
-          course,
-          wide: Array.from({ length: 18 }, (_, i) => r3(FLOW + (i * 4.3) / 17)).map((v) => [v, r3(k.wide?.(v) ?? 1)]),
-          bank: k.bank ?? 16,
-        },
-        trees: k.trees ? [...k.trees] : null,
-        far: k.far ?? null,
-        roof: { ...(k.skin ?? {}) },
-        move: JSON.parse(JSON.stringify(k.move ?? {})),
-        patches: JSON.parse(JSON.stringify(k.patches ?? [])),
-        items: JSON.parse(JSON.stringify(k.items ?? [])),
-      };
+    bases: own.flatMap((id) => {
+      try {
+        return [baseOf(id)];
+      } catch (e) {
+        // 게임이 새 모양의 땅을 내놓아도 다른 땅과 게임은 그대로 쓴다
+        console.error(`맵을 읽지 못했다: ${id}: ${e.message}`);
+        return [];
+      }
     }),
   };
 }
-const kit7 = mapKit();
+function baseOf(id) {
+  const k = scenery[id],
+    course = (k.course ?? HOMEFLOW).map((q) => [...q]),
+    // 물의 너비는 함수이거나 [[앞뒤, 배수], …] 목록이다
+    wide = Array.isArray(k.wide) ? steps(k.wide) : (k.wide ?? (() => 1));
+  return {
+    id,
+    name: id === 'home' ? '처음의 땅' : MAPS.list.find((m) => m.id === id).name,
+    flip: !!k.flip,
+    season: [0, 1, 2, 3].map((q) => ({ sky: [...k.sky[q]], water: [...k.water[q]], path: k.path[q] })),
+    river: {
+      course,
+      wide: Array.from({ length: 18 }, (_, i) => r3(FLOW + (i * 4.3) / 17)).map((v) => [v, r3(wide(v) ?? 1)]),
+      bank: k.bank ?? 16,
+    },
+    trees: k.trees ? [...k.trees] : null,
+    far: k.far ?? null,
+    roof: { ...(k.skin ?? {}) },
+    move: JSON.parse(JSON.stringify(k.move ?? {})),
+    patches: JSON.parse(JSON.stringify(k.patches ?? [])),
+    items: JSON.parse(JSON.stringify(k.items ?? [])),
+  };
+}
+// 땅마다 심는 나무. 이름을 모르는 것은 어느 고장의 나무인지로 부른다: { 열쇠: 이름|null }
+function woodsOf(bases) {
+  const all = {};
+  for (const b of bases) {
+    let n = 0;
+    for (const k of new Set([...(b.trees ?? []), ...(b.far ? [b.far] : [])]))
+      if (!Object.hasOwn(all, k)) all[k] = `${b.name}의 나무 ${++n}`;
+  }
+  return all;
+}
+let kit7 = null;
+try {
+  kit7 = mapKit();
+  if (kit7) kit7.woods = woodsOf(kit7.bases);
+} catch (e) {
+  canMap = false; // 맵만 닫고 게임은 켠다
+  console.error(`맵 판을 열지 못했다: ${e.message}`);
+}
 // 맵이 열려 있으면 시험 마을은 그 땅 위에 선 모습으로 그려진다. 저장에는 적지 않는다
 if (canMap) {
   const seenAs = viewOf;
@@ -114,10 +142,15 @@ if (canMap) {
     if (map && s === S) {
       v.land = map.base === 'home' ? '' : map.base;
       v.landBy = '';
+      // 처음의 땅을 고칠 때는 터의 기후나 가까운 고장의 모습이 덮지 않게 한다. 게임이 뒤에 적는 값도 듣지 않는다
+      if (map.base === 'home')
+        Object.defineProperty(v, 'clime', { get: () => '', set() {}, enumerable: true, configurable: true });
     }
     return v;
   };
 }
+// WOODS는 게임이 처음부터 가진 나무의 목록이다
+const woodOk = (k) => Object.hasOwn(kit7.woods, k) || (typeof WOODS === 'undefined' ? true : WOODS.includes(k));
 function putMap(d) {
   if (!canMap) {
     if (d) deny('이 판의 게임에는 맵을 입힐 길이 없다');
@@ -130,6 +163,8 @@ function putMap(d) {
       Object.keys(d.move.huts ?? {}).some((i) => +i >= kit7.huts))
   )
     deny('이 판의 게임에 없는 건물이 맵에 있다');
+  if (d && [...(d.trees ?? []), ...(d.far ? [d.far] : [])].some((k) => !woodOk(k)))
+    deny('이 판의 게임에 없는 나무가 맵에 있다');
   if (d?.items?.length || d?.patches?.length) {
     if (!canBits) deny('이 판의 게임은 놓은 물건과 칠한 땅을 아직 그리지 못한다');
     const no = checkBits(d)[0];
