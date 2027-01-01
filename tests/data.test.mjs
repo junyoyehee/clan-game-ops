@@ -1,5 +1,6 @@
-import { giftDoc, matches, pour, refuseGift, sayItem, startBags } from '../packages/gifts/index.mjs';
+import { giftDoc, matches, pour, refuseGift, refuseItems, sayItem, startBags } from '../packages/gifts/index.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fit, level, said, openHelp, readOut, sheet, snap, within } from '../packages/schema/sheet.mjs';
@@ -10,7 +11,7 @@ import { refuse, RULES, VALUES } from '../packages/schema/index.mjs';
 import { makeCatalog } from '../packages/schema/make.mjs';
 import { learnWeather, refuseGm, WEATHER } from '../packages/gm/index.mjs';
 import { catalog } from '../packages/schema/index.mjs';
-import { under } from '../apps/server/catalog.mjs';
+import { openCatalog, under } from '../apps/server/catalog.mjs';
 import { moreFiles, tuningRules, tuningValues } from '../packages/schema/tuning.mjs';
 import { openDraft } from '../apps/server/draft.mjs';
 import { draftIssue, sendIssue } from '../packages/github/issue.mjs';
@@ -402,4 +403,44 @@ test('이름표의 min으로 0까지 내리고, 켜고 끄는 숫자는 골라�
     l['M.show'].picks.map((x) => x.value),
     [0, 1],
   );
+});
+
+test('새 파일의 운영 칸: 이름표의 묶음을 스스로 찾고, 게임이 적어 둔 칸과 끝만 보인다', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ops-cat-')),
+    put = async (f, t) => (await mkdir(join(dir, f, '..'), { recursive: true }), writeFile(join(dir, f), t)),
+    num = (key, min, max) => ({ key, type: 'number', min, max });
+  await put('data/tuning.js', 'export const T = { a: 3 };');
+  await put(
+    'data/one.js',
+    'export const LAMP = { show: 1, oil: 4, won: 900 };\nexport const DAYS = [{ wax: 2 }];\nexport const HID = { z: 1 };',
+  );
+  await put('data/two.js', 'export const LAMP = { show: 0 };');
+  await put(
+    'data/names.json',
+    JSON.stringify({
+      roots: { T: ['가', '나'], LAMP: ['마을', '등불'], DAYS: ['마을', '날마다'] },
+      words: { 'LAMP.show': '보이기', 'LAMP.oil': '기름', 'DAYS.0.wax': '날마다 · 첫날의 밀랍' },
+    }),
+  );
+  const controls = [{ key: 'LAMP.show', type: 'switch' }, num('LAMP.oil', 0, 7), num('DAYS.0.wax', 1, 5)];
+  const game = { dir, source: (f) => readFile(join(dir, f), 'utf8') },
+    seen = async () => (await openCatalog(game, join(dir, 'none'))).VALUES.filter((v) => /one|two/.test(v.file));
+  await put('ops/release.json', JSON.stringify({ features: [{ controls }] }));
+  assert.deepEqual(
+    (await seen()).map((v) => [v.id, v.file, v.name, v.type ?? [v.min, v.max]]),
+    [
+      ['LAMP.show', 'data/one.js', '보이기', 'pick'],
+      ['LAMP.oil', 'data/one.js', '기름', [0, 7]],
+      ['DAYS.0.wax', 'data/one.js', '첫날의 밀랍', [1, 5]],
+    ],
+  );
+  await put('ops/release.json', '{'); // 적어 둔 것이 없거나 깨졌으면 모두 보인다
+  assert.equal((await seen()).length, 4);
+  await rm(dir, { recursive: true });
+});
+test('닫아 둔 묶음은 보내지도 담지도 못한다', () => {
+  const g = [{ kind: 'land', name: '맵', most: 1, items: [{ id: 'a', name: '가' }], shut: '지금은 받지 못한다' }],
+    items = [{ kind: 'land', id: 'a', n: 1 }];
+  assert.match(refuseItems(items, g), /받지 못한다/);
+  assert.match(pour([], { name: '꾸러미', items }, g).why, /받지 못한다/);
 });

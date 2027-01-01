@@ -142,6 +142,7 @@ if (canMap) {
     if (map && s === S) {
       v.land = map.base === 'home' ? '' : map.base;
       v.landBy = '';
+      delete v.sites; // 마을에서 옮겨 둔 건물이 고치는 맵의 자리를 덮지 않게 한다. 저장은 그대로다
       // 처음의 땅을 고칠 때는 터의 기후나 가까운 고장의 모습이 덮지 않게 한다. 게임이 뒤에 적는 값도 듣지 않는다
       if (map.base === 'home')
         Object.defineProperty(v, 'clime', { get: () => '', set() {}, enumerable: true, configurable: true });

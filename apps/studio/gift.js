@@ -204,13 +204,15 @@ export function openGift({ h, btn, $, run, say, names, groups, homes, page, serv
         : []),
     );
     $('gshelf').replaceChildren(
+      ...(k.shut ? [h('p', { class: 'dim', id: 'gshut', role: 'status' }, k.shut)] : []),
       ...l.map((x) =>
         h(
           'button',
           {
             type: 'button',
             'data-item': x.id,
-            title: x.note,
+            title: k.shut ?? x.note,
+            disabled: !!k.shut,
             onclick: () => {
               const n = k.most > 1 ? Math.floor(+$('gp-n').value) : 1;
               if (!(n >= 1)) return say('수를 적는다');

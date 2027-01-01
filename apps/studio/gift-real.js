@@ -416,6 +416,7 @@ export function openReal({ wrap, h, btn, $, run, say, g, groups, homes, label, o
     const e = $('rpast');
     if (!e) return;
     e.replaceChildren(
+      h('p', { class: 'dim' }, '이용자가 날마다 받는 선물은 웹 운영실의 「선물 → 날마다 선물 받은 기록」에서 찾는다'),
       ...(!past
         ? [btn('이력 보기', () => story(), { id: 'ropen' })]
         : [

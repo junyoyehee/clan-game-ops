@@ -135,6 +135,12 @@ export function tuningValues(source, names, file = FILE, only = null) {
         ].join(' · ');
         name = rest(cut > 0 ? cut + 1 : 1).join(' · ') || base;
       }
+      // 이름표에 자리 하나의 이름이 통째로 적혀 있으면 그것을 쓴다. 이름을 모르는 마디가 있을 때만이다
+      const whole = path.length > 2 ? text(own(words, x.id)) : null;
+      if (whole && path.slice(1, -1).some((k, i) => /^\d+$/.test(k) || label(i + 1) === k)) {
+        part = text(head?.[1]) ?? root;
+        name = whole.startsWith(part + ' · ') ? whole.slice(part.length + 3) : whole;
+      }
       const said = x.value > 0 && x.notes.some((t) => (t.match(/\d+(\.\d+)?/g) ?? []).includes(String(x.value)));
       const r = type.type ? type : range(x.value, name, x.id, mixed(x.id)),
         top = !type.type && tops.find(([g]) => g.test(x.id)),

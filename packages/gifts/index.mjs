@@ -83,6 +83,7 @@ export function refuseItems(items, groups) {
     const g = groups.find((k) => k.kind === x.kind),
       it = g?.items.find((i) => i.id === x.id);
     if (!it) return '게임에 없는 선물이다';
+    if (g.shut) return `${it.name}: ${g.shut}`;
     if (x.n > g.most) return `${it.name}: 한 번에 ${g.most}까지 보낸다`;
     if (Object.keys(g.pick ?? {}).some((k) => !g.pick[k].some((o) => o.id === x[k])))
       return `${it.name}: 고르지 않은 것이 있다`;
@@ -130,6 +131,7 @@ export function pour(items, bag, groups) {
       n = (had?.n ?? 0) + x.n;
     if (!g?.items.some((i) => i.id === x.id))
       return { why: `${bag.name}: 지금 게임에 없는 것이 들어 있다. 고친 뒤 담는다` };
+    if (g.shut) return { why: `${bag.name}: ${g.shut}` };
     if (n > g.most) return { why: `${sayItem({ ...x, n }, groups)}: 합이 한도를 넘는다. 한 번에 ${g.most}까지 보낸다` };
     if (had) had.n = n;
     else out.push({ ...x });

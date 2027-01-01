@@ -154,7 +154,16 @@ const GIFTS = {
 // 게임이 스스로 선물을 받는 판이면 게임의 목록과 규칙을 그대로 쓴다. 위의 것은 그보다 옛 게임에서만 쓴다
 const OWN = typeof giftList === 'function' && typeof takeGift === 'function';
 const giftKit = () =>
-  OWN ? giftList().map((k) => ({ ...k, items: k.items.map((x) => ({ note: '', ...x })) })) : oldKit();
+  OWN
+    ? giftList().map((k) => ({
+        ...k,
+        items: k.items.map((x) => ({ note: '', ...x })),
+        // 게임이 닫아 둔 묶음은 고르지 못하게 까닭을 붙인다. 하나라도 닫혀 있으면 게임이 선물을 통째로 받지 않는다
+        ...(k.kind === 'land' && typeof OPENED !== 'undefined' && !OPENED.maps
+          ? { shut: '게임이 지역 맵을 닫아 두어 지금은 받지 못한다' }
+          : {}),
+      }))
+    : oldKit();
 // 받을 마을을 조건으로 고를 때 쓰는 고장과 시대의 이름
 const homeKit = () => {
   const l = (f) => {

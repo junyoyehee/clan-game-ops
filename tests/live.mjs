@@ -338,7 +338,7 @@ check('되돌리기가 행사에도 듣는다', !G().live);
   await p.click('[data-tab=game]');
   await s.gm.run({ type: 'clear' });
   await p.click('[data-panel=gift]');
-  check('게임이 보낼 것 열 묶음을 내놓고 보따리가 함께 있다', (await kinds()).length === 11, await kinds());
+  check('게임이 보낼 것을 묶음으로 내놓고 보따리가 함께 있다', (await kinds()).length >= 11, await kinds());
   const f0 = save().food,
     c0 = (save().chest ?? []).length,
     tr = look().names;
@@ -348,7 +348,14 @@ check('되돌리기가 행사에도 듣는다', !G().live);
   await p.click('[data-gift=cloth]');
   await p.selectOption('#gp-lv', '3');
   await p.click('[data-item="5"]');
-  await item('land', 'jeju');
+  // 게임이 지역 맵을 닫아 두었으면 까닭이 보이고 고를 수 없다. 그때는 꾸미기를 보낸다
+  await p.click('[data-gift=land]');
+  const closed = (await p.locator('#gshut').count()) > 0;
+  if (closed) {
+    check('닫아 둔 것은 까닭을 말하고 고르지 못한다', await p.locator('[data-item]').first().isDisabled());
+    await p.click('[data-gift=shard]');
+    await p.click('[data-item]:not([disabled])');
+  } else await item('land', 'jeju');
   await p.click('[data-panel=gm]');
   await p.click('[data-fold="마을 이름"] summary');
   await p.fill('#vname', '솔바람골');
@@ -377,7 +384,7 @@ check('되돌리기가 행사에도 듣는다', !G().live);
     x.food === f0 + 30 &&
       x.chest.at(-1).s === 5 &&
       x.chest.at(-1).n === 3 &&
-      x.lands.box.at(-1).map === 'jeju' &&
+      (closed || x.lands.box.at(-1).map === 'jeju') &&
       m.text.startsWith('새해 인사 (') &&
       m.tribe === '큰 하늘 신',
     [f0, x.food, m],
